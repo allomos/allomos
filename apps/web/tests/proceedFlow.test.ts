@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canProceed, canTakeOver, edited, proceedRequest, stopped, takeOverRequest } from "../src/proceedFlow.ts";
+import { canProceed, canTakeOver, edited, proceedRequest, stopped, takeOverRequest, withRunMode } from "../src/proceedFlow.ts";
 import type { Task } from "../src/types.ts";
 
 const TB = "../allomos-taskbag/.allomos/taskbag";
@@ -238,4 +238,25 @@ test("a long file list names thirty files and says how many more", () => {
   const r = takeOverRequest(lostTask(), TB, "en", { lostAfter: 30, working: "claude/one", save: many });
   assert.match(r, /f29\.ts and 3 more\)/);
   assert.doesNotMatch(r, /f30\.ts/);
+});
+
+// Task-A03-elixir571: quiet mode adds the monitor's own paragraph (from `proceed_run_mode`) after
+// the request's opening line; normal and a stopped task change nothing.
+test("quiet mode puts the run-mode paragraph after the opening line", () => {
+  const paragraph = "Run mode: quiet (I chose it in Allomos). Never wait for the person.";
+  for (const language of ["en", "zh-CN", "ja"] as const) {
+    const ready = proceedRequest(task({}), TB, language);
+    const withMode = withRunMode(ready, paragraph);
+    assert.equal(withMode.slice(0, ready.indexOf("\n\n")), ready.slice(0, ready.indexOf("\n\n")), language);
+    assert.ok(withMode.startsWith(`${ready.slice(0, ready.indexOf("\n\n"))}\n\n${paragraph}\n\n`), language);
+    assert.ok(withMode.endsWith(ready.slice(ready.indexOf("\n\n") + 2)), language);
+    // Normal (and a stopped task, whose request is not built here): the request as it is.
+    assert.equal(withRunMode(ready, null), ready, language);
+    assert.equal(withRunMode(ready, ""), ready, language);
+    // A takeover request keeps its own steps.
+    const over = withRunMode(takeOverRequest(lostTask(), TB, language, { lostAfter: 30, working: "claude/one" }), paragraph);
+    assert.ok(over.includes("alm show A01-50") && over.split("\n\n")[1] === paragraph, language);
+  }
+  // A request without a blank line still gets the paragraph, appended.
+  assert.equal(withRunMode("Do it.", paragraph), `Do it.\n\n${paragraph}`);
 });

@@ -1125,6 +1125,8 @@
   "proceed.does_blocked": "The AI agent looks at it first: it tells you why it is stopped and what could be done, then asks what you want it to do. It changes nothing until you answer.",
   "proceed.does_waiting": "The AI agent looks at it first: it tells you what it waits on and what could be done, then asks what you want it to do. It changes nothing until you answer.",
   "proceed.how": "An AI agent does it. Choose one: Allomos opens it in your project folder with the request already typed in. Nothing is sent until you send it yourself.",
+  "proceed.mode_quiet_effect": "Unattended: the session decides routine things itself and parks a real question (alm wait) for you to answer later.",
+  "proceed.mode_normal_effect": "It stops and asks you whenever it needs you, as it does today.",
   "proceed.copied": "✓ Copied. Paste it into your AI agent and send it.",
   "proceed.open_terminal": "Open terminal",
   "proceed.terminal_unavailable": "The terminal opened for this task is no longer available.",

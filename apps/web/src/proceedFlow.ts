@@ -136,6 +136,18 @@ export function edited(text: string, original: string): string | null {
   return text === original ? null : text;
 }
 
+/** The quiet-mode paragraph (Task-A03-elixir571), as the desktop command `proceed_run_mode` words
+ * it — the automatic monitor's own wording, so the task list and monitoring say the same thing
+ * about a mode. Added to the request as a block of its own, after its opening line: the place the
+ * monitor puts it. A null or empty `paragraph` leaves the request as it is (normal mode, or a
+ * stopped task, whose request is the one that asks the person). */
+export function withRunMode(request: string, paragraph: string | null): string {
+  if (!paragraph) return request;
+  const at = request.indexOf("\n\n");
+  if (at === -1) return `${request}\n\n${paragraph}`;
+  return `${request.slice(0, at + 2)}${paragraph}\n\n${request.slice(at + 2)}`;
+}
+
 /** Take over… (Task-A01-voyage603): what the request needs besides the task. */
 export interface TakeOver {
   /** The lost limit that applied, in minutes; null when the holder is not lost and the person asks

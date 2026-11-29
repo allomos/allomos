@@ -17,6 +17,11 @@
 // branch first. For a holder that is not lost the dialog first asks how to take over: preparing a
 // handoff with the holding session (recommended, the default; it opens Prepare a handoff…) or
 // forcing the takeover, with a red warning and a red confirm button.
+// Run mode (Task-A03-elixir571, approver 2026-11-30): the dialog offers quiet or normal, as the
+// monitor's and the build dialogs do (normal first: what Work on it… did before). Quiet adds the
+// monitor's own paragraph to the request (the desktop command `proceed_run_mode`) and opens the
+// terminal agent with the monitor's quiet permission parameters; a stopped task (blocked, waiting)
+// keeps its request that asks the person first, so no mode is offered there.
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -26,7 +31,8 @@ import type { Messenger } from "./messenger";
 import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, requestWay } from "./agentPickerFlow";
-import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest } from "./proceedFlow";
+import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode } from "./proceedFlow";
+import { Markdown } from "./Markdown";
 import type { FormerWorktree } from "./proceedFlow";
 import { agoText, clockText, doingText, heldFact } from "./heartbeatFlow";
 import { isBlocked } from "./stopFlow";
@@ -115,6 +121,36 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
   const [save, setSave] = useState(true);
   const saving = save && !!former && hasUnpushed(former) ? former : null;
   const { agents, slow, choice: agent, setChoice: setAgent, tool } = useAgents(messenger);
+  /** The run mode (Task-A03-elixir571): normal keeps the existing behavior, quiet starts the
+   * session as automatic monitoring's quiet mode does. Normal first: the Work on it… default. */
+  const [quiet, setQuiet] = useState(false);
+  /** Quiet mode's paragraph, the monitor's own wording (`proceed_run_mode`): undefined while it is
+   * read (Open waits), "" when it failed (the request works as it did before). */
+  const [modeText, setModeText] = useState<string | null | undefined>(undefined);
+  /** What each mode means, as the monitor's and the build dialogs show it. */
+  const [modes, setModes] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    messenger
+      .runModesText(language)
+      .then((text) => live && setModes(text))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [messenger, language]);
+  useEffect(() => {
+    if (!quiet) return;
+    let live = true;
+    setModeText(undefined);
+    messenger
+      .proceedRunMode(task.id, agent ?? "claude_cli", language)
+      .then((text) => live && setModeText(text))
+      .catch(() => live && setModeText(""));
+    return () => {
+      live = false;
+    };
+  }, [messenger, quiet, task.id, agent, language]);
   /** The taskbag as the agent passes it to `--taskbag`; null while it is read. */
   const [taskbag, setTaskbag] = useState<string | null>(null);
   useEffect(() => {
@@ -127,13 +163,19 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
       live = false;
     };
   }, [messenger, root]);
-  const original =
+  const plain =
     taskbag === null
       ? null
       : takeOver
         ? takeOverRequest(task, taskbag, language, { lostAfter: held ? null : fact.lostAfter, working, save: saving })
         : proceedRequest(task, taskbag, language);
-  /** The person's own request, for this dialog only (null: Allomos's). */
+  /** The quiet paragraph, from the monitor's own wording (`proceed_run_mode`); "" once it failed
+   * to load, so the request still works, as before. A stopped task's request asks the person
+   * first, so no mode is added to it (the picker is not shown for it either). */
+  const quietParagraph = quiet && !ask && modeText !== undefined ? modeText : null;
+  /** The request Allomos would type in now: the run mode's paragraph sits after its opening line. */
+  const original = plain === null ? null : withRunMode(plain, quietParagraph);
+  /** The person's own request, for this dialog only (null: Allomos's); the mode resets it. */
   const [mine, setMine] = useState<string | null>(null);
   const request = mine ?? original;
   const [editing, setEditing] = useState(false);
@@ -156,7 +198,7 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
         setManual(await messenger.proceedManualRequest(request));
         return;
       }
-      const tab = await messenger.proceedWithAgent(agent, root, request);
+      const tab = await messenger.proceedWithAgent(agent, root, request, quiet);
       const name = t(AGENT_KEY[agent]);
       const way = requestWay(agents?.find((a) => a.id === agent) ?? tool);
       const prefix = takeOver ? "takeover.asked" : ask ? "proceed.asked_stopped" : "proceed.asked";
@@ -287,6 +329,40 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
                   </p>
                   <p className="muted small">{t("proceed.how")}</p>
                   <AgentPicker agents={agents} slow={slow} choice={agent} onChoose={setAgent} disabled={busy} name="proceed-agent" />
+                  {!ask && (
+                    <>
+                      <h3>{t("monitor.mode")}</h3>
+                      <ul className="agent-list">
+                        {([false, true] as const).map((q) => (
+                          <li key={String(q)}>
+                            <label>
+                              <input
+                                type="radio"
+                                name="proceed-mode"
+                                checked={quiet === q}
+                                onChange={() => {
+                                  setQuiet(q);
+                                  // The request Allomos writes changes with the mode; the person's
+                                  // own text stays as they left it.
+                                  setMine(null);
+                                }}
+                                disabled={busy}
+                              />{" "}
+                              <strong>{t(q ? "build.mode_quiet" : "build.mode_normal")}</strong>{" "}
+                              <span className="muted">— {t(q ? "build.mode_quiet_how" : "build.mode_normal_how")}</span>
+                            </label>
+                            {quiet === q && <p className="small hint mode-effect">{t(q ? "proceed.mode_quiet_effect" : "proceed.mode_normal_effect")}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                      {modes && (
+                        <details className="run-modes">
+                          <summary>{t("build.mode_more")}</summary>
+                          <Markdown source={modes} onLink={() => undefined} />
+                        </details>
+                      )}
+                    </>
+                  )}
                 </>
               )}
             </>
@@ -322,7 +398,7 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
                   type="button"
                   className={held ? "primary danger" : "primary"}
                   onClick={() => void open()}
-                  disabled={busy || !agent || request === null}
+                  disabled={busy || !agent || request === null || (quiet && !ask && modeText === undefined)}
                 >
                   {t(held ? "takeover.confirm_force" : "cards.open")}
                 </button>
