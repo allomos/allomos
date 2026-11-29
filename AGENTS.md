@@ -6,12 +6,19 @@ Shared rules for every AI agent working for the approver, **will.w.hui**.
 - **`alm` tells; the agent checks:** never add a check to `alm` without the approver's approval; refusing invalid input is not such a check ([CODING_RULES § How `alm` behaves](docs/workflow/CODING_RULES.md#how-alm-behaves)).
 - **Dependencies:** do not upgrade dependencies incidentally; pin versions deliberately in the card that introduces them.
 
-## Tasks: Allomos (v45)
+## Tasks: Allomos (v46)
 
 This project's tasks, progress and handoff notes live in Allomos's taskbag
 (`.allomos/taskbag/`). Work them with the `alm` command; never edit those files by hand, except
 the project notes (below).
 
+- No task, no changes: edit, commit or push a project file only for a task you hold (claimed
+  with `alm claim`) and only in that task's own worktree (below), never in the main checkout.
+  Reading the project and answering questions needs no task, and neither does editing the
+  project notes (`project-notes.md`, below) nor running the commands `alm` itself printed.
+  When what the person asked has no task yet: ask them, or add one (`alm guide tasks`); while
+  the project's setting "new tasks wait for the approver" is on (`alm new-task-settings`), a
+  task you added waits in backlog for their agreement and authorizes no changes until then.
 - Start a session with `alm next` (every ready task nobody holds, each with its handoff note, and the
   rule for choosing; `--iteration <id>` for one iteration; then the project notes' Running and
   Pitfalls), or `alm list`.

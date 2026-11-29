@@ -17,6 +17,13 @@ This project's tasks, progress and handoff notes live in Allomos's taskbag
 (`.allomos/taskbag/`). Work them with the `alm` command; never edit those files by hand, except
 the project notes (below).
 
+- No task, no changes: edit, commit or push a project file only for a task you hold (claimed
+  with `alm claim`) and only in that task's own worktree (below), never in the main checkout.
+  Reading the project and answering questions needs no task, and neither does editing the
+  project notes (`project-notes.md`, below) nor running the commands `alm` itself printed.
+  When what the person asked has no task yet: ask them, or add one (`alm guide tasks`); while
+  the project's setting \"new tasks wait for the approver\" is on (`alm new-task-settings`), a
+  task you added waits in backlog for their agreement and authorizes no changes until then.
 - Start a session with `alm next` (every ready task nobody holds, each with its handoff note, and the
   rule for choosing; `--iteration <id>` for one iteration; then the project notes' Running and
   Pitfalls), or `alm list`.
