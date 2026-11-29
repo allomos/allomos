@@ -7,10 +7,11 @@ import type { Task } from "./types";
 /** Requeue (A03-gadget373). A request being written is not an acknowledgement: wait for the
  * monitor's next record. `status(id, found)` is what a row says about a stopped or requeued
  * task, with its one Requeue button, or null when the row keeps its own text. */
-export function useRequeue({ run, tasks, now, requeue, onError }: {
+export function useRequeue({ run, tasks, now, lostAfter, requeue, onError }: {
   run: Run;
   tasks: Task[];
   now: number;
+  lostAfter?: number;
   requeue: (id: string) => Promise<void>;
   onError: (error: unknown) => void;
 }) {
@@ -72,7 +73,7 @@ export function useRequeue({ run, tasks, now, requeue, onError }: {
   /** Stopped or requeued tasks no notice row shows (a session now works a requeued one: its row
    * says so; one that ended or was confirmed gone shows no row at all, A03-fence371): each gets a
    * line of its own, so its button is never lost and shows once. */
-  const own = requeueOwn(run, ids, tasks, now);
+  const own = requeueOwn(run, ids, tasks, now, lostAfter);
   return { status, own };
 }
 

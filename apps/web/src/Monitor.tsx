@@ -338,6 +338,7 @@ function runSummary(run: Run, now: number, t: T, withSettings: boolean): string 
 export function MonitorControl({
   monitor,
   tasks,
+  lostAfter,
   ready,
   root,
   onOpen,
@@ -349,6 +350,8 @@ export function MonitorControl({
 }: {
   monitor: Monitor;
   tasks: Task[];
+  /** Project heartbeat lost-after limit in minutes (defaults to 30 in monitorFlow). */
+  lostAfter?: number;
   /** Ready tasks nobody holds in the whole project, for the button's hint when there are none. */
   ready: number;
   /** The project, whose folds this computer remembers. */
@@ -443,6 +446,7 @@ export function MonitorControl({
               state={states[i]}
               monitor={monitor}
               tasks={tasks}
+              lostAfter={lostAfter}
               now={now}
               open={folds.isOpen(run.id)}
               onToggle={() => folds.toggle(run.id)}
@@ -479,6 +483,7 @@ function RunPanel({
   state,
   monitor,
   tasks,
+  lostAfter,
   now,
   open,
   onToggle,
@@ -491,6 +496,7 @@ function RunPanel({
   state: RunState;
   monitor: Monitor;
   tasks: Task[];
+  lostAfter?: number;
   now: number;
   open: boolean;
   onToggle: () => void;
@@ -500,11 +506,11 @@ function RunPanel({
   onError: (e: unknown) => void;
 }) {
   const { t } = useI18n();
-  const requeue = useRequeue({ run, tasks, now, requeue: (id) => monitor.requeue(run, id), onError });
+  const requeue = useRequeue({ run, tasks, now, lostAfter, requeue: (id) => monitor.requeue(run, id), onError });
   const free = freeAgents(run);
   const late = stalled(run, now);
   // One notice row per task across both columns, the run's newest entry (A03-fence371).
-  const attention = attentionShown(run, tasks, now);
+  const attention = attentionShown(run, tasks, now, lostAfter);
   const lostRows = attention.flatMap((a) => (a.kind === "lost" ? [a] : []));
   const notStartedRows = attention.flatMap((a) => (a.kind === "not_started" ? [a] : []));
   // With several sessions, the badge counts the quiet ones.
@@ -605,7 +611,7 @@ function RunPanel({
           ) : run.paused.length ? null : (
             <p className="muted small monitor-group-note">{t(run.noTask.length ? "monitor.group_no_task" : "monitor.sessions_none")}</p>
           )}
-          {letGoShown(run, tasks, now).map((l) => {
+          {letGoShown(run, tasks, now, lostAfter).map((l) => {
             // A task this run gave up, now held by another session: its one Requeue button rides
             // on this row, not on a line of its own (A03-fence371).
             const st = requeue.status(l.id);

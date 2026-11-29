@@ -1962,7 +1962,7 @@ function TaskbagView({
       <MonitorControl
         monitor={monitor}
         tasks={box.tasks}
-        ready={readyTasks(box.tasks, box.areas, iterations, activeIteration).length}
+        lostAfter={lostAfter} ready={readyTasks(box.tasks, box.areas, iterations, activeIteration).length}
         root={opened.root}
         onOpen={() => setMonitorFrom(from)}
         onEdit={(run) => setEditingRun(run.id)}
