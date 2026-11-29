@@ -499,17 +499,44 @@ pub fn start_line(script: &Path) -> String {
 /// by its full path: a new window does not always get the same `PATH`.
 /// `dirs`: folders an Antigravity or Claude Code session adds to its workspace
 /// ([`workspace_dirs`]; empty for the other agents); `id` the agent, for Claude's permissions.
+/// `quiet` (Task-A03-elixir571): the same permission parameters a quiet monitored session gets —
+/// Claude Code `--permission-mode auto`, Codex its no-approval policy with network access,
+/// Antigravity its session-only `--settings` (which needs `taskbag`).
 pub fn powershell_script(
     id: &str,
     project: &Path,
     found: &str,
     alm_dir: Option<&Path>,
     dirs: &[PathBuf],
+    quiet: bool,
+    taskbag: Option<&Path>,
 ) -> String {
-    let args = if id == "claude_cli" {
-        claude_permission_args(false, dirs, None, None, false, powershell_quote, "'--'")
-    } else {
-        add_dirs(dirs, powershell_quote)
+    let args = match id {
+        "claude_cli" => {
+            claude_permission_args(quiet, dirs, None, None, false, powershell_quote, "'--'")
+        }
+        // Quiet matches the monitor's quiet Windows session (`powershell_session_with_quiet`);
+        // normal keeps the app's existing Windows behavior: the person's own Codex settings.
+        "codex_cli" => format!(
+            "{}{}{}",
+            if quiet { CODEX_SANDBOX } else { "" },
+            add_dirs(dirs, powershell_quote),
+            if quiet {
+                codex_quiet_policy()
+            } else {
+                String::new()
+            }
+        ),
+        "antigravity_cli" => format!(
+            "{}{}",
+            add_dirs(dirs, powershell_quote),
+            if quiet {
+                antigravity_quiet_settings_arg(taskbag, powershell_quote)
+            } else {
+                String::new()
+            }
+        ),
+        _ => add_dirs(dirs, powershell_quote),
     };
     let start = format!(
         "Set-Location -LiteralPath {}; & {}{}{}",
@@ -1002,7 +1029,7 @@ mod tests {
         let expected_script_args =
             claude_permission_args(false, &dirs, None, None, false, powershell_quote, "'--'");
         assert_eq!(
-            powershell_script("claude_cli", Path::new(r"C:\p"), found, None, &dirs),
+            powershell_script("claude_cli", Path::new(r"C:\p"), found, None, &dirs, false, None),
             format!(
                 r"Set-Location -LiteralPath 'C:\p'; & '{found}' {}",
                 expected_script_args.trim_end()
@@ -1346,7 +1373,9 @@ mod tests {
                 Path::new(r"C:\p"),
                 r"C:\agy\bin\agy.exe",
                 None,
-                &windows_several
+                &windows_several,
+                false,
+                None,
             ),
             r"Set-Location -LiteralPath 'C:\p'; & 'C:\agy\bin\agy.exe' --add-dir 'C:\tb\.allomos\taskbag' --add-dir 'C:\site'"
         );
@@ -1916,16 +1945,61 @@ mod tests {
                 Path::new(r"C:\p"),
                 found,
                 Some(Path::new(r"C:\Apps\Allomos")),
-                &[]
+                &[],
+                false,
+                None,
             ),
             format!(
                 r"$env:PATH = 'C:\Apps\Allomos;' + $env:PATH; Set-Location -LiteralPath 'C:\p'; & '{found}'"
             )
         );
         assert_eq!(
-            powershell_script("codex_cli", Path::new(r"C:\p"), found, None, &[]),
+            powershell_script("codex_cli", Path::new(r"C:\p"), found, None, &[], false, None),
             format!(r"Set-Location -LiteralPath 'C:\p'; & '{found}'")
         );
+    }
+
+    /// Task-A03-elixir571: a quiet Work on it… on Windows gets the same permission parameters as a
+    /// quiet monitored session; normal keeps what the app did before.
+    #[test]
+    fn a_quiet_windows_paste_gets_the_monitors_permission_parameters() {
+        let dirs = [PathBuf::from(r"C:\tb\.allomos\taskbag")];
+        let found = r"C:\npm\codex.cmd";
+        let script = powershell_script(
+            "codex_cli",
+            Path::new(r"C:\p"),
+            found,
+            None,
+            &dirs,
+            true,
+            Some(Path::new(r"C:\tb\.allomos\taskbag")),
+        );
+        assert!(
+            script.contains("--sandbox workspace-write --add-dir 'C:\\tb\\.allomos\\taskbag' --ask-for-approval never --config sandbox_workspace_write.network_access=true"),
+            "{script}"
+        );
+        // Normal: as before — no sandbox override, no folders, the person's own settings.
+        assert_eq!(
+            powershell_script("codex_cli", Path::new(r"C:\p"), found, None, &[], false, None),
+            format!(r"Set-Location -LiteralPath 'C:\p'; & '{found}'")
+        );
+        // Claude Code quiet adds no folder (`claude_permission_args` reads this computer, as the
+        // test above). Antigravity: quiet gets its session-only rules; normal gets only --add-dir.
+        let quiet_agy = powershell_script(
+            "antigravity_cli",
+            Path::new(r"C:\p"),
+            r"C:\agy\bin\agy.exe",
+            None,
+            &dirs,
+            true,
+            Some(Path::new("/w/tb/.allomos/taskbag")),
+        );
+        assert!(quiet_agy.contains(" --settings '"), "{quiet_agy}");
+        assert!(
+            quiet_agy.contains("command(git -C /w/tb/.allomos/taskbag push)"),
+            "{quiet_agy}"
+        );
+        assert!(quiet_agy.contains(ANTIGRAVITY_PUSH_RULE), "{quiet_agy}");
     }
 
     #[test]
