@@ -10,10 +10,10 @@ use allomos_monitor::session_tab::SessionTab;
 use serde::Serialize;
 
 // Starting terminal agents moved to the monitor crate, shared with `alm monitor` (Task-A03-cow112).
+use allomos_monitor::flow::Choice;
 pub use allomos_monitor::terminal::{
     applescript_string, command, new_console, powershell_quote, shell_quote,
 };
-use allomos_monitor::flow::Choice;
 use allomos_monitor::terminal::{
     ask_failed, find_tool, home, name, open_terminal, powershell_script,
     session_command_with_quiet, tool_dirs, workspace_dirs,
@@ -366,8 +366,8 @@ pub fn ask_with_terminal(
         // session-only `--settings`; Claude Code allows alm/tests, adds only permanently trusted
         // folders, and keeps auto mode if already default (Task-A03-emu042, Task-A03-lava982),
         // or starts in `auto` without `--add-dir` in quiet mode, like the monitor.
-        let program =
-            session_program(id, taskbag, project, quiet).ok_or_else(|| ask_failed(id, "no way to open it"))?;
+        let program = session_program(id, taskbag, project, quiet)
+            .ok_or_else(|| ask_failed(id, "no way to open it"))?;
         let tab = open_terminal(id, project, request, &program, alm_dir, true)?;
         return Ok(tab.filter(|_| track_claude));
     }
@@ -379,8 +379,15 @@ pub fn ask_with_terminal(
         workspace_dirs(taskbag, project)
     };
     copy_to_clipboard(request).map_err(|e| ask_failed(id, e))?;
-    let script =
-        powershell_script(id, project, &agent.found, alm_dir, &dirs, quiet, Some(taskbag));
+    let script = powershell_script(
+        id,
+        project,
+        &agent.found,
+        alm_dir,
+        &dirs,
+        quiet,
+        Some(taskbag),
+    );
     new_console("powershell.exe")
         .args(["-NoExit", "-NoLogo", "-Command", &script])
         .spawn()
@@ -593,13 +600,19 @@ mod tests {
                 }
                 _ => assert!(quiet.contains("--settings '"), "{quiet}"),
             }
-            assert!(!normal.contains("--ask-for-approval") && !normal.contains("--settings"), "{normal}");
+            assert!(
+                !normal.contains("--ask-for-approval") && !normal.contains("--settings"),
+                "{normal}"
+            );
         }
         // Claude Code quiet: `--permission-mode auto` unless the person already bypasses
         // (permissions.rs reads this computer); it never adds a folder in quiet mode.
         let quiet = session_program("claude_cli", taskbag, project, true).unwrap();
         assert!(!quiet.contains("--add-dir"), "{quiet}");
-        assert!(quiet.contains("--permission-mode auto") || quiet.contains(" -- "), "{quiet}");
+        assert!(
+            quiet.contains("--permission-mode auto") || quiet.contains(" -- "),
+            "{quiet}"
+        );
     }
 
     #[test]

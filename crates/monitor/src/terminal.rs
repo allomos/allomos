@@ -1029,7 +1029,15 @@ mod tests {
         let expected_script_args =
             claude_permission_args(false, &dirs, None, None, false, powershell_quote, "'--'");
         assert_eq!(
-            powershell_script("claude_cli", Path::new(r"C:\p"), found, None, &dirs, false, None),
+            powershell_script(
+                "claude_cli",
+                Path::new(r"C:\p"),
+                found,
+                None,
+                &dirs,
+                false,
+                None
+            ),
             format!(
                 r"Set-Location -LiteralPath 'C:\p'; & '{found}' {}",
                 expected_script_args.trim_end()
@@ -1954,7 +1962,15 @@ mod tests {
             )
         );
         assert_eq!(
-            powershell_script("codex_cli", Path::new(r"C:\p"), found, None, &[], false, None),
+            powershell_script(
+                "codex_cli",
+                Path::new(r"C:\p"),
+                found,
+                None,
+                &[],
+                false,
+                None
+            ),
             format!(r"Set-Location -LiteralPath 'C:\p'; & '{found}'")
         );
     }
@@ -1980,7 +1996,15 @@ mod tests {
         );
         // Normal: as before — no sandbox override, no folders, the person's own settings.
         assert_eq!(
-            powershell_script("codex_cli", Path::new(r"C:\p"), found, None, &[], false, None),
+            powershell_script(
+                "codex_cli",
+                Path::new(r"C:\p"),
+                found,
+                None,
+                &[],
+                false,
+                None
+            ),
             format!(r"Set-Location -LiteralPath 'C:\p'; & '{found}'")
         );
         // Claude Code quiet adds no folder (`claude_permission_args` reads this computer, as the

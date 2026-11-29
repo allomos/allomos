@@ -116,7 +116,9 @@ pub fn run_mode_paragraph(
                     by = by
                 )
             } else {
-                format!("実行モード：通常のモード（{by}）。人が必要なときはいつもどおり聞いてください。")
+                format!(
+                    "実行モード：通常のモード（{by}）。人が必要なときはいつもどおり聞いてください。"
+                )
             }
         }
         _ => {
@@ -608,9 +610,21 @@ mod tests {
         for language in ["en", "zh-CN", "ja"] {
             let monitoring =
                 run_mode_paragraph("A01-1", "codex_cli", true, ChosenBy::Monitoring, language);
-            let monitor =
-                monitor_request("A01-1", "x", "tb", language, "codex_cli", None, true, None, false);
-            assert!(monitor.contains(&monitoring), "{language}: the monitor embeds the paragraph");
+            let monitor = monitor_request(
+                "A01-1",
+                "x",
+                "tb",
+                language,
+                "codex_cli",
+                None,
+                true,
+                None,
+                false,
+            );
+            assert!(
+                monitor.contains(&monitoring),
+                "{language}: the monitor embeds the paragraph"
+            );
             let normal =
                 run_mode_paragraph("A01-1", "codex_cli", false, ChosenBy::Monitoring, language);
             assert!(
@@ -641,7 +655,8 @@ mod tests {
                 "{language}"
             );
             assert!(
-                monitoring.contains("alm wait A01-1 --on") && in_app.contains("alm wait A01-1 --on"),
+                monitoring.contains("alm wait A01-1 --on")
+                    && in_app.contains("alm wait A01-1 --on"),
                 "{language}: the park-a-question instruction stays"
             );
         }
