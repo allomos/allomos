@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "./i18n";
-import { requeuePlace, type Run } from "./monitorFlow";
+import { requeueOwn, type Run } from "./monitorFlow";
 import { MonitorTaskId } from "./MonitorTaskId";
 import type { Task } from "./types";
 
@@ -69,9 +69,10 @@ export function useRequeue({ run, tasks, now, requeue, onError }: {
       </button></>}
     </>;
   };
-  /** Stopped or requeued tasks no lower row lists (a session now works a requeued one: its row
-   * says so): each gets a line of its own, so its button is never lost. */
-  const own = ids.filter((id) => requeuePlace(run, id, tasks, now) === "own" && (run.givenUp.includes(id) || !run.working.some((w) => w.id === id)));
+  /** Stopped or requeued tasks no notice row shows (a session now works a requeued one: its row
+   * says so; one that ended or was confirmed gone shows no row at all, A03-fence371): each gets a
+   * line of its own, so its button is never lost and shows once. */
+  const own = requeueOwn(run, ids, tasks, now);
   return { status, own };
 }
 

@@ -37,9 +37,8 @@ import {
   stateCounts,
   workedFor,
   dayTimeText,
-  notStartedShown,
-  lostShown,
-  requeuePlace,
+  attentionShown,
+  letGoShown,
 } from "./monitorFlow";
 import type { Current, Frequency, Pause, LastRun, LostRun, Levels, MonitorFolds, MonitorSettings, Run, RunState, Scope, TerminalAgent } from "./monitorFlow";
 import { RequeueLines, useRequeue } from "./MonitorRequeue";
@@ -504,7 +503,10 @@ function RunPanel({
   const requeue = useRequeue({ run, tasks, now, requeue: (id) => monitor.requeue(run, id), onError });
   const free = freeAgents(run);
   const late = stalled(run, now);
-  const notStarted = notStartedShown(run, tasks, now);
+  // One notice row per task across both columns, the run's newest entry (A03-fence371).
+  const attention = attentionShown(run, tasks, now);
+  const lostRows = attention.flatMap((a) => (a.kind === "lost" ? [a] : []));
+  const notStartedRows = attention.flatMap((a) => (a.kind === "not_started" ? [a] : []));
   // With several sessions, the badge counts the quiet ones.
   const badge =
     state === "running"
@@ -603,26 +605,32 @@ function RunPanel({
           ) : run.paused.length ? null : (
             <p className="muted small monitor-group-note">{t(run.noTask.length ? "monitor.group_no_task" : "monitor.sessions_none")}</p>
           )}
-          {run.letGo.map((l) => (
-            <p key={`${l.id}-${l.at}`} className="muted small monitor-let-go">
-              <MonitorTaskPhrase
-                phrase={t("monitor.let_go", { id: TASK_IDS_PLACEHOLDER, holder: l.holder })}
-                ids={[l.id]}
-                tasks={tasks}
-                onOpenTask={onOpenTask}
-              />
-            </p>
-          ))}
+          {letGoShown(run, tasks, now).map((l) => {
+            // A task this run gave up, now held by another session: its one Requeue button rides
+            // on this row, not on a line of its own (A03-fence371).
+            const st = requeue.status(l.id);
+            return (
+              <p key={`${l.id}-${l.at}`} className="muted small monitor-let-go">
+                <MonitorTaskPhrase
+                  phrase={t("monitor.let_go", { id: TASK_IDS_PLACEHOLDER, holder: l.holder })}
+                  ids={[l.id]}
+                  tasks={tasks}
+                  onOpenTask={onOpenTask}
+                />
+                {st && <>{" · "}{st}</>}
+              </p>
+            );
+          })}
           {!grouped(run) && run.paused.map((p) => <PauseNote key={p.agent} pause={p} />)}
           <RequeueLines ids={requeue.own} tasks={tasks} onOpenTask={onOpenTask} status={requeue.status} />
-          {lostShown(run).length > 0 && (
+          {lostRows.length > 0 && (
             <>
               <h4 className="monitor-sessions-title small">{t("monitor.lost_title")}</h4>
               <ul className="monitor-rows">
-                {lostShown(run).map(({ lost: l, state }) => (
+                {lostRows.map(({ id: taskId, lost: l, state }) => (
                   <li key={`${l.id}-${l.found}`} className="monitor-row not-started">
                     <span className="monitor-row-text">
-                      <MonitorTaskId id={l.id} tasks={tasks} onOpenTask={onOpenTask} />
+                      <MonitorTaskId id={taskId} tasks={tasks} onOpenTask={onOpenTask} />
                       <span className="muted"> · {monitorAgentName(l.agent, t)}</span>
                       <span className="monitor-stalled small">
                         {" · "}
@@ -639,14 +647,14 @@ function RunPanel({
               </ul>
             </>
           )}
-          {notStarted.length > 0 && (
+          {notStartedRows.length > 0 && (
             <>
               <h4 className="monitor-sessions-title small">{t("monitor.not_started_title")}</h4>
               <ul className="monitor-rows">
-                {notStarted.map(({ item: n, state }) => (
+                {notStartedRows.map(({ id: taskId, item: n, state }) => (
                   <li key={`${n.id}-${n.found}`} className="monitor-row not-started">
                     <span className="monitor-row-text">
-                      <MonitorTaskId id={n.id} tasks={tasks} onOpenTask={onOpenTask} />
+                      <MonitorTaskId id={taskId} tasks={tasks} onOpenTask={onOpenTask} />
                       <span className="muted"> · {monitorAgentName(n.agent, t)}</span>
                       <span className="monitor-stalled small">
                         {" · "}
@@ -658,10 +666,8 @@ function RunPanel({
                       </span>
                       <span className="muted small">
                         {" · "}
-                        {requeuePlace(run, n.id, tasks, now) === "lost"
-                          ? t(state === "again" ? "monitor.not_started_again" : "monitor.not_started_found", { time: dayTimeText(n.found, now) })
-                          : requeue.status(n.id, dayTimeText(n.found, now)) ??
-                            t(state === "again" ? "monitor.not_started_again" : "monitor.not_started_found", { time: dayTimeText(n.found, now) })}
+                        {requeue.status(n.id, dayTimeText(n.found, now)) ??
+                          t(state === "again" ? "monitor.not_started_again" : "monitor.not_started_found", { time: dayTimeText(n.found, now) })}
                       </span>
                     </span>
                   </li>

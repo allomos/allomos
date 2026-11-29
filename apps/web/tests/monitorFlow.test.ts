@@ -19,9 +19,10 @@ import {
   newerLast,
   levelsOf,
   levelsText,
-  lostShown,
+  attentionShown,
   dayTimeText,
-  notStartedShown,
+  letGoShown,
+  requeueOwn,
   requeuePlace,
   nextCheck,
   parseLevels,
@@ -343,14 +344,15 @@ test("a run the app moved to its new alm after an update says which version (A03
 });
 
 test("lost sessions are read with what became of their tasks (A03-husky861)", () => {
+  const now = Date.now();
   const r = readEntry(
     entry({
       working: [{ agent: "claude_cli", id: "A01-03", at: 10, seen_held: false, prior: "claude-old", changed: 10 }],
       lost: [
-        { agent: "claude_cli", id: "A01-03", holder: "claude-old", at: 1, found: 5, quota: true, resets: "7:10pm" },
-        { agent: "codex_cli", id: "A01-04", holder: "codex-a", at: 1, found: 6 },
-        { agent: "codex_cli", id: "A01-05", holder: "codex-b", at: 1, found: 7 },
-        { agent: "gemini", id: "A01-06", holder: "x", at: 1, found: 8 },
+        { agent: "claude_cli", id: "A01-03", holder: "claude-old", at: 1, found: now - 5 * 60_000, quota: true, resets: "7:10pm" },
+        { agent: "codex_cli", id: "A01-04", holder: "codex-a", at: 1, found: now - 4 * 60_000 },
+        { agent: "codex_cli", id: "A01-05", holder: "codex-b", at: 1, found: now - 3 * 60_000 },
+        { agent: "gemini", id: "A01-06", holder: "x", at: 1, found: now - 2 * 60_000 },
       ],
       given_up: ["A01-05"],
     }),
@@ -359,12 +361,18 @@ test("lost sessions are read with what became of their tasks (A03-husky861)", ()
   assert.ok(r && isRun(r));
   assert.equal(r.working[0].takeoverFrom, "claude-old");
   assert.equal(r.working[0].claimed, false);
+  // A01-03: a session of the run works it now, so only its session row shows (A03-fence371);
+  // the rest are lost and still dispatchable (ready, unheld), newest first.
+  const tasks: Task[] = [
+    task("A01-03", { state: "in_progress", holder: "claude-new" }),
+    task("A01-04", { state: "ready" }),
+    task("A01-05", { state: "ready" }),
+  ];
   assert.deepEqual(
-    lostShown(r).map(({ lost, state }) => [lost.id, state, lost.quota, lost.resets]),
+    attentionShown(r, tasks, now).map((a) => (a.kind === "lost" ? [a.lost.id, a.state, a.lost.quota, a.lost.resets] : [a.id, "not_started"])),
     [
       ["A01-05", "given_up", false, null],
       ["A01-04", "waiting", false, null],
-      ["A01-03", "taken_over", true, "7:10pm"],
     ],
   );
   const old = readEntry(entry(), null);
@@ -372,7 +380,82 @@ test("lost sessions are read with what became of their tasks (A03-husky861)", ()
   assert.deepEqual([old.lost, old.givenUp], [[], []]);
 });
 
-test("notStartedShown hides tasks that are done, dropped, claimed, or otherwise not dispatchable (A03-throne493)", () => {
+test("one task keeps one notice row: its lost and not-started records merge into the newer one (A03-fence371)", () => {
+  const now = Date.now();
+  const r = readEntry(
+    entry({
+      not_started: [{ agent: "claude_cli", id: "A01-04", at: now - 40 * 60_000, found: now - 30 * 60_000, why: "no_claim", resets: null }],
+      lost: [
+        { agent: "claude_cli", id: "A01-04", holder: "claude-a", at: 1, found: now - 20 * 60_000 },
+        { agent: "claude_cli", id: "A01-04", holder: "claude-a", at: 1, found: now - 10 * 60_000 },
+      ],
+    }),
+    null,
+  );
+  assert.ok(r && isRun(r));
+  // Lost first, then it started again and did not start, then it went lost again: the panel
+  // shows the latest record once.
+  const tasks: Task[] = [task("A01-04", { state: "ready" })];
+  assert.deepEqual(
+    attentionShown(r, tasks, now).map((a) => [a.kind, a.id, a.kind === "lost" ? a.lost.found : a.item.found]),
+    [["lost", "A01-04", now - 10 * 60_000]],
+  );
+  // The other way round, the not-started record wins.
+  const again = { ...r, lost: [] };
+  assert.deepEqual(
+    attentionShown(again, tasks, now).map((a) => [a.kind, a.id]),
+    [["not_started", "A01-04"]],
+  );
+});
+
+test("a task a session of this run took over shows only its session row, not its old notices (A03-fence371)", () => {
+  const now = Date.now();
+  const r = readEntry(
+    entry({
+      working: [{ agent: "claude_cli", id: "A01-04", at: now - 60_000, changed: now - 60_000, seen_held: true, awaiting_approval: now - 30_000 }],
+      lost: [{ agent: "codex_cli", id: "A01-04", holder: "codex-old", at: 1, found: now - 90 * 60_000 }],
+      not_started: [{ agent: "codex_cli", id: "A01-04", at: now - 120 * 60_000, found: now - 100 * 60_000, why: "no_claim", resets: null }],
+    }),
+    null,
+  );
+  assert.ok(r && isRun(r));
+  const tasks: Task[] = [task("A01-04", { state: "in_progress", holder: "claude-new" })];
+  assert.deepEqual(attentionShown(r, tasks, now), []);
+  // The session row itself is shown, with its wait-for-approval note (its awaitingApproval).
+  assert.equal(r.working[0].awaitingApproval, now - 30_000);
+});
+
+test("a let-go notice clears once the task ends, the holder changes, or the run takes it back (A03-fence371)", () => {
+  const now = Date.now();
+  const r = readEntry(
+    entry({
+      working: [],
+      let_go: [
+        { id: "A01-held", agent: "claude_cli", holder: "codex-a", at: now - 60_000 },
+        { id: "A01-held", agent: "claude_cli", holder: "codex-b", at: now - 30 * 60_000 },
+        { id: "A01-done", agent: "claude_cli", holder: "codex-c", at: now - 60_000 },
+        { id: "A01-gone", agent: "claude_cli", holder: "codex-d", at: now - 60_000 },
+        { id: "A01-taken-over", agent: "claude_cli", holder: "codex-e", at: now - 60_000 },
+      ],
+      not_started: [{ agent: "codex_cli", id: "A01-taken-over", at: now - 10 * 60_000, found: now - 5 * 60_000, why: "no_claim", resets: null }],
+    }),
+    null,
+  );
+  assert.ok(r && isRun(r));
+  const tasks: Task[] = [
+    task("A01-held", { state: "in_progress", holder: "codex-b" }),
+    task("A01-done", { state: "done", holder: "codex-c" }),
+    task("A01-taken-over", { state: "ready" }),
+    // A01-gone: no longer in the taskbag.
+  ];
+  assert.deepEqual(
+    letGoShown(r, tasks, now).map((l) => [l.id, l.holder]),
+    [["A01-held", "codex-b"]],
+    "each task once, the latest entry; ended, gone and notice-covered rows clear",
+  );
+});
+
+test("attentionShown hides tasks that are done, dropped, claimed, or otherwise not dispatchable (A03-throne493)", () => {
   const now = Date.parse("2026-11-20T00:35:00Z");
   const r = readEntry(
     entry({
@@ -426,22 +509,23 @@ test("notStartedShown hides tasks that are done, dropped, claimed, or otherwise 
     task("A01-blocked", { state: "ready", iteration: "I-water", difficulty: 2, open_blockers: ["A01-01"] }),
     task("A01-too-hard", { state: "ready", iteration: "I-water", difficulty: 5 }),
   ];
+  // Newest found first (A03-fence371): the ready task's later quota record leads.
   assert.deepEqual(
-    notStartedShown(r, tasks, now).map(({ item, state }) => [item.id, state, item.why]),
+    attentionShown(r, tasks, now).map((a) => (a.kind === "not_started" ? [a.item.id, a.state, a.item.why] : [a.id, "lost"])),
     [
-      ["A01-too-hard", "not_again", "no_claim"],
-      ["A01-blocked", "not_again", "no_claim"],
-      ["A01-other-iter", "not_again", "no_claim"],
-      ["A01-givenup", "given_up", "no_claim"],
-      ["A01-lost", "again", "no_claim"],
       ["A01-ready", "again", "quota"],
+      ["A01-lost", "again", "no_claim"],
+      ["A01-givenup", "given_up", "no_claim"],
+      ["A01-other-iter", "not_again", "no_claim"],
+      ["A01-blocked", "not_again", "no_claim"],
+      ["A01-too-hard", "not_again", "no_claim"],
     ],
   );
   // While stopping, a ready task will not be given out again.
   const stopping = { ...r, stopping: true };
   assert.deepEqual(
-    notStartedShown(stopping, [task("A01-ready", { state: "ready", iteration: "I-water", difficulty: 2 })], now).map(
-      ({ item, state }) => [item.id, state],
+    attentionShown(stopping, [task("A01-ready", { state: "ready", iteration: "I-water", difficulty: 2 })], now).map(
+      (a) => [a.id, a.kind === "not_started" ? a.state : a.state],
     ),
     [["A01-ready", "not_again"]],
   );
@@ -455,19 +539,19 @@ test("dayTimeText shows HH:MM on the same day and YYYY-MM-DD HH:MM on another da
   assert.equal(dayTimeText(twoDaysAgo, now), "2026-11-18 00:25");
 });
 
-test("each stopped task gets one Requeue place, on its lower row (A03-gadget373)", () => {
+test("each stopped task gets one Requeue place, on its notice row (A03-gadget373, A03-fence371)", () => {
   const now = Date.parse("2026-11-20T00:35:00Z");
   const r = readEntry(
     entry({
       working: [{ agent: "claude_cli", id: "A01-09", at: 10, seen_held: true, changed: 10 }],
       lost: [
-        { agent: "claude_cli", id: "A01-03", holder: "claude-old", at: 1, found: 5 },
-        { agent: "codex_cli", id: "A01-04", holder: "codex-a", at: 1, found: 6 },
+        { agent: "claude_cli", id: "A01-03", holder: "claude-old", at: 1, found: now - 5 * 60_000 },
+        { agent: "codex_cli", id: "A01-04", holder: "codex-a", at: 1, found: now - 6 * 60_000 },
       ],
       not_started: [
-        { agent: "codex_cli", id: "A01-04", found: 7, why: "no_claim" },
-        { agent: "codex_cli", id: "A01-05", found: 8, why: "no_claim" },
-        { agent: "claude_cli", id: "A01-09", found: 9, why: "no_claim" },
+        { agent: "codex_cli", id: "A01-04", at: 1, found: now - 4 * 60_000, why: "no_claim", resets: null },
+        { agent: "codex_cli", id: "A01-05", at: 1, found: now - 8 * 60_000, why: "no_claim", resets: null },
+        { agent: "claude_cli", id: "A01-09", at: 1, found: now - 9 * 60_000, why: "no_claim", resets: null },
       ],
       given_up: ["A01-03", "A01-04", "A01-05", "A01-07"],
     }),
@@ -481,9 +565,39 @@ test("each stopped task gets one Requeue place, on its lower row (A03-gadget373)
     task("A01-07", { state: "ready" }),
     task("A01-09", { state: "ready" }),
   ];
-  // Lost and did not start: only the lost row carries it; a task no row lists gets its own line.
+  // One notice row per task: A01-04 lost first and did not start later, so its newer row carries
+  // the button; a session now works A01-09, so it and A01-07 get a line of their own.
   assert.deepEqual(
     ["A01-03", "A01-04", "A01-05", "A01-07", "A01-09"].map((id) => requeuePlace(r, id, tasks, now)),
-    ["lost", "lost", "not_started", "own", "own"],
+    ["lost", "not_started", "not_started", "own", "own"],
   );
+});
+
+test("a task that ended, was dropped or is gone shows no line, and its Requeue button goes with it (A03-fence371)", () => {
+  const now = Date.parse("2026-11-20T00:35:00Z");
+  const r = readEntry(
+    entry({
+      working: [],
+      not_started: [
+        { agent: "codex_cli", id: "A01-done", at: 1, found: now - 60_000, why: "no_claim", resets: null },
+        { agent: "codex_cli", id: "A01-dropped", at: 1, found: now - 60_000, why: "no_claim", resets: null },
+        { agent: "codex_cli", id: "A01-missing", at: 1, found: now - 60_000, why: "no_claim", resets: null },
+        { agent: "codex_cli", id: "A01-stopped", at: 1, found: now - 60_000, why: "no_claim", resets: null },
+      ],
+      given_up: ["A01-done", "A01-dropped", "A01-missing", "A01-stopped"],
+    }),
+    null,
+  );
+  assert.ok(r && isRun(r));
+  const tasks: Task[] = [
+    task("A01-done", { state: "done" }),
+    task("A01-dropped", { state: "dropped" }),
+    task("A01-stopped", { state: "ready" }),
+    // A01-missing: no longer in the taskbag.
+  ];
+  // The ended, dropped and gone tasks show nothing at all. A01-stopped keeps one notice row,
+  // which carries its Requeue button, so it needs no line of its own.
+  assert.deepEqual(attentionShown(r, tasks, now).map((a) => a.id), ["A01-stopped"]);
+  assert.deepEqual(requeueOwn(r, r.givenUp, tasks, now), []);
+  assert.deepEqual(requeuePlace(r, "A01-stopped", tasks, now), "not_started");
 });

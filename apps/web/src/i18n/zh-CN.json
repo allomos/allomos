@@ -1444,7 +1444,6 @@
   "monitor.lost_quota": "额度用完后失联，名额已让出",
   "monitor.lost_quota_at": "额度用完后失联，{resets} 恢复；名额已让出",
   "monitor.lost_waiting": "{time} 发现；等新会话在原分支上接手",
-  "monitor.lost_taken_over": "{time} 发现；已交给新会话接手",
   "monitor.lost_given_up": "{time} 发现；多次没能做下去，这次监测不再派发",
   "monitor.requeue_stopped": "会话多次没能继续，这次监测不再派发。",
   "monitor.requeue_unavailable": "任务当前不可派发。",

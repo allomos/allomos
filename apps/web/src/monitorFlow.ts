@@ -701,28 +701,95 @@ function willDispatchAgain(run: Run, task: Task): boolean {
   });
 }
 
-/** The sessions that did not start whose task is still open to be given out (ready and unheld, or
- * lost) and not worked by a session of this run now, newest first, each task once (A03-otter944,
- * A03-throne493). */
-export function notStartedShown(
+/** What became of a lost session's task (A03-husky861, A03-fence371): the run gave it up after
+ * several failures, or it waits to be given out again (its agent's quota may first have to come
+ * back). A task a session of this run works now shows that session's row instead, never a lost
+ * one. */
+export type LostState = "waiting" | "given_up";
+
+/** One notice a task that still needs the person gets in the panel (A03-fence371): the run's
+ * newest entry for it — a session lost (A03-husky861), or one that did not start
+ * (A03-otter944) — shown only while the task can be given out again (ready and unheld, or lost)
+ * and no session of this run works it now: a task a new session took over shows its session row
+ * alone, with its waiting-for-approval note and Open session kept. */
+export type Attention =
+  | { kind: "lost"; id: string; lost: LostSession; state: LostState }
+  | { kind: "not_started"; id: string; item: NotStarted; state: NotStartedState };
+
+const foundOf = (a: Attention): number => (a.kind === "lost" ? a.lost.found : a.item.found);
+
+/** The run's newest entry of `id` (run files keep these oldest first). */
+function newestByTask<T extends { id: string; found: number }>(entries: T[], id: string): T | null {
+  for (let i = entries.length - 1; i >= 0; i--) if (entries[i].id === id) return entries[i];
+  return null;
+}
+
+/** The panel's notices for tasks that still need attention, newest first and each task once:
+ * where both kinds list one task, the later-found one shows and the other clears; tasks ended,
+ * dropped, confirmed gone, claimed by another session, or worked by this run now show nothing
+ * here (A03-fence371, reusing A03-craft961's and A03-throne493's validity rules). */
+export function attentionShown(run: Run, tasks: Task[], now: number, lostAfterMinutes = 30): Attention[] {
+  const ids = [...new Set([...run.lost, ...run.notStarted].map((n) => n.id))].filter((id) => !run.working.some((w) => w.id === id));
+  const out: Attention[] = [];
+  for (const id of ids) {
+    const task = tasks.find((t) => t.id === id);
+    if (!task || !isDispatchable(task, now, lostAfterMinutes)) continue;
+    const lost = newestByTask(run.lost, id);
+    const notStarted = newestByTask(run.notStarted, id);
+    if (lost && (!notStarted || lost.found >= notStarted.found)) {
+      out.push({ kind: "lost", id, lost, state: run.givenUp.includes(id) ? "given_up" : "waiting" });
+    } else if (notStarted) {
+      const state: NotStartedState = run.givenUp.includes(id) ? "given_up" : willDispatchAgain(run, task) ? "again" : "not_again";
+      out.push({ kind: "not_started", id, item: notStarted, state });
+    }
+  }
+  return out.sort((a, b) => foundOf(b) - foundOf(a));
+}
+
+/** The let-go notices the panel shows (A03-fence371): each task once, the latest entry, kept
+ * under [`A03-craft961`]'s rules applied when rendering — so a run file written by an older alm
+ * shows no stale row: a task that ended, was confirmed gone, left the recorded holder, or came
+ * back to this run (a session row or a notice shows it now) never keeps a let-go row. */
+export function letGoShown(run: Run, tasks: Task[], now: number, lostAfterMinutes = 30): LetGo[] {
+  const attention = new Set(attentionShown(run, tasks, now, lostAfterMinutes).map((a) => a.id));
+  const latest = new Map<string, LetGo>();
+  for (const l of run.letGo) latest.set(l.id, l);
+  return [...latest.values()].filter((l) => {
+    if (run.working.some((w) => w.id === l.id) || attention.has(l.id)) return false;
+    const task = tasks.find((t) => t.id === l.id);
+    return !!task && task.state !== "done" && task.state !== "dropped" && task.holder === l.holder;
+  });
+}
+
+/** Where a stopped task's one Requeue button goes (A03-gadget373, A03-fence371): on the notice
+ * row the panel shows for it — under Lost sessions, else under Did not start — else (no notice
+ * row shows it) on a line of its own, so its button shows once and is never lost. */
+export type RequeuePlace = "lost" | "not_started" | "own";
+
+export function requeuePlace(
   run: Run,
+  id: string,
   tasks: Task[],
   now: number,
   lostAfterMinutes = 30,
-): { item: NotStarted; state: NotStartedState }[] {
-  return [...run.notStarted]
-    .reverse()
-    .filter((n, i, all) => !run.working.some((w) => w.id === n.id) && all.findIndex((m) => m.id === n.id) === i)
-    .flatMap((item) => {
-      const task = tasks.find((t) => t.id === item.id);
-      if (!task || !isDispatchable(task, now, lostAfterMinutes)) return [];
-      const state: NotStartedState = run.givenUp.includes(item.id)
-        ? "given_up"
-        : willDispatchAgain(run, task)
-          ? "again"
-          : "not_again";
-      return [{ item, state }];
-    });
+): RequeuePlace {
+  const notice = attentionShown(run, tasks, now, lostAfterMinutes).find((a) => a.id === id);
+  if (notice) return notice.kind === "lost" ? "lost" : "not_started";
+  return "own";
+}
+
+/** The stopped or requeued tasks that get a line of their own (A03-gadget373, A03-fence371): no
+ * notice row shows them — neither a lost or not-started one, nor a let-go one (whose row carries
+ * the button instead) — and no session row works them. A task that ended, was dropped, or is
+ * confirmed gone shows no row of any kind: the panel stops listing it. */
+export function requeueOwn(run: Run, ids: string[], tasks: Task[], now: number, lostAfterMinutes = 30): string[] {
+  const letGo = new Set(letGoShown(run, tasks, now, lostAfterMinutes).map((l) => l.id));
+  return ids.filter((id) => {
+    if (run.working.some((w) => w.id === id) || letGo.has(id)) return false;
+    const task = tasks.find((t) => t.id === id);
+    if (!task || task.state === "done" || task.state === "dropped") return false;
+    return requeuePlace(run, id, tasks, now, lostAfterMinutes) === "own";
+  });
 }
 
 /** A local time as the panel shows it: `HH:MM` on the same local day as `now`, otherwise
@@ -734,39 +801,6 @@ export function dayTimeText(ms: number, now: number): string {
   const clock = `${p(d.getHours())}:${p(d.getMinutes())}`;
   const sameDay = d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth() && d.getDate() === cur.getDate();
   return sameDay ? clock : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${clock}`;
-}
-
-/** What became of a lost session's task (A03-husky861): a new session of the run works it now,
- * it waits to be given out again (its agent's quota may first have to come back), or the run gave
- * it up after several failures. */
-export type LostState = "taken_over" | "waiting" | "given_up";
-
-/** The lost sessions, newest first and each task once, with what became of their tasks: the
- * panel lists them under the sessions. */
-export function lostShown(run: Run): { lost: LostSession; state: LostState }[] {
-  return [...run.lost]
-    .reverse()
-    .filter((n, i, all) => all.findIndex((m) => m.id === n.id) === i)
-    .map((lost) => ({
-      lost,
-      state: run.givenUp.includes(lost.id) ? "given_up" : run.working.some((w) => w.id === lost.id) ? "taken_over" : "waiting",
-    }));
-}
-
-/** Where a stopped task's one Requeue button goes (A03-gadget373): on its row under Lost
- * sessions, else on its row under Did not start, else (no row lists it) on a line of its own. */
-export type RequeuePlace = "lost" | "not_started" | "own";
-
-export function requeuePlace(
-  run: Run,
-  id: string,
-  tasks: Task[],
-  now: number,
-  lostAfterMinutes = 30,
-): RequeuePlace {
-  if (run.lost.some((l) => l.id === id)) return "lost";
-  if (notStartedShown(run, tasks, now, lostAfterMinutes).some(({ item }) => item.id === id)) return "not_started";
-  return "own";
 }
 
 /** Whether the sessions list is grouped by agent: more than one agent, or one that may have
