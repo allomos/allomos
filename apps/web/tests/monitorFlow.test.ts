@@ -431,8 +431,8 @@ test("a let-go notice clears once the task ends, the holder changes, or the run 
     entry({
       working: [],
       let_go: [
-        { id: "A01-held", agent: "claude_cli", holder: "codex-a", at: now - 60_000 },
-        { id: "A01-held", agent: "claude_cli", holder: "codex-b", at: now - 30 * 60_000 },
+        { id: "A01-held", agent: "claude_cli", holder: "codex-a", at: now - 30 * 60_000 },
+        { id: "A01-held", agent: "claude_cli", holder: "codex-b", at: now - 60_000 },
         { id: "A01-done", agent: "claude_cli", holder: "codex-c", at: now - 60_000 },
         { id: "A01-gone", agent: "claude_cli", holder: "codex-d", at: now - 60_000 },
         { id: "A01-taken-over", agent: "claude_cli", holder: "codex-e", at: now - 60_000 },
@@ -600,4 +600,24 @@ test("a task that ended, was dropped or is gone shows no line, and its Requeue b
   assert.deepEqual(attentionShown(r, tasks, now).map((a) => a.id), ["A01-stopped"]);
   assert.deepEqual(requeueOwn(r, r.givenUp, tasks, now), []);
   assert.deepEqual(requeuePlace(r, "A01-stopped", tasks, now), "not_started");
+});
+
+test("letGoShown picks the entry with the latest timestamp regardless of array order", () => {
+  const now = Date.parse("2026-11-20T00:35:00Z");
+  const r = readEntry(
+    entry({
+      working: [],
+      let_go: [
+        { agent: "claude_cli", id: "A01-01", holder: "newer-holder", at: now - 10_000 },
+        { agent: "claude_cli", id: "A01-01", holder: "older-holder", at: now - 60_000 },
+      ],
+    }),
+    null,
+  );
+  assert.ok(r && isRun(r));
+  const tasks: Task[] = [task("A01-01", { state: "in_progress", holder: "newer-holder" })];
+  assert.deepEqual(
+    letGoShown(r, tasks, now).map((l) => ({ id: l.id, holder: l.holder })),
+    [{ id: "A01-01", holder: "newer-holder" }],
+  );
 });

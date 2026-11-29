@@ -753,7 +753,10 @@ export function attentionShown(run: Run, tasks: Task[], now: number, lostAfterMi
 export function letGoShown(run: Run, tasks: Task[], now: number, lostAfterMinutes = 30): LetGo[] {
   const attention = new Set(attentionShown(run, tasks, now, lostAfterMinutes).map((a) => a.id));
   const latest = new Map<string, LetGo>();
-  for (const l of run.letGo) latest.set(l.id, l);
+  for (const l of run.letGo) {
+    const prev = latest.get(l.id);
+    if (!prev || l.at >= prev.at) latest.set(l.id, l);
+  }
   return [...latest.values()].filter((l) => {
     if (run.working.some((w) => w.id === l.id) || attention.has(l.id)) return false;
     const task = tasks.find((t) => t.id === l.id);
