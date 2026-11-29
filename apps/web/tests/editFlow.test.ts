@@ -44,12 +44,16 @@ test("only the states alm can set are offered, after the task's own", () => {
   assert.deepEqual(stateChoices({ ...task, state: "ready" }), SETTABLE_STATES);
 });
 
-test("back to backlog: offered for an unheld ready or waiting task, explained when greyed out (Task-A01-lotus143, decision 0026)", () => {
+test("back to backlog: offered for an unheld ready, waiting or dropped task, explained when greyed out (Task-A01-lotus143, Task-A01-stool851, decision 0026)", () => {
   const unheld: Task = { ...task, state: "ready", holder: null };
   assert.equal(backlogAllowed(unheld), true);
   assert.equal(stateDisabled(unheld, "backlog"), false);
   assert.equal(backlogBlocked(unheld), null);
   assert.equal(backlogAllowed({ ...unheld, state: "waiting" }), true);
+  // A dropped task goes back to backlog directly, to be planned again later.
+  assert.equal(backlogAllowed({ ...unheld, state: "dropped" }), true);
+  assert.equal(stateDisabled({ ...unheld, state: "dropped" }, "backlog"), false);
+  assert.equal(backlogBlocked({ ...unheld, state: "dropped" }), null);
   // A ready task with blockers keeps its state, so backlog is still offered.
   assert.equal(backlogAllowed({ ...unheld, blocked_by: ["A01-17"] }), true);
   // Held: greyed out, saying who holds it.
@@ -57,11 +61,9 @@ test("back to backlog: offered for an unheld ready or waiting task, explained wh
   assert.equal(stateDisabled(held, "backlog"), true);
   assert.deepEqual(backlogBlocked(held), { why: "held", holder: "claude/x" });
   assert.deepEqual(backlogBlocked({ ...task, holder: "codex/y" }), { why: "held", holder: "codex/y" });
-  // Finished: greyed out, with the reopen hint.
-  for (const state of ["done", "dropped"] as const) {
-    assert.equal(stateDisabled({ ...unheld, state }, "backlog"), true);
-    assert.deepEqual(backlogBlocked({ ...unheld, state }), { why: "finished" });
-  }
+  // Done: greyed out, with the reopen hint.
+  assert.equal(stateDisabled({ ...unheld, state: "done" }, "backlog"), true);
+  assert.deepEqual(backlogBlocked({ ...unheld, state: "done" }), { why: "done" });
   // Already backlog: its own choice, nothing to explain; in progress is never chosen here.
   const inBacklog: Task = { ...unheld, state: "backlog" };
   assert.equal(stateDisabled(inBacklog, "backlog"), false);
