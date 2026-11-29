@@ -1474,15 +1474,15 @@ pub fn make_ready(taskbag: &Taskbag, id: &str, me: Option<&str>) -> Result<Outco
     Ok(Outcome::plain(task))
 }
 
-/// Send an unheld `ready` or `waiting` task back to `backlog`, to be thought over again
-/// (`alm backlog`, the app's state menu; Task-A01-lotus143, approver 2026-10-25, replacing the
-/// 2026-10-14 rule that nothing moves a task back to backlog). The same rule as [`make_ready`]:
-/// a held, in-progress, done or dropped task is refused (a held one is released first, a finished
-/// one reopened). What it waited on is cleared; its blockers stay (decision 0026).
+/// Send an unheld `ready`, `waiting` or `dropped` task back to `backlog`, to think it over again
+/// or restore it to plan later (`alm backlog`, the app's state menu; Task-A01-lotus143 2026-10-25,
+/// Task-A01-stool851 2026-11-29). A held, in-progress or done task is refused (release a held one
+/// first; reopen a done one). What it waited on is cleared; its blockers stay (decision 0026).
 pub fn back_to_backlog(taskbag: &Taskbag, id: &str, me: Option<&str>) -> Result<Outcome, Problem> {
     let mut task = find_task_to_move(taskbag, id)?;
     check_holder(&task, me)?;
-    if task.holder.is_some() || !matches!(task.state, State::Ready | State::Waiting) {
+    let movable = matches!(task.state, State::Ready | State::Waiting | State::Dropped);
+    if task.holder.is_some() || !movable {
         return Err(Problem::CannotBackToBacklog {
             id: task.id.clone(),
             state: task.state.as_str().to_string(),
@@ -2314,7 +2314,7 @@ mod tests {
         put!(s, r);
 
         // Back to backlog (Task-A01-lotus143): from ready or waiting, unheld, clearing
-        // what it waited on; held, in progress, done or dropped: refused.
+        // what it waited on; held, in progress or done: refused.
         put!(s, wait(&s, "A01-02", None, "owner", None).unwrap().task);
         let r = back_to_backlog(&s, "A01-02", None).unwrap().task;
         assert_eq!((r.state, r.waiting_on.clone()), (State::Backlog, None));
@@ -2360,6 +2360,12 @@ mod tests {
             make_ready(&s, "A02-01", None),
             Err(Problem::CannotMakeReady { .. })
         ));
+        // A dropped task goes back to backlog directly, to be planned again later
+        // (Task-A01-stool851); a done one is still refused.
+        assert_eq!(
+            back_to_backlog(&s, "A02-01", None).unwrap().task.state,
+            State::Backlog
+        );
         assert_eq!(
             set_next(&s, "Z", None, None).map(|_| ()),
             Err(Problem::TaskNotFound { id: "Z".into() })

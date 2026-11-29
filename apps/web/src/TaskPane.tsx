@@ -375,7 +375,7 @@ export function TaskPane({
               <p className="muted small">
                 {backlogBlocked(task)!.why === "held"
                   ? t("edit.backlog_held", { holder: (backlogBlocked(task) as { holder: string }).holder })
-                  : t("edit.backlog_finished")}
+                  : t("edit.backlog_done")}
               </p>
             )}
             {draft.value === "waiting" && (

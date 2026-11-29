@@ -38,7 +38,11 @@ test("greyed-out choices say why, by the pane's rule (Task-A01-lotus143)", () =>
   assert.equal(backlog.disabled, true);
   assert.deepEqual(backlog.why, { why: "held", holder: "claude/x" });
   const done = stateItems({ ...task, state: "done" }).find((i) => i.state === "backlog")!;
-  assert.deepEqual(done.why, { why: "finished" });
+  assert.deepEqual(done.why, { why: "done" });
+  // A dropped task offers backlog: restoring it needs no hint (Task-A01-stool851).
+  const dropped = stateItems({ ...task, state: "dropped" }).find((i) => i.state === "backlog")!;
+  assert.equal(dropped.disabled, false);
+  assert.equal(dropped.why, null);
   // In progress is never set from here: a waiting task lists it only as its own state, never.
   assert.equal(stateItems(task).some((i) => i.state === "in_progress"), false);
 });

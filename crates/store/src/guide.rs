@@ -180,8 +180,8 @@ Read this before you add a task, so it fits this project.
    in backlog either way and make it ready only once the approver agrees. **Questions are
    asked while planning, not while running:** whoever makes a task ready asks its open questions
    first, so a ready task carries none. A ready task that turns out to need rethinking goes
-   back the same way: `alm backlog <id>` (unheld only: release a held one first), with the open
-   questions in its Notes.
+   back the same way, and so does a dropped one that is to be planned again later:
+   `alm backlog <id>` (unheld only: release a held one first), with the open questions in its Notes.
 9. **One outcome per task.** If it is really two outcomes, add two tasks. More work on the
    outcome of a done or dropped task is not a new task: reopen that one
    (`alm reopen <id> --note \"<why>\"`).
@@ -408,8 +408,8 @@ Work a task:
   `alm checkpoint [--git-commit <the taskbag repository's commit>]` fixes a fingerprint of the
   whole taskbag in `checkpoints/`; save and share it like any change.
   `alm drop <id>`; `alm ready <id>` (an unheld backlog or waiting task; its blockers stay);
-  `alm backlog <id>` (back to backlog, to think it over again: an unheld ready or waiting
-  task; write the open questions in its description's Notes).
+  `alm backlog <id>` (back to backlog, to think it over again, or to restore a dropped task:
+  an unheld ready, waiting or dropped task; write the open questions in its Notes).
 - `alm reopen <id> --note \"<why>\"`: more work on a done or dropped task's outcome (it failed its
   check, or the person wants more): it becomes ready, held by nobody, and the history records who
   reopened it, when and why. Its label and its human-check record are cleared (the history keeps
