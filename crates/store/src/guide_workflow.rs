@@ -31,23 +31,22 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    `git merge --abort`, then `git pull --rebase` and `git rebase --skip`), and take another
    ready task: alm names the next one in `alm next`'s order, and you choose. Claiming a task
    that is held already is refused (`task_held`) with the same pointer to the next ready task.
-   **While you hold a task: heartbeats** (decision 0022). These rules need nothing but reading
-   them and running commands, so every agent follows them, whatever its tool. Pass `--as <your
+   **While you hold a task: heartbeats** (decision 0022, Task-A01-mural227). Pass `--as <your
    session name>` to every `alm` command (or set ALLOMOS_HOLDER), reading ones too: that is how
-   `alm` tells you when a task was taken over from you. Send a heartbeat at least every 10
-   minutes (the project's interval; `alm heartbeat-settings` shows it): `alm beat --as <your
-   session name>` beats every task you hold in one change; save and share it as `alm` prints,
-   since a heartbeat counts only once shared. Save only the files it lists, with the commands as
-   printed: never `git add -A`, `git add .` or `git commit -a` in the taskbag, which also take
-   changes others have not shared yet (the person's changes in the Allomos app, other sessions'
-   changes), often without the events that record them. Under half the interval after the last one it
-   writes nothing, so running it often costs nothing. Any change you make to your task (`label`,
-   `note`, `handoff`, …) beats along with it; reading never does. Before a long step that runs
-   no `alm` command for longer than the interval (a long build, a long test run, waiting for a
-   slow tool), declare it first: `alm beat <id> --busy <length>`, as long as you judge it needs
-   (no upper limit; `alm next` shows it to everyone), and `alm beat <id> --busy 0m` when it ends
-   early. Without heartbeats or a busy window, after the project's limit (30 minutes by default)
-   your task is lost and another session may take it over.
+   `alm` tells you when a task was taken over from you. Heartbeats apply only to sessions started by
+   Allomos's automatic monitor (`alm claim --monitored` / `ALLOMOS_MONITORED=1`); manual sessions
+   need no heartbeats and are never lost. In a monitored session, send a heartbeat at least every
+   10 minutes (`alm heartbeat-settings`): `alm beat --as <your session name>` beats every monitored
+   task you hold in one change; save and share it as `alm` prints, since a heartbeat counts only
+   once shared. Save only the files it lists, with the commands as printed: never `git add -A`,
+   `git add .` or `git commit -a` in the taskbag, which also take changes others have not shared yet
+   (the person's changes in the Allomos app, other sessions' changes), often without their events.
+   Under half the interval after the last one (or on manual tasks) it writes nothing. Any change to
+   a monitored task (`label`, `note`, `handoff`, …) beats along with it; reading never does. Before
+   a long quiet step (long build, test run, slow tool), declare it first: `alm beat <id> --busy
+   <length>` (no upper limit; `alm next` shows it to everyone), and `alm beat <id> --busy 0m` when
+   it ends early. Without heartbeats or a busy window, after the project's limit (30 minutes by
+   default) a monitored task is lost and another session may take it over.
    **While you hold a task: keep it ready for a takeover** (Task-A01-butter895). Whoever takes it
    over may be on another computer, and only what is pushed reaches it: commits not pushed,
    changes not committed and your conversation stay behind. So after each small step, update the
