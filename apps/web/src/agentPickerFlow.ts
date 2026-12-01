@@ -17,6 +17,7 @@ export type Choice = Agent["id"] | typeof MANUAL;
  * (owner, 2026-10-10), Claude before Codex. */
 export const GROUPS: { name: string; tools: Agent["id"][] }[] = [
   { name: "Claude", tools: ["claude_app", "claude_cli"] },
+  { name: "Magpie Claude", tools: ["claude_magpie_cli", "claude_magpie_app"] },
   { name: "Codex", tools: ["codex_app", "codex_cli"] },
   // Google Antigravity's command-line agent `agy` only (approver, 2026-11-07, Task-A03-queen969).
   { name: "Antigravity", tools: ["antigravity_cli"] },

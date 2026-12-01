@@ -89,7 +89,12 @@ export function MonitorDialog({
   // Every choice must run unattended (approver, 2026-11-04): this step runs only the agents
   // Allomos starts itself; the others are shown with why not.
   const unavailable = useMemo<Unavailable>(
-    () => ({ claude_app: t("monitor.later_app"), codex_app: t("monitor.later_codex_app"), [MANUAL]: t("monitor.later_manual") }),
+    () => ({
+      claude_app: t("monitor.later_app"),
+      claude_magpie_app: t("monitor.later_magpie_app"),
+      codex_app: t("monitor.later_codex_app"),
+      [MANUAL]: t("monitor.later_manual"),
+    }),
     [t],
   );
   const { agents, slow, choice: first } = useAgents(messenger, undefined, unavailable);

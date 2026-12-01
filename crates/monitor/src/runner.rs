@@ -499,7 +499,8 @@ impl Loop {
             // The agent's command and its settings (`claude_cli:<account>` runs `claude`, in the
             // account's folder).
             let base = accounts::base_agent(&agent).to_string();
-            let session_id = (base == "claude_cli").then(new_session_id);
+            let session_id =
+                matches!(base.as_str(), "claude_cli" | "claude_magpie_cli").then(new_session_id);
             // A lost task is taken over on its working branch (A03-husky861).
             let takeover = task.holder.as_ref().map(|holder| request::Takeover {
                 holder: holder.clone(),

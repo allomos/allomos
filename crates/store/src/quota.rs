@@ -99,7 +99,14 @@ fn bad(detail: String) -> Problem {
 pub fn agent_id(reported: &str) -> String {
     let word = reported.trim().split('/').next().unwrap_or("").trim();
     let lower = word.to_ascii_lowercase();
-    if lower.starts_with("claude") {
+    if lower.starts_with("claude-magpie")
+        || lower.starts_with("claude_magpie")
+        || lower.starts_with("magpie-claude")
+        || lower.starts_with("magpie_claude")
+        || lower == "magpie"
+    {
+        "claude-magpie".into()
+    } else if lower.starts_with("claude") {
         "claude-code".into()
     } else if lower.starts_with("codex") {
         "codex".into()
@@ -244,7 +251,11 @@ pub(crate) fn utc_seconds(text: &str) -> Option<i64> {
 /// `alm quota --agent` and the app showed a chip per session (Task-A03-possum352).
 fn known_agent(holder: &str) -> Option<String> {
     let id = agent_id(holder);
-    matches!(id.as_str(), "claude-code" | "codex" | "antigravity").then_some(id)
+    matches!(
+        id.as_str(),
+        "claude-code" | "claude-magpie" | "codex" | "antigravity"
+    )
+    .then_some(id)
 }
 
 /// The agent's id as far as alm can tell: the task's session agent (`--session-agent`, with an
@@ -533,5 +544,14 @@ mod tests {
                 "{agent} {window} {left} {resets:?}"
             );
         }
+        assert_eq!(agent_id("claude-magpie"), "claude-magpie");
+        assert_eq!(agent_id("claude-magpie/a03-folk304"), "claude-magpie");
+        assert_eq!(agent_id("magpie-claude"), "claude-magpie");
+        assert_eq!(agent_id("magpie"), "claude-magpie");
+        assert_eq!(agent_id("claude-code"), "claude-code");
+        assert_eq!(
+            known_agent("claude-magpie/task").as_deref(),
+            Some("claude-magpie")
+        );
     }
 }

@@ -27,6 +27,16 @@ test("found agents are grouped, the app before the terminal, Claude before Codex
       ["Antigravity", ["antigravity_cli"]],
     ],
   );
+  // Task-A03-folk304: Magpie Claude is its own group after Claude, terminal before app.
+  assert.deepEqual(
+    foundGroups([agent("claude_magpie_app"), agent("claude_magpie_cli"), agent("claude_cli")]).map((g) => [g.name, g.tools.map((a) => a.id)]),
+    [
+      ["Claude", ["claude_cli"]],
+      ["Magpie Claude", ["claude_magpie_cli", "claude_magpie_app"]],
+    ],
+  );
+  assert.equal(requestWay({ id: "claude_magpie_cli", how: "sent" }), "sent");
+  assert.equal(requestWay({ id: "claude_magpie_app", how: "paste" }), "paste");
 });
 
 test("the first found tool is chosen first; with none found, Manual", () => {

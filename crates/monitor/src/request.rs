@@ -17,6 +17,7 @@ pub(crate) fn lang(language: &str) -> &'static str {
 pub fn session_agent(agent: &str) -> &'static str {
     match crate::accounts::base_agent(agent) {
         "claude_cli" => "claude-code",
+        "claude_magpie_cli" => "claude-magpie",
         "antigravity_cli" => "antigravity",
         _ => "codex",
     }

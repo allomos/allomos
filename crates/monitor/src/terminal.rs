@@ -302,6 +302,8 @@ pub fn name(agent: &str) -> &'static str {
     match crate::accounts::base_agent(agent) {
         "claude_cli" => "Claude Code (terminal)",
         "claude_app" => "Claude (app)",
+        "claude_magpie_cli" => "Magpie Claude (terminal)",
+        "claude_magpie_app" => "Magpie Claude (app)",
         "codex_cli" => "Codex (terminal)",
         "codex_app" => "Codex (app)",
         "antigravity_cli" => "Antigravity (terminal)",
@@ -515,6 +517,11 @@ pub fn powershell_script(
         "claude_cli" => {
             claude_permission_args(quiet, dirs, None, None, false, powershell_quote, "'--'")
         }
+        "claude_magpie_cli" => format!(
+            "{}{}",
+            magpie_subcommand(found),
+            claude_permission_args(quiet, dirs, None, None, false, powershell_quote, "'--'")
+        ),
         // Quiet matches the monitor's quiet Windows session (`powershell_session_with_quiet`);
         // normal keeps the app's existing Windows behavior: the person's own Codex settings.
         "codex_cli" => format!(
@@ -538,8 +545,13 @@ pub fn powershell_script(
         ),
         _ => add_dirs(dirs, powershell_quote),
     };
+    let magpie_env = if id == "claude_magpie_cli" {
+        "$env:CLAUDE_CODE_AUTO_MODE_SERVER = '0'; "
+    } else {
+        ""
+    };
     let start = format!(
-        "Set-Location -LiteralPath {}; & {}{}{}",
+        "{magpie_env}Set-Location -LiteralPath {}; & {}{}{}",
         powershell_quote(&project.display().to_string()),
         powershell_quote(found),
         if args.is_empty() { "" } else { " " },
@@ -640,7 +652,9 @@ pub fn session_command(id: &str, session_id: Option<&str>, dirs: &[PathBuf]) -> 
 /// `model_reasoning_effort` setting for this process only. Values are quoted with `quote`.
 pub fn choice_args(id: &str, choice: &Choice, quote: fn(&str) -> String) -> String {
     let (model, effort): (&str, fn(&str) -> String) = match id {
-        "claude_cli" | "antigravity_cli" => ("--model", |v| format!("--effort {v}")),
+        "claude_cli" | "claude_magpie_cli" | "antigravity_cli" => {
+            ("--model", |v| format!("--effort {v}"))
+        }
         "codex_cli" => ("-m", |v| format!("--config {v}")),
         _ => return String::new(),
     };
@@ -659,6 +673,29 @@ pub fn choice_args(id: &str, choice: &Choice, quote: fn(&str) -> String) -> Stri
     }
     out
 }
+
+/// `claude run ` when Magpie Claude is launched through `magpie`, empty for the `claude-magpie`
+/// launcher wrapper.
+fn magpie_subcommand(found: &str) -> &'static str {
+    let file = found.rsplit(['\\', '/']).next().unwrap_or(found);
+    let stem = file
+        .rsplit_once('.')
+        .filter(|(_, ext)| {
+            ext.eq_ignore_ascii_case("exe")
+                || ext.eq_ignore_ascii_case("cmd")
+                || ext.eq_ignore_ascii_case("bat")
+        })
+        .map_or(file, |(s, _)| s);
+    if stem.eq_ignore_ascii_case("claude-magpie") {
+        ""
+    } else {
+        "claude run "
+    }
+}
+
+/// Disable Claude Code's server-side Auto mode safeguard check when running through Magpie, so
+/// third-party/custom LLM gateways do not stall unattended sessions waiting for fallback approval.
+const MAGPIE_AUTO_MODE_ENV: &str = "CLAUDE_CODE_AUTO_MODE_SERVER=0";
 
 #[allow(clippy::too_many_arguments)]
 pub fn session_command_with_quiet(
@@ -681,6 +718,15 @@ pub fn session_command_with_quiet(
         )),
         ("claude_cli", None) => Some(format!(
             "claude {chosen}{}{request}",
+            claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
+        )),
+        ("claude_magpie_cli", Some(s)) => Some(format!(
+            "{MAGPIE_AUTO_MODE_ENV} magpie claude run --session-id {} {chosen}{}{request}",
+            shell_quote(s),
+            claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
+        )),
+        ("claude_magpie_cli", None) => Some(format!(
+            "{MAGPIE_AUTO_MODE_ENV} magpie claude run {chosen}{}{request}",
             claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
         )),
         ("codex_cli", _) => Some(format!(
@@ -732,6 +778,17 @@ fn powershell_session_with_quiet(
             "{chosen}{}",
             claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
         ),
+        ("claude_magpie_cli", Some(s)) => format!(
+            "{}--session-id {} {chosen}{}",
+            magpie_subcommand(found),
+            powershell_quote(s),
+            claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
+        ),
+        ("claude_magpie_cli", None) => format!(
+            "{}{chosen}{}",
+            magpie_subcommand(found),
+            claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
+        ),
         ("codex_cli", _) => format!(
             "{CODEX_SANDBOX}{}{}{chosen}",
             add_dirs(dirs, powershell_quote),
@@ -752,8 +809,13 @@ fn powershell_session_with_quiet(
         ),
         _ => String::new(),
     };
+    let magpie_env = if id == "claude_magpie_cli" {
+        "$env:CLAUDE_CODE_AUTO_MODE_SERVER = '0'; "
+    } else {
+        ""
+    };
     let start = format!(
-        "$env:{MONITORED_ENV} = '1'; Set-Location -LiteralPath {}; $request = Get-Content -Raw -Encoding UTF8 -LiteralPath {file}; Remove-Item -LiteralPath {file}; & {} {session}$request",
+        "$env:{MONITORED_ENV} = '1'; {magpie_env}Set-Location -LiteralPath {}; $request = Get-Content -Raw -Encoding UTF8 -LiteralPath {file}; Remove-Item -LiteralPath {file}; & {} {session}$request",
         powershell_quote(&project.display().to_string()),
         powershell_quote(found)
     );
@@ -872,22 +934,38 @@ pub fn new_console(program: &str) -> Command {
     command
 }
 
+/// Magpie Claude (terminal): `claude-magpie` launcher if present, otherwise `magpie` when
+/// `claude` is also installed.
+pub fn find_magpie_claude(dirs: &[PathBuf]) -> Option<PathBuf> {
+    if let Some(launcher) = find_tool("claude-magpie", dirs) {
+        return Some(launcher);
+    }
+    let magpie = find_tool("magpie", dirs)?;
+    find_tool("claude", dirs)?;
+    Some(magpie)
+}
+
 /// The terminal agents found on this computer that a monitor can start: `(id, command path)`
-/// for Claude Code (`claude_cli`), Codex (`codex_cli`) and Antigravity (`antigravity_cli`), in that
-/// order (macOS and Windows; none elsewhere yet).
+/// for Claude Code (`claude_cli`), Magpie Claude (`claude_magpie_cli`), Codex (`codex_cli`) and
+/// Antigravity (`antigravity_cli`), in that order (macOS and Windows; none elsewhere yet).
 pub fn find_terminal_agents() -> Vec<(String, PathBuf)> {
     if !cfg!(any(target_os = "macos", windows)) {
         return Vec::new();
     }
     let dirs = tool_dirs(&home());
-    [
-        ("claude_cli", "claude"),
-        ("codex_cli", "codex"),
-        ("antigravity_cli", "agy"),
-    ]
-    .into_iter()
-    .filter_map(|(id, tool)| find_tool(tool, &dirs).map(|p| (id.to_string(), p)))
-    .collect()
+    let mut found = Vec::new();
+    if let Some(p) = find_tool("claude", &dirs) {
+        found.push(("claude_cli".to_string(), p));
+    }
+    if let Some(p) = find_magpie_claude(&dirs) {
+        found.push(("claude_magpie_cli".to_string(), p));
+    }
+    for (id, tool) in [("codex_cli", "codex"), ("antigravity_cli", "agy")] {
+        if let Some(p) = find_tool(tool, &dirs) {
+            found.push((id.to_string(), p));
+        }
+    }
+    found
 }
 
 #[cfg(test)]
@@ -1085,6 +1163,29 @@ mod tests {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn find_magpie_claude_matches_launcher_or_magpie_with_claude() {
+        let dir = TempDir::new("magpie-detect");
+        let bin = dir.0.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let dirs = [bin.clone()];
+        assert_eq!(find_magpie_claude(&dirs), None);
+
+        // `magpie` alone without `claude` is not enough.
+        executable(&bin.join("magpie"), "#!/bin/sh\necho magpie 0.1\n");
+        assert_eq!(find_magpie_claude(&dirs), None);
+
+        // `magpie` + `claude` finds `magpie`.
+        executable(&bin.join("claude"), "#!/bin/sh\necho 2.0\n");
+        assert_eq!(find_magpie_claude(&dirs), Some(bin.join("magpie")));
+
+        // `claude-magpie` launcher takes precedence (and works even without `claude`).
+        std::fs::remove_file(bin.join("claude")).unwrap();
+        executable(&bin.join("claude-magpie"), "#!/bin/sh\necho 2.0\n");
+        assert_eq!(find_magpie_claude(&dirs), Some(bin.join("claude-magpie")));
+    }
+
     #[test]
     fn a_chosen_model_and_effort_are_added_and_the_default_changes_nothing() {
         let request = REQUEST_ARG;
@@ -1112,6 +1213,32 @@ mod tests {
             cmd("claude_cli", &pick(None, Some("max"))),
             format!("claude --session-id 's-1' --effort 'max' {CLAUDE_EDITS}{request}")
         );
+        assert_eq!(
+            cmd("claude_magpie_cli", &pick(Some("opus"), Some("high"))),
+            format!(
+                "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 's-1' --model 'opus' --effort 'high' {CLAUDE_EDITS}{request}"
+            )
+        );
+        assert_eq!(
+            session_command_with_quiet(
+                "claude_magpie_cli",
+                Some("s-2"),
+                true,
+                &[],
+                None,
+                &Choice::default(),
+                None,
+                Some(&other),
+            )
+            .unwrap(),
+            format!(
+                "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 's-2' {CLAUDE_AUTO}{request}"
+            )
+        );
+        assert_eq!(magpie_subcommand("/usr/local/bin/magpie"), "claude run ");
+        assert_eq!(magpie_subcommand("/usr/local/bin/claude-magpie"), "");
+        assert_eq!(magpie_subcommand(r"C:\bin\claude-magpie.cmd"), "");
+        assert_eq!(magpie_subcommand(r"C:\bin\magpie.exe"), "claude run ");
         assert_eq!(
             cmd("codex_cli", &pick(Some("gpt-6.2-sol"), Some("xhigh"))),
             format!(

@@ -33,6 +33,9 @@ const online: ModelsRead = {
 test("each agent, and each of its accounts, is offered its list; an unlisted agent only Default", () => {
   assert.deepEqual(optionsFor(online, "claude_cli").efforts, ["low", "high"]);
   assert.deepEqual(optionsFor(online, "claude_cli:work").models.map((m) => m.value), ["opus", "sonnet"]);
+  // Magpie Claude falls back to Claude Code's models/efforts when not listed separately.
+  assert.deepEqual(optionsFor(online, "claude_magpie_cli").models.map((m) => m.value), ["opus", "sonnet"]);
+  assert.deepEqual(optionsFor(online, "claude_magpie_cli").efforts, ["low", "high"]);
   assert.deepEqual(optionsFor(online, "grok_cli"), { models: [], efforts: [] });
   assert.deepEqual(optionsFor(null, "claude_cli"), { models: [], efforts: [] });
 });

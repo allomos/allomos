@@ -26,7 +26,12 @@ pub const QUOTA_RECHECK_MS: i64 = 10 * 60 * 1000;
 /// How many sessions that did not start the run keeps, for the panel (the newest).
 pub const NOT_STARTED_KEPT: usize = 10;
 /// The agents whose sessions a monitor starts itself, in a terminal.
-pub const TERMINAL_AGENTS: [&str; 3] = ["claude_cli", "codex_cli", "antigravity_cli"];
+pub const TERMINAL_AGENTS: [&str; 4] = [
+    "claude_cli",
+    "claude_magpie_cli",
+    "codex_cli",
+    "antigravity_cli",
+];
 
 /// Which tasks the run takes: every ready one, or one iteration's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -19,7 +19,7 @@ export const FIRST_FREQUENCY: Frequency = 30;
 export const STALL_MS = 30 * 60 * 1000;
 
 /** The agents whose sessions Allomos starts itself, in a terminal. */
-export const TERMINAL_AGENTS: readonly string[] = ["claude_cli", "codex_cli", "antigravity_cli"];
+export const TERMINAL_AGENTS: readonly string[] = ["claude_cli", "claude_magpie_cli", "codex_cli", "antigravity_cli"];
 
 /** A monitor agent: an agent (`claude_cli`), or one of its extra accounts (`claude_cli:<account
  * ID>`, Task-A03-oven548). Each one is a row of its own in the dialog and gets its own sessions

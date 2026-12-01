@@ -215,7 +215,7 @@ fn banner(text: &str) -> String {
 /// since Codex takes text and Return arriving together as a paste and does not send it.
 pub fn exit_command(agent: &str) -> Option<&'static str> {
     match agent {
-        "claude_cli" | "codex_cli" | "antigravity_cli" => Some("/exit"),
+        "claude_cli" | "claude_magpie_cli" | "codex_cli" | "antigravity_cli" => Some("/exit"),
         _ => None,
     }
 }

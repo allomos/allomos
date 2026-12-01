@@ -26,11 +26,12 @@ pub enum Reopen {
 }
 
 /// The command that resumes a terminal session of `agent` (what `--session-agent` recorded):
-/// Antigravity's `agy --conversation <id>`; Claude Code's `claude --resume <id>` for every other
-/// agent, as before.
+/// Antigravity's `agy --conversation <id>`; Magpie Claude's `magpie claude run --resume <id>`;
+/// Claude Code's `claude --resume <id>` for every other agent, as before.
 fn resume_command(agent: Option<&str>) -> &'static str {
     match agent.map(allomos_store::quota_agent_id).as_deref() {
         Some("antigravity") => "agy --conversation",
+        Some("claude-magpie") => "magpie claude run --resume",
         _ => "claude --resume",
     }
 }
@@ -215,7 +216,33 @@ mod tests {
         );
         // Recorded under another spelling: the same agent.
         assert_eq!(resume_command(Some("Antigravity")), "agy --conversation");
+        assert_eq!(
+            resume_command(Some("claude-magpie")),
+            "magpie claude run --resume"
+        );
+        assert_eq!(
+            resume_command(Some("magpie-claude")),
+            "magpie claude run --resume"
+        );
         assert_eq!(resume_command(Some("claude-code")), "claude --resume");
         assert_eq!(resume_command(None), "claude --resume");
+    }
+
+    #[test]
+    fn a_magpie_claude_session_resumes_through_magpie() {
+        let mut s = session(Some("m4g-99"), None, None);
+        s.agent = Some("claude-magpie".into());
+        assert_eq!(
+            reopen(&s, Path::new("/p")),
+            Some(Reopen::Terminal {
+                id: "m4g-99".into(),
+                folder: PathBuf::from("/p"),
+                resume: "magpie claude run --resume",
+            })
+        );
+        assert_eq!(
+            terminal_line("m4g-99", Path::new("/p"), "magpie claude run --resume"),
+            "cd '/p' && magpie claude run --resume 'm4g-99'"
+        );
     }
 }

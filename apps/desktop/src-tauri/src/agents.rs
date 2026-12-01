@@ -15,35 +15,38 @@ pub use allomos_monitor::terminal::{
     applescript_string, command, new_console, powershell_quote, shell_quote,
 };
 use allomos_monitor::terminal::{
-    ask_failed, find_tool, home, name, open_terminal, powershell_script,
+    ask_failed, find_magpie_claude, find_tool, home, name, open_terminal, powershell_script,
     session_command_with_quiet, tool_dirs, workspace_dirs,
 };
 
 /// One agent the person can ask.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Agent {
-    /// `claude_cli`, `claude_app`, `codex_cli`, `codex_app` or `antigravity_cli` (Google
-    /// Antigravity's `agy`, Task-A03-queen969).
+    /// `claude_cli`, `claude_app`, `claude_magpie_cli`, `claude_magpie_app`, `codex_cli`,
+    /// `codex_app` or `antigravity_cli` (Google Antigravity's `agy`, Task-A03-queen969).
     pub id: String,
     /// What was found: the command's path, or the app's name.
     pub found: String,
     /// How it will be asked: `link` (the request arrives typed in), `sent` (a terminal opens in
     /// the project folder and the agent is given the request at once: the terminal agents on
-    /// macOS, Task-A03-marina834) or `paste` (a terminal opens in the project folder and the
-    /// request is on the clipboard: Windows).
+    /// macOS, Task-A03-marina834) or `paste` (a terminal or app opens and the request is on the
+    /// clipboard: Windows terminal agents, or Magpie Claude desktop app).
     pub how: String,
+}
+
+/// Read an app bundle's `Info.plist` as JSON via `plutil`.
+fn app_plist(app: &Path) -> Option<serde_json::Value> {
+    let out = command("/usr/bin/plutil")
+        .args(["-convert", "json", "-o", "-"])
+        .arg(app.join("Contents/Info.plist"))
+        .output()
+        .ok()?;
+    serde_json::from_slice::<serde_json::Value>(&out.stdout).ok()
 }
 
 /// The URL schemes an app bundle says it opens (from its `Info.plist`, read with `plutil`).
 fn app_schemes(app: &Path) -> Vec<String> {
-    let Ok(out) = command("/usr/bin/plutil")
-        .args(["-convert", "json", "-o", "-"])
-        .arg(app.join("Contents/Info.plist"))
-        .output()
-    else {
-        return Vec::new();
-    };
-    let Ok(info) = serde_json::from_slice::<serde_json::Value>(&out.stdout) else {
+    let Some(info) = app_plist(app) else {
         return Vec::new();
     };
     info["CFBundleURLTypes"]
@@ -58,6 +61,29 @@ fn app_schemes(app: &Path) -> Vec<String> {
         })
         .filter_map(|s| s.as_str().map(str::to_lowercase))
         .collect()
+}
+
+const MAGPIE_CLAUDE_APP_NAME: &str = "Claude Magpie.app";
+const MAGPIE_CLAUDE_BUNDLE_ID: &str = "ai.usemagpie.claude-desktop";
+
+/// Find `Claude Magpie.app` in `dirs`, verifying its `CFBundleIdentifier`.
+fn find_magpie_app_in(dirs: &[PathBuf]) -> Option<PathBuf> {
+    dirs.iter()
+        .map(|d| d.join(MAGPIE_CLAUDE_APP_NAME))
+        .find(|app| {
+            app_plist(app)
+                .and_then(|info| info["CFBundleIdentifier"].as_str().map(str::to_string))
+                .as_deref()
+                == Some(MAGPIE_CLAUDE_BUNDLE_ID)
+        })
+}
+
+fn find_magpie_app(home: &Path) -> Option<PathBuf> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let dirs = [home.join("Applications"), PathBuf::from("/Applications")];
+    find_magpie_app_in(&dirs)
 }
 
 /// Apps known to open each agent's links, checked first: reading every app's `Info.plist` takes
@@ -182,6 +208,20 @@ pub fn find_agents() -> Vec<Agent> {
             id: "claude_app".into(),
             found: app,
             how: "link".into(),
+        });
+    }
+    if let Some(magpie) = find_magpie_claude(&tools) {
+        agents.push(Agent {
+            id: "claude_magpie_cli".into(),
+            found: magpie.display().to_string(),
+            how: terminal_how("claude_magpie_cli", macos, false).into(),
+        });
+    }
+    if let Some(app) = find_magpie_app(&home) {
+        agents.push(Agent {
+            id: "claude_magpie_app".into(),
+            found: app_name(&app),
+            how: "paste".into(),
         });
     }
     if let Some(codex) = find_tool("codex", &tools) {
@@ -343,7 +383,14 @@ pub fn ask_with_terminal(
     }
     let own_alm = crate::alm_command::own();
     let macos = cfg!(target_os = "macos");
-    let track_claude = track_claude && macos && id == "claude_cli";
+    let track_claude = track_claude && macos && matches!(id, "claude_cli" | "claude_magpie_cli");
+    if id == "claude_magpie_app" {
+        let app = find_magpie_app(&home())
+            .ok_or_else(|| ask_failed(id, "Claude Magpie.app was not found"))?;
+        let request = link_request(request, own_alm.as_deref());
+        copy_to_clipboard(&request).map_err(|e| ask_failed(id, e))?;
+        return open_app(&app).map(|()| None).map_err(|e| ask_failed(id, e));
+    }
     if agent.how == "link" && !(macos && is_terminal_agent(id)) {
         let request = link_request(request, own_alm.as_deref());
         if let Some(url) = link(id, project, &request) {
@@ -395,9 +442,12 @@ pub fn ask_with_terminal(
         .map_err(|e| ask_failed(id, e))
 }
 
-/// Claude Code, Codex and Antigravity in a terminal.
+/// Claude Code, Magpie Claude, Codex and Antigravity in a terminal.
 fn is_terminal_agent(id: &str) -> bool {
-    matches!(id, "claude_cli" | "codex_cli" | "antigravity_cli")
+    matches!(
+        id,
+        "claude_cli" | "claude_magpie_cli" | "codex_cli" | "antigravity_cli"
+    )
 }
 
 /// The macOS command line an app-launched terminal agent gets: the monitor's own builder with the
@@ -414,6 +464,19 @@ fn session_program(id: &str, taskbag: &Path, project: &Path, quiet: bool) -> Opt
         None,
         None,
     )
+}
+
+/// Open an app bundle on macOS (`open -a <app>`).
+fn open_app(app: &Path) -> Result<(), String> {
+    let status = command("open")
+        .arg("-a")
+        .arg(app)
+        .status()
+        .map_err(|e| e.to_string())?;
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| "the app did not open".to_string())
 }
 
 /// Open `url` with the app the system has for its scheme.
@@ -485,15 +548,22 @@ mod tests {
     /// too, even with its `claude-cli://` link registered; Windows is as before.
     #[test]
     fn terminal_agents_are_sent_the_request_on_macos_and_windows_is_unchanged() {
-        for id in ["claude_cli", "codex_cli", "antigravity_cli"] {
+        for id in [
+            "claude_cli",
+            "claude_magpie_cli",
+            "codex_cli",
+            "antigravity_cli",
+        ] {
             assert_eq!(terminal_how(id, true, true), "sent");
             assert_eq!(terminal_how(id, true, false), "sent");
         }
         assert_eq!(terminal_how("claude_cli", false, true), "link");
         assert_eq!(terminal_how("claude_cli", false, false), "paste");
+        assert_eq!(terminal_how("claude_magpie_cli", false, true), "paste");
         assert_eq!(terminal_how("codex_cli", false, true), "paste");
         assert_eq!(terminal_how("antigravity_cli", false, false), "paste");
         assert!(is_terminal_agent("claude_cli") && !is_terminal_agent("claude_app"));
+        assert!(is_terminal_agent("claude_magpie_cli") && !is_terminal_agent("claude_magpie_app"));
     }
 
     /// Task-A03-marina834, A03-lava982: the app's terminal commands are the monitor's normal-mode
@@ -669,6 +739,37 @@ mod tests {
         assert_eq!(program_name(&value).as_deref(), Some("Codex"));
         assert_eq!(reg_default_value("ERROR: not found"), None);
         assert_eq!(reg_default_value("    (Default)    REG_SZ    \r\n"), None);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn find_magpie_app_checks_bundle_identifier() {
+        let dir = std::env::temp_dir().join(format!("allomos-magpie-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let app = dir.join(MAGPIE_CLAUDE_APP_NAME);
+        let plist = app.join("Contents/Info.plist");
+        std::fs::create_dir_all(plist.parent().unwrap()).unwrap();
+        std::fs::write(
+            &plist,
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>com.example.other</string></dict></plist>"#,
+        )
+        .unwrap();
+        assert_eq!(find_magpie_app_in(std::slice::from_ref(&dir)), None);
+
+        std::fs::write(
+            &plist,
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>ai.usemagpie.claude-desktop</string></dict></plist>"#,
+        )
+        .unwrap();
+        assert_eq!(
+            find_magpie_app_in(std::slice::from_ref(&dir)),
+            Some(app.clone())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

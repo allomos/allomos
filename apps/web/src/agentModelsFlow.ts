@@ -48,7 +48,10 @@ export function optionsFor(
   agent: TerminalAgent,
   model?: string,
 ): { models: ListedModel[]; efforts: string[] } {
-  const listed = read?.agents?.find((a) => a.id === baseAgent(agent));
+  const base = baseAgent(agent);
+  const listed =
+    read?.agents?.find((a) => a.id === base) ??
+    (base === "claude_magpie_cli" ? read?.agents?.find((a) => a.id === "claude_cli") : undefined);
   const models = listed?.models ?? [];
   if (model === undefined) return { models, efforts: listed?.efforts ?? [] };
   const chosen = models.find((m) => m.value === model);

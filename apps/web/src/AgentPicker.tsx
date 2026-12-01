@@ -23,6 +23,8 @@ const HOW_KEY = { typed: "agents.how_link", sent: "agents.how_sent", paste: "age
 export const AGENT_KEY: Record<Agent["id"], Key> = {
   claude_cli: "agents.claude_cli",
   claude_app: "agents.claude_app",
+  claude_magpie_cli: "agents.claude_magpie_cli",
+  claude_magpie_app: "agents.claude_magpie_app",
   codex_cli: "agents.codex_cli",
   codex_app: "agents.codex_app",
   antigravity_cli: "agents.antigravity_cli",
@@ -174,7 +176,13 @@ export function AgentPicker({
                       {/* How it will open: only for the chosen tool (owner, 2026-10-12). */}
                       {picked && (
                         <span className="muted">
-                          — {how?.[a.id] ?? t(HOW_KEY[requestWay(a)], { agent: t(AGENT_KEY[a.id]) })} ({a.found})
+                          —{" "}
+                          {how?.[a.id] ??
+                            t(
+                              a.id === "claude_magpie_app" ? "agents.how_app_paste" : HOW_KEY[requestWay(a)],
+                              { agent: t(AGENT_KEY[a.id]) },
+                            )}{" "}
+                          ({a.found})
                         </span>
                       )}
                       {why && <span className="muted small hint">{why}</span>}
@@ -182,7 +190,9 @@ export function AgentPicker({
                       {a.id === "claude_app" && !why && <span className="muted small hint">{t("agents.claude_app_trust")}</span>}
                       {/* The chosen tool takes the request from the clipboard: say how, right here (Antigravity's agy sends it itself). */}
                       {picked && requestWay(a) === "paste" && !how?.[a.id] && (
-                        <span className="small hint paste-tip">{t("agents.paste_tip", { keys: PASTE_KEYS })}</span>
+                        <span className="small hint paste-tip">
+                          {t(a.id === "claude_magpie_app" ? "agents.app_paste_tip" : "agents.paste_tip", { keys: PASTE_KEYS })}
+                        </span>
                       )}
                     </label>
                   </li>

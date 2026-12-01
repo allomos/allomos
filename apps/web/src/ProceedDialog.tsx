@@ -226,7 +226,7 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
           {task.id} {task.title}
         </button>
       );
-      const message = rich(key, { agent: name, keys: PASTE_KEYS, id: agent === "claude_cli" ? taskName : task.id });
+      const message = rich(key, { agent: name, keys: PASTE_KEYS, id: agent === "claude_cli" || agent === "claude_magpie_cli" ? taskName : task.id });
       onClose(tab ? (
         <TerminalLaunchNotice key={`${tab.window}:${tab.tty}`} messenger={messenger} tab={tab}>
           {message}

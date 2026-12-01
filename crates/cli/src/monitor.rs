@@ -95,8 +95,8 @@ pub(crate) struct StartArgs {
     /// Only tasks planned in this iteration. Default: every ready task.
     #[arg(long)]
     iteration: Option<String>,
-    /// An agent to give tasks to: claude-code, codex or antigravity (their terminal commands).
-    /// Repeat for several; each works one task at a time. Default: the first one found.
+    /// An agent to give tasks to: claude-code, claude-magpie, codex or antigravity (their terminal
+    /// commands). Repeat for several; each works one task at a time. Default: the first one found.
     #[arg(long = "agent", value_name = "AGENT")]
     agents: Vec<String>,
     /// How many sessions an agent may have at work at once, as AGENT=N (for example
@@ -178,19 +178,23 @@ fn agent_id(given: &str) -> Result<&'static str, Problem> {
     let g = given.trim().to_ascii_lowercase().replace('_', "-");
     let id = match g.as_str() {
         "claude-code" | "claude-cli" | "claude" => "claude_cli",
+        "claude-magpie" | "claude-magpie-cli" | "magpie-claude" | "magpie-claude-cli" => {
+            "claude_magpie_cli"
+        }
         "codex" | "codex-cli" => "codex_cli",
         "antigravity" | "antigravity-cli" | "agy" => "antigravity_cli",
-        "claude-app" | "claude-desktop" | "codex-app" | "manual" => {
+        "claude-app" | "claude-desktop" | "claude-magpie-app" | "magpie-claude-app"
+        | "codex-app" | "manual" => {
             return Err(Problem::BadUsage {
                 detail: format!(
-                    "--agent {given}: the monitor cannot start it. It starts only agents that run in a terminal (claude-code, codex, antigravity), with the request already sent; an app agent opens with the request typed in for a person to send, and Manual is a request a person copies"
+                    "--agent {given}: the monitor cannot start it. It starts only agents that run in a terminal (claude-code, claude-magpie, codex, antigravity), with the request already sent; an app agent opens with the request typed in for a person to send, and Manual is a request a person copies"
                 ),
             });
         }
         _ => {
             return Err(Problem::BadUsage {
                 detail: format!(
-                    "--agent {given}: not an agent the monitor knows; use claude-code, codex or antigravity"
+                    "--agent {given}: not an agent the monitor knows; use claude-code, claude-magpie, codex or antigravity"
                 ),
             });
         }
@@ -258,6 +262,7 @@ fn agent_key(given: &str) -> Result<String, Problem> {
 fn agent_word(id: &str) -> &'static str {
     match accounts::base_agent(id) {
         "claude_cli" => "claude-code",
+        "claude_magpie_cli" => "claude-magpie",
         "codex_cli" => "codex",
         "antigravity_cli" => "antigravity",
         _ => "another agent",
@@ -1146,10 +1151,18 @@ mod tests {
     #[test]
     fn app_agents_are_refused_with_the_reason() {
         assert_eq!(agent_id("claude-code").unwrap(), "claude_cli");
+        assert_eq!(agent_id("claude-magpie").unwrap(), "claude_magpie_cli");
+        assert_eq!(agent_id("magpie_claude").unwrap(), "claude_magpie_cli");
+        assert_eq!(agent_word("claude_magpie_cli"), "claude-magpie");
         assert_eq!(agent_id("codex_cli").unwrap(), "codex_cli");
         assert_eq!(agent_id("Antigravity").unwrap(), "antigravity_cli");
         let why = agent_id("claude-app").unwrap_err().english();
         assert!(why.contains("only agents that run in a terminal"), "{why}");
+        let magpie_why = agent_id("claude-magpie-app").unwrap_err().english();
+        assert!(
+            magpie_why.contains("only agents that run in a terminal"),
+            "{magpie_why}"
+        );
         assert!(
             agent_id("gemini")
                 .unwrap_err()

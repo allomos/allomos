@@ -16,6 +16,7 @@ import type { Agent, VersionCheck } from "./types";
 /** The agents as the picker groups them, and the name `alm` records in events for each. */
 const AGENTS: { group: string; recorded: string; tools: Agent["id"][] }[] = [
   { group: "Claude", recorded: "claude", tools: ["claude_app", "claude_cli"] },
+  { group: "Magpie Claude", recorded: "claude-magpie", tools: ["claude_magpie_cli", "claude_magpie_app"] },
   { group: "Codex", recorded: "codex", tools: ["codex_app", "codex_cli"] },
   { group: "Antigravity", recorded: "antigravity", tools: ["antigravity_cli"] },
 ];

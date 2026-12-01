@@ -3,7 +3,12 @@
 // names a session's agent with these.
 
 /** The agents Allomos knows by name; others are shown by the id they reported. */
-export const AGENT_NAMES: Record<string, string> = { "claude-code": "Claude Code", codex: "Codex", antigravity: "Antigravity" };
+export const AGENT_NAMES: Record<string, string> = {
+  "claude-code": "Claude Code",
+  "claude-magpie": "Magpie Claude",
+  codex: "Codex",
+  antigravity: "Antigravity",
+};
 
 export function agentName(id: string): string {
   return AGENT_NAMES[id] ?? id;
@@ -19,6 +24,15 @@ export function agentName(id: string): string {
 export function agentId(reported: string): string {
   const word = (reported.trim().split("/")[0] ?? "").trim();
   const lower = word.toLowerCase();
+  if (
+    lower.startsWith("claude-magpie") ||
+    lower.startsWith("claude_magpie") ||
+    lower.startsWith("magpie-claude") ||
+    lower.startsWith("magpie_claude") ||
+    lower === "magpie"
+  ) {
+    return "claude-magpie";
+  }
   if (lower.startsWith("claude")) return "claude-code";
   if (lower.startsWith("codex")) return "codex";
   if (lower.startsWith("antigravity") || lower === "agy") return "antigravity";

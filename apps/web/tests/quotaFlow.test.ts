@@ -12,8 +12,16 @@ test("a report under a session name or short form counts for its agent, not as a
   );
   // Task-A03-queen969: Antigravity, by its id, its name or its command.
   assert.deepEqual(["antigravity", "Antigravity CLI", "agy/loop-1", "agyx"].map(agentId), ["antigravity", "antigravity", "antigravity", "agyx"]);
+  // Task-A03-folk304: Magpie Claude stays distinct from claude-code.
+  assert.deepEqual(
+    ["claude-magpie", "claude-magpie/a03-folk304", "magpie-claude", "magpie"].map(agentId),
+    ["claude-magpie", "claude-magpie", "claude-magpie", "claude-magpie"],
+  );
 });
 
 test("known agents by product name, others by the id they reported", () => {
-  assert.deepEqual(["claude-code", "codex", "antigravity", "gemini"].map(agentName), ["Claude Code", "Codex", "Antigravity", "gemini"]);
+  assert.deepEqual(
+    ["claude-code", "claude-magpie", "codex", "antigravity", "gemini"].map(agentName),
+    ["Claude Code", "Magpie Claude", "Codex", "Antigravity", "gemini"],
+  );
 });
