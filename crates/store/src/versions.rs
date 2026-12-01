@@ -134,10 +134,10 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// approvals (outside effects require exact approval in the task description), never printing or
 /// committing credentials/tokens/cookies/local env files (`.env*` ignored), and tidy one-by-one
 /// version control commands without chaining (VCS-agnostic, Git as example) (Task-A03-book084).
-/// 46: no task, no changes: an agent edits, commits or pushes a project file only for a task it
-/// holds and only in that task's own worktree; reading, the project notes and the commands `alm`
-/// printed need no task; work with no task goes through the person or a new task, which waits in
-/// backlog while the project's "new tasks wait for the approver" setting is on (Task-A00-rubble555).
+/// 46: no task, no changes: claim a task and work in its own worktree, then merge finished work
+/// from the main checkout; reading, project notes and the commands `alm` printed need no task.
+/// New tasks wait in backlog when the project requires approval, with an exception for goal runs
+/// (Task-A00-rubble555).
 pub const SECTION_VERSION: u32 = 46;
 
 /// The taskbag's format compared with this Allomos's.
