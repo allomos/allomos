@@ -138,8 +138,13 @@ export interface Messenger {
   translateRequest(taskbag: string, language: string, target: string, name: string): Promise<string>;
   /** Work on it… (Task-A03-galley051): the taskbag's path as an agent in its project folder passes it to `--taskbag`. */
   proceedTaskbag(taskbag: string): Promise<string>;
-  /** Work on it…: opens `agent` in the project folder of the taskbag at `taskbag` with `request` typed in. Rejects with a Problem. */
-  proceedWithAgent(agent: string, taskbag: string, request: string): Promise<SessionTab | null>;
+  /** Work on it…: opens `agent` in the project folder of the taskbag at `taskbag` with `request` typed in.
+   * `quiet` (Task-A03-elixir571): a terminal agent starts with the monitor's quiet-mode permission
+   * parameters. Rejects with a Problem. */
+  proceedWithAgent(agent: string, taskbag: string, request: string, quiet: boolean): Promise<SessionTab | null>;
+  /** Work on it… / Take over… (Task-A03-elixir571): the quiet-mode paragraph added to the request
+   * when the person chose quiet mode, worded as the automatic monitor words it (one source). */
+  proceedRunMode(id: string, agent: string, language: string): Promise<string>;
   /** Focus the Terminal tab returned by Work on it…; false when it is no longer available. */
   focusLaunchedTerminal(tab: SessionTab): Promise<boolean>;
   /** Work on it… with Manual: `request` as the person copies it. */
@@ -618,7 +623,8 @@ export const desktopMessenger: Messenger = {
   translateTaskbag: (agent, taskbag, language, target, name) => invoke<void>("translate_taskbag", { agent, taskbag, language, target, name }),
   translateRequest: (taskbag, language, target, name) => invoke<string>("translate_request", { taskbag, language, target, name }),
   proceedTaskbag: (taskbag) => invoke<string>("proceed_taskbag", { taskbag }),
-  proceedWithAgent: (agent, taskbag, request) => invoke<SessionTab | null>("proceed_with_agent", { agent, taskbag, request }),
+  proceedWithAgent: (agent, taskbag, request, quiet) => invoke<SessionTab | null>("proceed_with_agent", { agent, taskbag, request, quiet }),
+  proceedRunMode: (id, agent, language) => invoke<string>("proceed_run_mode", { id, agent, language }),
   focusLaunchedTerminal: (tab) => invoke<boolean>("focus_launched_terminal", { tab }),
   proceedManualRequest: (request) => invoke<string>("proceed_manual_request", { request }),
   formerWorktree: (taskbag, folder, working) => invoke<FormerWorktree | null>("former_worktree", { taskbag, folder, working }),

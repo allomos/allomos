@@ -62,6 +62,80 @@ fn with_antigravity_push_rule(mode: String, agent: &str, quiet: bool, language: 
     format!("{mode}\n\n{instruction}")
 }
 
+/// Who chose the run mode, as the paragraph says it (Task-A03-elixir571).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChosenBy {
+    /// Automatic monitoring opened the session; the person chose the mode when starting the run.
+    Monitoring,
+    /// The person chose the mode in the app's Work on it… / Take over… dialog.
+    InApp,
+}
+
+/// The one phrase naming who chose the mode, per language.
+fn chosen_by_text(chosen: ChosenBy, language: &str) -> &'static str {
+    match (lang(language), chosen) {
+        ("zh-CN", ChosenBy::Monitoring) => "开始监测的人选的",
+        ("zh-CN", ChosenBy::InApp) => "我在「换肩」里选的",
+        ("ja", ChosenBy::Monitoring) => "監視を始めた人が選びました",
+        ("ja", ChosenBy::InApp) => "私が「肩代」で選びました",
+        (_, ChosenBy::Monitoring) => "chosen by the person who started the monitoring",
+        (_, ChosenBy::InApp) => "I chose it in Allomos",
+    }
+}
+
+/// The run-mode paragraph a session started by Allomos for one task carries, in one source shared
+/// by automatic monitoring and the task list's Work on it… / Take over… (Task-A03-elixir571): the
+/// same quiet / normal instructions, and for a quiet Antigravity session its push rule. Only who
+/// chose the mode differs. Normal mode gets a paragraph only from monitoring: Work on it… keeps
+/// the request it wrote before when the person chooses normal (approver, in the card).
+pub fn run_mode_paragraph(
+    id: &str,
+    agent: &str,
+    quiet: bool,
+    chosen: ChosenBy,
+    language: &str,
+) -> String {
+    let by = chosen_by_text(chosen, language);
+    let mode = match lang(language) {
+        "zh-CN" => {
+            if quiet {
+                format!(
+                    r#"运行模式：安静模式（{by}）。不要停下来等人：常规选择和用户看到的用词、样子都自己决定，做好、合入，并用 alm ai-decided 记下（能截图就附上），批准者在发布前审。只有数据格式、删掉东西、权限和安全、费用、对外影响、改变计划或其他任务的事才是真正的问题：带上你的提案，用 alm wait {id} --on "<问题> 提案：<你的提案>" 搁置，然后结束这个会话；不依赖回答、已做完测完的工作先合入。工作都做完了、只剩人的亲手检查时，用 alm done {id} --without-human-check 收尾（还有问题就用 alm ai-decided 记下，不再搁置）。"#,
+                    id = id,
+                    by = by
+                )
+            } else {
+                format!("运行模式：普通模式（{by}）。需要人时照常问。")
+            }
+        }
+        "ja" => {
+            if quiet {
+                format!(
+                    r#"実行モード：静かなモード（{by}）。人を待って止まらないでください：いつもの選択も、利用者が目にする言葉や見た目も自分で決め、作ってマージし、alm ai-decided で記録してください（撮れるならスクリーンショット付き）。承認者はリリース前に見直します。本当の質問は、データの形式、何かの削除、権限とセキュリティ、費用、外部への影響、計画や他のタスクの変更だけです：あなたの案を添えて alm wait {id} --on "<質問> 案：<あなたの案>" で保留にし、このセッションを終えてください。答えによらない、作業済みでテスト済みの部分は先にマージします。作業がすべて終わり、人の手による確認だけが残ったら alm done {id} --without-human-check で終えてください（質問が残っていれば保留にせず alm ai-decided で記録します）。"#,
+                    id = id,
+                    by = by
+                )
+            } else {
+                format!(
+                    "実行モード：通常のモード（{by}）。人が必要なときはいつもどおり聞いてください。"
+                )
+            }
+        }
+        _ => {
+            if quiet {
+                format!(
+                    r#"Run mode: quiet ({by}). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
+                    id = id,
+                    by = by
+                )
+            } else {
+                format!("Run mode: normal ({by}). Ask the person as usual when you need them.")
+            }
+        }
+    };
+    with_antigravity_push_rule(mode, agent, quiet, language)
+}
+
 /// A task a new session takes over from a session that went lost (A03-husky861).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Takeover {
@@ -146,15 +220,7 @@ pub fn monitor_request(
     match lang(language) {
         "zh-CN" => {
             let sid = session_id.unwrap_or("<你的会话 ID>");
-            let mode = if quiet {
-                format!(
-                    r#"运行模式：安静模式（开始监测的人选的）。不要停下来等人：常规选择和用户看到的用词、样子都自己决定，做好、合入，并用 alm ai-decided 记下（能截图就附上），批准者在发布前审。只有数据格式、删掉东西、权限和安全、费用、对外影响、改变计划或其他任务的事才是真正的问题：带上你的提案，用 alm wait {id} --on "<问题> 提案：<你的提案>" 搁置，然后结束这个会话；不依赖回答、已做完测完的工作先合入。工作都做完了、只剩人的亲手检查时，用 alm done {id} --without-human-check 收尾（还有问题就用 alm ai-decided 记下，不再搁置）。"#,
-                    id = id
-                )
-            } else {
-                r#"运行模式：普通模式（开始监测的人选的）。需要人时照常问。"#.to_string()
-            };
-            let mode = with_antigravity_push_rule(mode, agent, quiet, language);
+            let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"请做这个项目任务袋里的任务 {id}（“{title}”）。「换肩」正在自动监测就绪任务，为这一个任务开了这个会话。每条 alm 命令都加上 {tb}。
 
@@ -178,15 +244,7 @@ pub fn monitor_request(
         }
         "ja" => {
             let sid = session_id.unwrap_or("<あなたのセッション ID>");
-            let mode = if quiet {
-                format!(
-                    r#"実行モード：静かなモード（監視を始めた人が選びました）。人を待って止まらないでください：いつもの選択も、利用者が目にする言葉や見た目も自分で決め、作ってマージし、alm ai-decided で記録してください（撮れるならスクリーンショット付き）。承認者はリリース前に見直します。本当の質問は、データの形式、何かの削除、権限とセキュリティ、費用、外部への影響、計画や他のタスクの変更だけです：あなたの案を添えて alm wait {id} --on "<質問> 案：<あなたの案>" で保留にし、このセッションを終えてください。答えによらない、作業済みでテスト済みの部分は先にマージします。作業がすべて終わり、人の手による確認だけが残ったら alm done {id} --without-human-check で終えてください（質問が残っていれば保留にせず alm ai-decided で記録します）。"#,
-                    id = id
-                )
-            } else {
-                r#"実行モード：通常のモード（監視を始めた人が選びました）。人が必要なときはいつもどおり聞いてください。"#.to_string()
-            };
-            let mode = with_antigravity_push_rule(mode, agent, quiet, language);
+            let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"このプロジェクトのタスクバッグにあるタスク {id}（「{title}」）を進めてください。「肩代」が準備完了のタスクを自動で監視していて、このタスクひとつのためにこのセッションを開きました。alm コマンドはすべて {tb} を付けて実行してください。
 
@@ -542,6 +600,80 @@ mod tests {
         assert!(en_agy.contains("only a standalone ordinary push"));
         assert!(en_agy.contains("git -C <taskbag> add / commit / push"));
         assert!(en_agy.contains("alm beat A01-1 --as"));
+    }
+
+    /// Task-A03-elixir571: the paragraph has one source — the monitoring request embeds exactly
+    /// what it builds, and Work on it… gets the same instructions with its own wording of who
+    /// chose the mode.
+    #[test]
+    fn the_run_mode_paragraph_has_one_source() {
+        for language in ["en", "zh-CN", "ja"] {
+            let monitoring =
+                run_mode_paragraph("A01-1", "codex_cli", true, ChosenBy::Monitoring, language);
+            let monitor = monitor_request(
+                "A01-1",
+                "x",
+                "tb",
+                language,
+                "codex_cli",
+                None,
+                true,
+                None,
+                false,
+            );
+            assert!(
+                monitor.contains(&monitoring),
+                "{language}: the monitor embeds the paragraph"
+            );
+            let normal =
+                run_mode_paragraph("A01-1", "codex_cli", false, ChosenBy::Monitoring, language);
+            assert!(
+                monitor_request(
+                    "A01-1",
+                    "x",
+                    "tb",
+                    language,
+                    "codex_cli",
+                    None,
+                    false,
+                    None,
+                    false
+                )
+                .contains(&normal),
+                "{language}"
+            );
+            // The app's choice says who chose it, and keeps the same instructions.
+            let in_app = run_mode_paragraph("A01-1", "codex_cli", true, ChosenBy::InApp, language);
+            let who = chosen_by_text(ChosenBy::InApp, language);
+            let who_monitoring = chosen_by_text(ChosenBy::Monitoring, language);
+            assert!(
+                in_app.contains(who) && !in_app.contains(who_monitoring),
+                "{language}"
+            );
+            assert!(
+                !monitoring.contains(who) && monitoring.contains(who_monitoring),
+                "{language}"
+            );
+            assert!(
+                monitoring.contains("alm wait A01-1 --on")
+                    && in_app.contains("alm wait A01-1 --on"),
+                "{language}: the park-a-question instruction stays"
+            );
+        }
+        // A quiet Antigravity session learns its push rule from the same paragraph, in both ways.
+        for chosen in [ChosenBy::Monitoring, ChosenBy::InApp] {
+            let agy = run_mode_paragraph("A01-1", "antigravity_cli", true, chosen, "en");
+            assert!(agy.contains("only a standalone ordinary push"));
+            assert!(agy.contains("git -C <taskbag> add / commit / push"));
+            assert!(
+                !run_mode_paragraph("A01-1", "antigravity_cli", false, chosen, "en")
+                    .contains("standalone ordinary push")
+            );
+            assert!(
+                !run_mode_paragraph("A01-1", "claude_cli", true, chosen, "en")
+                    .contains("standalone ordinary push")
+            );
+        }
     }
 
     #[test]

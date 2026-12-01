@@ -85,8 +85,8 @@ pub fn is_reopened(task: &Task, all: &BTreeMap<String, Vec<ReopenReason>>) -> bo
 /// Expects `tasks` in `ops::next` order (active iteration first, then planned iterations in order,
 /// unplanned last; then area order and ID). The sort is stable, so iteration order and relative
 /// order within reopened and non-reopened groups are kept.
-pub fn prioritize_reopened<'a>(
-    tasks: &mut [&'a Task],
+pub fn prioritize_reopened(
+    tasks: &mut [&Task],
     bag: &Taskbag,
     reopened: &BTreeMap<String, Vec<ReopenReason>>,
 ) {

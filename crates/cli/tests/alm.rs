@@ -4515,7 +4515,8 @@ fn list_by_iteration_shows_every_iteration_with_its_place() {
 }
 
 /// Task-A01-lotus143: `alm backlog` sends an unheld ready, waiting or blocked task back to backlog;
-/// a held or finished one is refused, saying what to do instead.
+/// a held or done one is refused, saying what to do instead. Task-A01-stool851: a dropped task is
+/// restored to backlog the same way.
 #[test]
 fn backlog_sends_an_unheld_task_back() {
     let repo = filled();
@@ -4531,6 +4532,10 @@ fn backlog_sends_an_unheld_task_back() {
             .any(|e| e["command"] == "backlog"),
         "{events}"
     );
+    // A dropped task goes back to backlog directly (Task-A01-stool851).
+    ok(&repo, &["drop", "A01-02"]);
+    let v = ok(&repo, &["backlog", "A01-02"]);
+    assert_eq!(v["task"]["state"], "backlog");
     // Already backlog, held, or done: refused.
     refused(&repo, &["backlog", "A01-01"], 1, "cannot_back_to_backlog");
     ok(&repo, &["--as", "a", "claim", "A01-01"]);

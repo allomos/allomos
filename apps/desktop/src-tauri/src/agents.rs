@@ -10,12 +10,13 @@ use allomos_monitor::session_tab::SessionTab;
 use serde::Serialize;
 
 // Starting terminal agents moved to the monitor crate, shared with `alm monitor` (Task-A03-cow112).
+use allomos_monitor::flow::Choice;
 pub use allomos_monitor::terminal::{
     applescript_string, command, new_console, powershell_quote, shell_quote,
 };
 use allomos_monitor::terminal::{
-    ask_failed, find_tool, home, name, open_terminal, powershell_script, session_command,
-    tool_dirs, workspace_dirs,
+    ask_failed, find_tool, home, name, open_terminal, powershell_script,
+    session_command_with_quiet, tool_dirs, workspace_dirs,
 };
 
 /// One agent the person can ask.
@@ -321,17 +322,20 @@ pub fn copy_text(text: &str) -> Result<(), Problem> {
 /// (Task-A03-16). Antigravity in a terminal also adds the taskbag at `taskbag` and its other
 /// project folders to its workspace (Task-A03-latch882).
 pub fn ask(agent: &Agent, project: &Path, taskbag: &Path, request: &str) -> Result<(), Problem> {
-    ask_with_terminal(agent, project, taskbag, request, false).map(drop)
+    ask_with_terminal(agent, project, taskbag, request, false, false).map(drop)
 }
 
 /// Open the agent and return the macOS tab when Terminal starts it directly. For a task's
 /// Claude Code launch, use Terminal itself so the notice can bring that exact tab forward.
+/// `quiet` (Task-A03-elixir571): the launched terminal agent gets the same permission parameters
+/// as a quiet monitored session, from the monitor's own builders — never a second set here.
 pub fn ask_with_terminal(
     agent: &Agent,
     project: &Path,
     taskbag: &Path,
     request: &str,
     track_claude: bool,
+    quiet: bool,
 ) -> Result<Option<SessionTab>, Problem> {
     let id = agent.id.as_str();
     if !cfg!(any(target_os = "macos", windows)) {
@@ -356,24 +360,34 @@ pub fn ask_with_terminal(
         // Every terminal agent: the request goes into a private file, the window types only a
         // short line, and the shared start script reads, checks and removes it and starts the
         // agent with it, as the monitor does (Task-A03-marina834). Codex gets the monitor's
-        // normal-mode command: its `workspace-write` sandbox with the taskbag and its project
-        // folders writable; Antigravity adds them to its workspace (Task-A03-latch882); Claude
-        // Code allows alm/tests, adds only permanently trusted folders, and keeps auto mode if
-        // already default (Task-A03-emu042, Task-A03-lava982).
-        let dirs = workspace_dirs(taskbag, project);
-        let program =
-            session_command(id, None, &dirs).ok_or_else(|| ask_failed(id, "no way to open it"))?;
+        // command for the chosen mode: its `workspace-write` sandbox with the taskbag and its
+        // project folders writable, and in quiet mode its no-approval policy (Task-A03-elixir571);
+        // Antigravity adds them to its workspace (Task-A03-latch882) and in quiet mode its
+        // session-only `--settings`; Claude Code allows alm/tests, adds only permanently trusted
+        // folders, and keeps auto mode if already default (Task-A03-emu042, Task-A03-lava982),
+        // or starts in `auto` without `--add-dir` in quiet mode, like the monitor.
+        let program = session_program(id, taskbag, project, quiet)
+            .ok_or_else(|| ask_failed(id, "no way to open it"))?;
         let tab = open_terminal(id, project, request, &program, alm_dir, true)?;
         return Ok(tab.filter(|_| track_claude));
     }
-    // Windows, as before: PowerShell, with the request on the clipboard to paste.
-    let dirs = if id == "antigravity_cli" || id == "claude_cli" {
-        workspace_dirs(taskbag, project)
-    } else {
+    // Windows, as before: PowerShell, with the request on the clipboard to paste. A Codex session
+    // gets the taskbag's folders only in quiet mode, like the monitor's quiet Windows session.
+    let dirs = if id == "codex_cli" && !quiet {
         Vec::new()
+    } else {
+        workspace_dirs(taskbag, project)
     };
     copy_to_clipboard(request).map_err(|e| ask_failed(id, e))?;
-    let script = powershell_script(id, project, &agent.found, alm_dir, &dirs);
+    let script = powershell_script(
+        id,
+        project,
+        &agent.found,
+        alm_dir,
+        &dirs,
+        quiet,
+        Some(taskbag),
+    );
     new_console("powershell.exe")
         .args(["-NoExit", "-NoLogo", "-Command", &script])
         .spawn()
@@ -384,6 +398,22 @@ pub fn ask_with_terminal(
 /// Claude Code, Codex and Antigravity in a terminal.
 fn is_terminal_agent(id: &str) -> bool {
     matches!(id, "claude_cli" | "codex_cli" | "antigravity_cli")
+}
+
+/// The macOS command line an app-launched terminal agent gets: the monitor's own builder with the
+/// same folders and taskbag (as its runner passes them), so quiet and normal permissions have one
+/// source (Task-A03-elixir571). `taskbag` matters only to a quiet Antigravity session's rules.
+fn session_program(id: &str, taskbag: &Path, project: &Path, quiet: bool) -> Option<String> {
+    session_command_with_quiet(
+        id,
+        None,
+        quiet,
+        &workspace_dirs(taskbag, project),
+        Some(taskbag),
+        &Choice::default(),
+        None,
+        None,
+    )
 }
 
 /// Open `url` with the app the system has for its scheme.
@@ -430,6 +460,7 @@ fn copy_to_clipboard(text: &str) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use allomos_monitor::terminal::session_command;
 
     #[test]
     fn links_carry_the_folder_and_request_encoded() {
@@ -548,6 +579,39 @@ mod tests {
         assert_eq!(
             session_command("antigravity_cli", None, &dirs).unwrap(),
             "agy --add-dir '/w/tb/.allomos/taskbag' -i \"$allomos_request\""
+        );
+    }
+
+    /// Task-A03-elixir571: the command `ask_with_terminal` starts a terminal agent with (its
+    /// `session_program`) is the monitor's own command for the same mode: quiet carries the
+    /// no-approval policy / session-only `--settings`, normal keeps the existing behavior.
+    #[test]
+    fn a_quiet_app_launch_carries_the_monitors_quiet_parameters() {
+        let taskbag = Path::new("/tmp/allomos-a03-elixir571/.allomos/taskbag");
+        let project = Path::new("/tmp/allomos-a03-elixir571");
+        for id in ["codex_cli", "antigravity_cli"] {
+            let quiet = session_program(id, taskbag, project, true).unwrap();
+            let normal = session_program(id, taskbag, project, false).unwrap();
+            match id {
+                "codex_cli" => {
+                    assert!(quiet.contains("--ask-for-approval never"), "{quiet}");
+                    assert!(quiet.contains("--config sandbox_workspace_write.network_access=true"));
+                    assert!(normal.contains("codex --sandbox workspace-write"));
+                }
+                _ => assert!(quiet.contains("--settings '"), "{quiet}"),
+            }
+            assert!(
+                !normal.contains("--ask-for-approval") && !normal.contains("--settings"),
+                "{normal}"
+            );
+        }
+        // Claude Code quiet: `--permission-mode auto` unless the person already bypasses
+        // (permissions.rs reads this computer); it never adds a folder in quiet mode.
+        let quiet = session_program("claude_cli", taskbag, project, true).unwrap();
+        assert!(!quiet.contains("--add-dir"), "{quiet}");
+        assert!(
+            quiet.contains("--permission-mode auto") || quiet.contains(" -- "),
+            "{quiet}"
         );
     }
 

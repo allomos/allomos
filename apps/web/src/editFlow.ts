@@ -37,17 +37,17 @@ export function stateChoices(task: Task): State[] {
   return SETTABLE_STATES.includes(task.state) ? SETTABLE_STATES : [task.state, ...SETTABLE_STATES];
 }
 
-/** Back to backlog is allowed for a ready or waiting task nobody holds, as
- * `alm backlog` allows it (Rust decides; this only greys the choice out). */
+/** Back to backlog is allowed for an unheld ready, waiting or dropped task, as `alm backlog`
+ * allows it (Rust decides; this only greys the choice out; dropped since Task-A01-stool851). */
 export function backlogAllowed(task: Task): boolean {
-  return !task.holder && (task.state === "ready" || task.state === "waiting");
+  return !task.holder && (task.state === "ready" || task.state === "waiting" || task.state === "dropped");
 }
 
 /** Why backlog is greyed out for `task`, so a greyed-out choice is never unexplained: it is held
- * (by whom), or it is finished (reopen it instead); null when it is offered, or already backlog. */
-export function backlogBlocked(task: Task): { why: "held"; holder: string } | { why: "finished" } | null {
+ * (by whom), or it is done (reopen it instead); null when it is offered, or already backlog. */
+export function backlogBlocked(task: Task): { why: "held"; holder: string } | { why: "done" } | null {
   if (task.state === "backlog" || backlogAllowed(task)) return null;
-  if (task.state === "done" || task.state === "dropped") return { why: "finished" };
+  if (task.state === "done") return { why: "done" };
   return { why: "held", holder: task.holder ?? "" };
 }
 
@@ -199,7 +199,7 @@ export function changedVersion(e: unknown): string | null {
 /** Why a state is greyed out in a state menu (Task-A01-frost005), so no greyed-out choice is
  * unexplained: in progress comes only from an agent claiming the task; backlog as
  * `backlogBlocked` says. Null when the state can be chosen. */
-export type StateWhy = { why: "claim" } | { why: "held"; holder: string } | { why: "finished" };
+export type StateWhy = { why: "claim" } | { why: "held"; holder: string } | { why: "done" };
 
 /** One choice in the task list's state menu (Task-A01-frost005): the same states, in the same
  * order and greyed out by the same rule as the task pane's state menu. */

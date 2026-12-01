@@ -176,7 +176,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             let difficulty_text = allomos_core::difficulty::text(&task);
             let labels_text = (!task.labels.is_empty()).then(|| task.labels.join(", "));
             let heartbeat_text = allomos_core::heartbeat::is_monitored(&task)
-                .then(|| task.heartbeat.as_ref())
+                .then_some(task.heartbeat.as_ref())
                 .flatten()
                 .map(|h| heartbeat::heartbeat_line(h, allomos_store::now_secs()));
             let doing_text = allomos_core::heartbeat::doing(&task)

@@ -641,7 +641,7 @@ pub fn list_with_files(root: &Path) -> (Vec<(String, Event)>, Vec<Issue>) {
                     seen.insert(file.clone());
                     events.push((file, e));
                 }
-                Err(i) => issues.push(i),
+                Err(i) => issues.push(*i),
             },
             Err(e) => issues.push(Issue::new(
                 &file,

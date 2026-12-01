@@ -582,8 +582,8 @@ pub(crate) enum Command {
     /// Mark an unheld backlog or waiting task ready (for example, the approver approved it). Its
     /// blockers stay.
     Ready { id: String },
-    /// Send an unheld ready or waiting task back to backlog, to be thought over again
-    /// (write the open questions in its description's Notes).
+    /// Send an unheld ready, waiting or dropped task back to backlog: to be thought over again
+    /// (write the open questions in its description's Notes), or to restore a dropped one.
     Backlog { id: String },
     /// Give a task a new title.
     Title {

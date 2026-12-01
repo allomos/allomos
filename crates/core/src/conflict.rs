@@ -135,9 +135,9 @@ impl ClaimRace {
             None => Problem::ClaimRace {
                 id: self.id.clone(),
                 first: self.claims[0].holder.clone(),
-                first_at: when(&self.claims[0]),
+                first_at: when(&self.claims[0]).into_boxed_str(),
                 second: self.claims[1].holder.clone(),
-                second_at: when(&self.claims[1]),
+                second_at: when(&self.claims[1]).into_boxed_str(),
             },
         }
     }

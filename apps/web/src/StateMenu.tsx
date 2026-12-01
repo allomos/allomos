@@ -108,7 +108,7 @@ export function StateMenu({
     }
   };
   const whyText = (why: StateWhy) =>
-    why.why === "claim" ? t("state_menu.in_progress_note") : why.why === "held" ? t("edit.backlog_held", { holder: why.holder }) : t("edit.backlog_finished");
+    why.why === "claim" ? t("state_menu.in_progress_note") : why.why === "held" ? t("edit.backlog_held", { holder: why.holder }) : t("edit.backlog_done");
   const waitingKeys = (e: ReactKeyboardEvent) => {
     if (isPlainEnter(e.nativeEvent)) {
       e.preventDefault();

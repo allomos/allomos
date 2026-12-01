@@ -100,8 +100,13 @@ button.primary:disabled { background: var(--line); color: var(--muted); border-c
 .where-name .settings-link { align-self: baseline; display: inline; flex: none; white-space: nowrap; line-height: inherit; }
 .settings-link svg { vertical-align: -0.12em; margin-right: 4px; }
 /* Task-A01-lip855: the body takes the dialog's one shrinkable row, so a tall section scrolls inside it
-   and Close stays below; the section list and the section content scroll on their own. */
-.settings-dialog { width: min(720px, 100%); grid-template-rows: auto minmax(0, 1fr) auto; }
+   and Close stays below; the section list and the section content scroll on their own.
+   Task-A01-corn023: the height is fixed — 85% of what the window has above the overlay's 16px padding —
+   so switching between a short and a long section moves neither the dialog nor its tabs (the click
+   lands where the mouse still is); it follows the window when the window is resized, never past the
+   padding, so Close stays visible and the body scrolls. The `.dialog` rule below has one class only:
+   `.settings-dialog` alone lost to it, which made lip855's width and rows dead code. */
+.dialog.settings-dialog { width: min(720px, 100%); height: calc((100vh - 32px) * 0.85); max-height: calc(100vh - 32px); grid-template-rows: auto minmax(0, 1fr) auto; }
 .settings-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 0; min-height: min(200px, 100%); overflow: hidden; }
 .settings-sections { display: grid; align-content: start; gap: 2px; min-height: 0; overflow-y: auto; }
 .settings-sections button { text-align: left; border: none; background: none; border-radius: 6px; padding: 6px 10px; cursor: pointer; color: inherit; }

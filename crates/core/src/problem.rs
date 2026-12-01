@@ -11,9 +11,11 @@
 use serde::Serialize;
 
 macro_rules! problems {
+    (@param_type) => { String };
+    (@param_type $ty:ty) => { $ty };
     ($(
         $(#[$doc:meta])*
-        $variant:ident $({ $($param:ident),* $(,)? })? => $code:literal, $english:literal;
+        $variant:ident $({ $($param:ident $(: $ty:ty)?),* $(,)? })? => $code:literal, $english:literal;
     )*) => {
         /// One thing that is wrong, as a code plus its details.
         #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -22,7 +24,7 @@ macro_rules! problems {
             $(
                 $(#[$doc])*
                 #[serde(rename = $code)]
-                $variant $({ $($param: String),* })?,
+                $variant $({ $($param: problems!(@param_type $($ty)?)),* })?,
             )*
         }
 
@@ -286,7 +288,7 @@ problems! {
     ClaimLost { id, holder, at } => "claim_lost", "Task {id} was claimed by two sessions at once, and the claim of {holder} (last heartbeat {at}) was shared first: the task is {holder}'s, not yours. Do not work on it. Drop your own claim, the change your version control tool could not share (in Git, during `git pull --rebase`: `git rebase --skip`; after a plain `git pull`: `git merge --abort`, then `git pull --rebase` and `git rebase --skip`), then take another ready task (`alm next`).";
     /// A notice given first (Task-A01-lawn320): two claims of one task met, and `--as` names
     /// neither of them.
-    ClaimRace { id, first, first_at, second, second_at } => "claim_race", "Task {id} was claimed by two sessions at once: {first} (last heartbeat {first_at}) and {second} (last heartbeat {second_at}). The claim that was shared first, the one that came in with the latest changes, holds the task; the session whose push was refused drops its own claim (`git rebase --skip` during `git pull --rebase`) and takes another ready task.";
+    ClaimRace { id, first, first_at: Box<str>, second, second_at: Box<str> } => "claim_race", "Task {id} was claimed by two sessions at once: {first} (last heartbeat {first_at}) and {second} (last heartbeat {second_at}). The claim that was shared first, the one that came in with the latest changes, holds the task; the session whose push was refused drops its own claim (`git rebase --skip` during `git pull --rebase`) and takes another ready task.";
     NotATaskbag { path } => "not_a_taskbag", "{path} is not a taskbag folder.";
     /// The file manager could not be started. `detail` is the system's own text.
     OpenFailed { path, detail } => "open_failed", "Could not open {path} in the file manager: {detail}.";
@@ -322,8 +324,9 @@ problems! {
     CannotMakeReady { id, state } => "cannot_make_ready", "Task {id} is {state}; only a backlog or waiting task that no one holds can be made ready.";
     /// The app was asked to set a state that only another step sets (Task-A01-18).
     CannotSetState { id, state } => "cannot_set_state", "Task {id} cannot be set to {state} here: a task becomes in progress only when an agent claims it (`alm claim`).";
-    /// Back to backlog (Task-A01-lotus143): only an unheld ready or waiting task.
-    CannotBackToBacklog { id, state } => "cannot_back_to_backlog", "Task {id} is {state}; only a ready or waiting task that no one holds can go back to backlog. A held task is released first (`alm release`); a finished one is reopened (`alm reopen`).";
+    /// Back to backlog (Task-A01-lotus143; dropped allowed since Task-A01-stool851): only an
+    /// unheld ready, waiting or dropped task.
+    CannotBackToBacklog { id, state } => "cannot_back_to_backlog", "Task {id} is {state}; only a ready, waiting or dropped task that no one holds can go back to backlog. A held task is released first (`alm release`); a done one is reopened (`alm reopen`).";
     /// `alm claim` while card files are kept outside the taskbag (Task-A03-27, approver
     /// 2026-10-18): the taskbag is updated first, then tasks are worked.
     ClaimCardsOutside { count, tasks } => "claim_cards_outside", "{count} task(s) keep their card files outside the taskbag ({tasks}), so no task can be claimed until they are moved in. First follow `alm guide move-cards`: it shows the person the plan before anything changes (in a quiet run, park that question with `alm wait` and stop). Then claim again.";

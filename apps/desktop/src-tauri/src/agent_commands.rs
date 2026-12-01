@@ -530,11 +530,14 @@ pub(crate) fn proceed_taskbag(taskbag: PathBuf) -> String {
 
 /// **Work on it…**: open the chosen agent in the project folder with `request` (written by the
 /// interface, perhaps edited by the person) typed in. Nothing is sent: the person sends it.
+/// `quiet` (Task-A03-elixir571): a terminal agent starts with the monitor's quiet-mode permission
+/// parameters; the request itself carries the mode paragraph already (from [`proceed_run_mode`]).
 #[tauri::command]
 pub(crate) async fn proceed_with_agent(
     agent: String,
     taskbag: PathBuf,
     request: String,
+    quiet: bool,
 ) -> Result<Option<allomos_monitor::session_tab::SessionTab>, Problem> {
     let project = allomos_store::versions::project_folder(&taskbag);
     if !project.is_dir() {
@@ -546,7 +549,22 @@ pub(crate) async fn proceed_with_agent(
     let Some(chosen) = found.iter().find(|a| a.id == agent) else {
         return Err(Problem::AgentNotFound { agent });
     };
-    agents::ask_with_terminal(chosen, &project, &taskbag, &request, true)
+    agents::ask_with_terminal(chosen, &project, &taskbag, &request, true, quiet)
+}
+
+/// **Work on it… / Take over…** (Task-A03-elixir571): the quiet-mode paragraph the interface adds
+/// to the request when the person chose quiet mode — the monitor's own wording, from
+/// [`allomos_monitor::request::run_mode_paragraph`], so the task list and automatic monitoring say
+/// the same thing about a mode (one source).
+#[tauri::command]
+pub(crate) fn proceed_run_mode(id: String, agent: String, language: String) -> String {
+    allomos_monitor::request::run_mode_paragraph(
+        &id,
+        &agent,
+        true,
+        allomos_monitor::request::ChosenBy::InApp,
+        &language,
+    )
 }
 
 /// Return to the exact tab opened by Work on it…, even before the task is claimed.
