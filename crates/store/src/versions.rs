@@ -138,7 +138,10 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// from the main checkout; reading, project notes and the commands `alm` printed need no task.
 /// New tasks wait in backlog when the project requires approval, with an exception for goal runs
 /// (Task-A00-rubble555).
-pub const SECTION_VERSION: u32 = 46;
+/// 47: the section opens by telling an agent to ignore it where `alm` is not installed: go on
+/// with the rest of AGENTS.md and what the person asks, never stopping over it, editing the
+/// taskbag files by hand, or installing or building `alm` (Task-A00-jasper229).
+pub const SECTION_VERSION: u32 = 47;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

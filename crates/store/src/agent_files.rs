@@ -13,6 +13,10 @@ pub fn agent_section() -> String {
     format!(
         "{AGENT_SECTION_HEADING} (v{version})
 
+If `alm` is not available on this computer, ignore this section: go on with the rest of this
+file and what the person asks, and do not stop over it, edit the taskbag files by hand, or
+install or build `alm`.
+
 This project's tasks, progress and handoff notes live in Allomos's taskbag
 (`.allomos/taskbag/`). Work them with the `alm` command; never edit those files by hand, except
 the project notes (below).
@@ -652,6 +656,23 @@ mod tests {
         let p = std::env::temp_dir().join(format!("allomos-test-{name}-{n}"));
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    #[test]
+    fn the_section_opens_by_telling_the_agent_to_ignore_it_without_alm() {
+        // A project opened on a computer without `alm`: the agent ignores the section and works
+        // as the rest of AGENTS.md and the person ask, instead of stopping or installing `alm`
+        // (Task-A00-jasper229). The sentence comes before any rule that asks for `alm`, and
+        // names no path or hosting service, so it reads the same in every project.
+        let section = agent_section();
+        let ignore = section
+            .find("If `alm` is not available on this computer, ignore this section")
+            .unwrap();
+        let first_rule = section.find("`.allomos/taskbag/`").unwrap();
+        assert!(ignore < first_rule, "{section}");
+        for word in ["github", "GitHub", "/Users/", "C:\\"] {
+            assert!(!section[..first_rule].contains(word), "{word}");
+        }
     }
 
     #[test]
