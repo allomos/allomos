@@ -494,7 +494,7 @@ impl Run {
         let mut working = Vec::new();
         for cur in self.working.drain(..) {
             match follow_one(&cur, tasks, lost_after_secs, now) {
-                Followed::Working(next) => working.push(next),
+                Followed::Working(next) => working.push(*next),
                 Followed::Finished => finished.push(cur),
                 Followed::Others(holder) => self.let_go.push(LetGo {
                     id: cur.id,
@@ -765,7 +765,7 @@ fn beats_for(task: &Task) -> bool {
 /// What following one session's task found.
 enum Followed {
     /// Still its session's: the session as it is now.
-    Working(Working),
+    Working(Box<Working>),
     /// Finished: done, dropped or waiting; held by no one after being claimed; left `ready`
     /// without ever being held; gone.
     Finished,
@@ -833,7 +833,7 @@ fn follow_one(cur: &Working, tasks: &[Task], lost_after_secs: i64, now: i64) -> 
     // Still the former holder's (A03-husky861): not claimed yet, so timed from the start, and
     // the former holder is neither this session nor another one that took the task.
     if task.is_some_and(|t| prior_holds(cur, t)) {
-        return Followed::Working(cur.clone());
+        return Followed::Working(Box::new(cur.clone()));
     }
     if let Some(holder) = task.and_then(|t| others(cur, t)) {
         return Followed::Others(holder);
@@ -868,7 +868,7 @@ fn follow_one(cur: &Working, tasks: &[Task], lost_after_secs: i64, now: i64) -> 
     if let Some(holder) = task.and_then(|t| t.holder.clone()) {
         next.holder = Some(holder);
     }
-    Followed::Working(next)
+    Followed::Working(Box::new(next))
 }
 
 /// Whether a [`LetGo`] entry still reflects the taskbag and this run (A03-craft961): the task

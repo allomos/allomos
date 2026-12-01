@@ -11,9 +11,11 @@
 use serde::Serialize;
 
 macro_rules! problems {
+    (@param_type) => { String };
+    (@param_type $ty:ty) => { $ty };
     ($(
         $(#[$doc:meta])*
-        $variant:ident $({ $($param:ident),* $(,)? })? => $code:literal, $english:literal;
+        $variant:ident $({ $($param:ident $(: $ty:ty)?),* $(,)? })? => $code:literal, $english:literal;
     )*) => {
         /// One thing that is wrong, as a code plus its details.
         #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -22,7 +24,7 @@ macro_rules! problems {
             $(
                 $(#[$doc])*
                 #[serde(rename = $code)]
-                $variant $({ $($param: String),* })?,
+                $variant $({ $($param: problems!(@param_type $($ty)?)),* })?,
             )*
         }
 
@@ -286,7 +288,7 @@ problems! {
     ClaimLost { id, holder, at } => "claim_lost", "Task {id} was claimed by two sessions at once, and the claim of {holder} (last heartbeat {at}) was shared first: the task is {holder}'s, not yours. Do not work on it. Drop your own claim, the change your version control tool could not share (in Git, during `git pull --rebase`: `git rebase --skip`; after a plain `git pull`: `git merge --abort`, then `git pull --rebase` and `git rebase --skip`), then take another ready task (`alm next`).";
     /// A notice given first (Task-A01-lawn320): two claims of one task met, and `--as` names
     /// neither of them.
-    ClaimRace { id, first, first_at, second, second_at } => "claim_race", "Task {id} was claimed by two sessions at once: {first} (last heartbeat {first_at}) and {second} (last heartbeat {second_at}). The claim that was shared first, the one that came in with the latest changes, holds the task; the session whose push was refused drops its own claim (`git rebase --skip` during `git pull --rebase`) and takes another ready task.";
+    ClaimRace { id, first, first_at: Box<str>, second, second_at: Box<str> } => "claim_race", "Task {id} was claimed by two sessions at once: {first} (last heartbeat {first_at}) and {second} (last heartbeat {second_at}). The claim that was shared first, the one that came in with the latest changes, holds the task; the session whose push was refused drops its own claim (`git rebase --skip` during `git pull --rebase`) and takes another ready task.";
     NotATaskbag { path } => "not_a_taskbag", "{path} is not a taskbag folder.";
     /// The file manager could not be started. `detail` is the system's own text.
     OpenFailed { path, detail } => "open_failed", "Could not open {path} in the file manager: {detail}.";

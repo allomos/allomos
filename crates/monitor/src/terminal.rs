@@ -705,33 +705,6 @@ pub fn session_command_with_quiet(
     }
 }
 
-/// The same on Windows: PowerShell reads the file into a variable, removes it, and passes it.
-pub fn powershell_session(
-    id: &str,
-    project: &Path,
-    found: &str,
-    file: &Path,
-    session_id: Option<&str>,
-    alm_dir: Option<&Path>,
-    config: Option<(&str, &Path)>,
-    dirs: &[PathBuf],
-) -> String {
-    powershell_session_with_quiet(
-        id,
-        project,
-        found,
-        file,
-        session_id,
-        alm_dir,
-        config,
-        false,
-        dirs,
-        None,
-        &Choice::default(),
-        None,
-    )
-}
-
 #[allow(clippy::too_many_arguments)]
 fn powershell_session_with_quiet(
     id: &str,
@@ -919,6 +892,32 @@ pub fn find_terminal_agents() -> Vec<(String, PathBuf)> {
 
 #[cfg(test)]
 mod tests {
+    /// The same on Windows: PowerShell reads the file into a variable, removes it, and passes it.
+    fn powershell_session(
+        id: &str,
+        project: &Path,
+        found: &str,
+        file: &Path,
+        session_id: Option<&str>,
+        config: Option<(&str, &Path)>,
+        dirs: &[PathBuf],
+    ) -> String {
+        powershell_session_with_quiet(
+            id,
+            project,
+            found,
+            file,
+            session_id,
+            None,
+            config,
+            false,
+            dirs,
+            None,
+            &Choice::default(),
+            None,
+        )
+    }
+
     use super::*;
     use crate::permissions::{ANTIGRAVITY_PUSH_RULE, CLAUDE_ALLOWED_TOOLS, ClaudeDefaultMode};
 
@@ -1214,7 +1213,6 @@ mod tests {
                 Path::new(r"C:\t\r.txt"),
                 None,
                 None,
-                None,
                 &[]
             ),
             r"$env:ALLOMOS_MONITORED = '1'; Set-Location -LiteralPath 'C:\p'; $request = Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:\t\r.txt'; Remove-Item -LiteralPath 'C:\t\r.txt'; & 'C:\agy\bin\agy.exe' -i $request"
@@ -1226,7 +1224,6 @@ mod tests {
                 r"C:\npm\codex.cmd",
                 Path::new(r"C:\t\r.txt"),
                 Some("ignored"),
-                None,
                 None,
                 &[]
             ),
@@ -1535,7 +1532,6 @@ mod tests {
                     Path::new(r"C:\t\r.txt"),
                     None,
                     None,
-                    None,
                     dirs
                 ),
                 format!("{start} {args}$request")
@@ -1636,20 +1632,16 @@ mod tests {
             "CLAUDE_CONFIG_DIR='/Users/me/claude 2' claude --session-id 'ab'"
         );
         assert_eq!(with_config("codex x", None), "codex x");
-        assert_eq!(
-            powershell_session(
+        assert!(powershell_session(
                 "codex_cli",
                 Path::new(r"C:\p"),
                 r"C:\npm\codex.cmd",
                 Path::new(r"C:\t\r.txt"),
                 None,
-                None,
                 Some(("CODEX_HOME", Path::new(r"C:\acct"))),
                 &[]
             )
-            .starts_with(r"${env:CODEX_HOME} = 'C:\acct'; $env:ALLOMOS_MONITORED = '1'; Set-Location -LiteralPath 'C:\p';"),
-            true
-        );
+            .starts_with(r"${env:CODEX_HOME} = 'C:\acct'; $env:ALLOMOS_MONITORED = '1'; Set-Location -LiteralPath 'C:\p';"));
     }
 
     /// Task-A03-golf005, A03-marina834: a new Terminal window types only a short line; the start

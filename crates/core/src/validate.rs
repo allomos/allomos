@@ -43,23 +43,27 @@ pub struct Loaded {
 /// all is refused.
 const CHOICE_FIELDS: &[&str] = &["state"];
 
-fn parse<T: DeserializeOwned>(file: &str, text: &str) -> Result<T, Issue> {
+fn parse<T: DeserializeOwned>(file: &str, text: &str) -> Result<T, Box<Issue>> {
     parse_with(file, text, CHOICE_FIELDS)
 }
 
-fn parse_with<T: DeserializeOwned>(file: &str, text: &str, choices: &[&str]) -> Result<T, Issue> {
+fn parse_with<T: DeserializeOwned>(
+    file: &str,
+    text: &str,
+    choices: &[&str],
+) -> Result<T, Box<Issue>> {
     // Check fixed-choice fields first, so the problem names the field (e.g. `state`)
     // rather than the bad value.
     if let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(text) {
         for field in choices {
             if let Some(value) = map.get(*field).filter(|v| !v.is_string()) {
-                return Err(Issue::new(
+                return Err(Box::new(Issue::new(
                     file,
                     Some(field),
                     Problem::InvalidChoice {
                         value: value.to_string(),
                     },
-                ));
+                )));
             }
         }
     }
@@ -67,10 +71,12 @@ fn parse_with<T: DeserializeOwned>(file: &str, text: &str, choices: &[&str]) -> 
         let msg = e.to_string();
         // Only "missing field `x`" names a field; other messages (for example a wrong value type)
         // do not, so no field is guessed for them.
-        match (msg.starts_with("missing field"), msg.split('`').nth(1)) {
-            (true, Some(f)) => Issue::new(file, Some(f), Problem::FieldMissing),
-            _ => Issue::new(file, None, Problem::NotJson { detail: msg }),
-        }
+        Box::new(
+            match (msg.starts_with("missing field"), msg.split('`').nth(1)) {
+                (true, Some(f)) => Issue::new(file, Some(f), Problem::FieldMissing),
+                _ => Issue::new(file, None, Problem::NotJson { detail: msg }),
+            },
+        )
     })
 }
 
@@ -152,7 +158,7 @@ pub fn parse_project(file: &str, text: &str) -> Result<Project, Vec<Issue>> {
             _ => {}
         }
     }
-    let project: Project = parse(file, text).map_err(|i| vec![i])?;
+    let project: Project = parse(file, text).map_err(|i| vec![*i])?;
     let mut issues = Vec::new();
     if format_version(&project.format).is_none() {
         issues.push(Issue::new(
@@ -238,7 +244,7 @@ pub fn parse_project(file: &str, text: &str) -> Result<Project, Vec<Issue>> {
 
 /// One event file (`events/<name>.json`, Task-A01-17). Unknown fields, and a `kind` this Allomos
 /// does not know, are kept in `extra` (Task-A01-piano403); [`event_notes`] lists them.
-pub fn parse_event(file: &str, text: &str) -> Result<crate::event::Event, Issue> {
+pub fn parse_event(file: &str, text: &str) -> Result<crate::event::Event, Box<Issue>> {
     let mut event: crate::event::Event = parse_with(file, text, &["kind"])?;
     if event.kind.is_unknown() {
         if let Some(v) = raw_field(text, "kind") {
@@ -260,7 +266,7 @@ pub fn event_notes(file: &str, event: &crate::event::Event) -> Vec<Issue> {
 }
 
 pub fn parse_area(file: &str, text: &str) -> Result<Area, Vec<Issue>> {
-    let area: Area = parse(file, text).map_err(|i| vec![i])?;
+    let area: Area = parse(file, text).map_err(|i| vec![*i])?;
     let mut issues = Vec::new();
     check_id(file, "id", &area.id, &mut issues);
     if area.name.trim().is_empty() {
@@ -300,7 +306,7 @@ pub fn valid_date(text: &str) -> bool {
 }
 
 pub fn parse_iteration(file: &str, text: &str) -> Result<Iteration, Vec<Issue>> {
-    let mut iteration: Iteration = parse(file, text).map_err(|i| vec![i])?;
+    let mut iteration: Iteration = parse(file, text).map_err(|i| vec![*i])?;
     if iteration.state == crate::IterationState::Unknown {
         if let Some(v) = raw_field(text, "state") {
             iteration.extra.insert("state".into(), v);
@@ -334,7 +340,7 @@ pub fn parse_iteration(file: &str, text: &str) -> Result<Iteration, Vec<Issue>> 
 }
 
 pub fn parse_task(file: &str, text: &str) -> Result<Task, Vec<Issue>> {
-    let mut task: Task = parse(file, text).map_err(|i| vec![i])?;
+    let mut task: Task = parse(file, text).map_err(|i| vec![*i])?;
     // An older taskbag's single `label`, read as the upgrade writes it (decision 0020).
     crate::labels::read_old_label(&mut task);
     if task.state.is_unknown() {
