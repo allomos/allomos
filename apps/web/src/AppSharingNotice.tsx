@@ -3,7 +3,7 @@ import { groupAppChanges } from "./appSharingFlow";
 import { fieldName } from "./historyFlow";
 import { useI18n } from "./i18n";
 import { AgentPicker, AGENT_KEY, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import type { Messenger } from "./messenger";
 import type { Opened } from "./types";
 import { isProblem } from "./types";
@@ -52,6 +52,8 @@ function SharingDialog({ messenger, root, onClose }: { messenger: Messenger; roo
   const { t, problem, language } = useI18n();
   const { agents, slow, choice, setChoice, tool } = useAgents(messenger);
   const [busy, setBusy] = useState(false);
+  /** Manual (Task-A03-flood547): the request shown under its choice, asked when it is chosen. */
+  const manual = primaryDoes(choice) === "done";
   const [request, setRequest] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -63,17 +65,30 @@ function SharingDialog({ messenger, root, onClose }: { messenger: Messenger; roo
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [busy, onClose]);
+  useEffect(() => {
+    if (!manual) {
+      setRequest(null);
+      return;
+    }
+    let live = true;
+    setRequest(null);
+    messenger.shareAppChangesRequest(root, language).then(
+      (text) => live && setRequest(text),
+      (e) => live && fail(e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [messenger, manual, root, language]);
   const fail = (e: unknown) => setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
   const open = async () => {
-    if (!choice) return;
+    // Manual is never opened (its button is Done); the check also leaves `choice` a real id below.
+    if (!choice || choice === MANUAL) return;
     setBusy(true); setError(null);
     try {
-      if (choice === MANUAL) setRequest(await messenger.shareAppChangesRequest(root, language));
-      else {
-        await messenger.shareAppChanges(choice, root, language);
-        const way = requestWay(tool);
-        setMessage(t(way === "typed" ? "sharing.asked" : way === "paste" ? "sharing.asked_paste" : "sharing.asked_sent", { agent: t(AGENT_KEY[choice]), keys: PASTE_KEYS }));
-      }
+      await messenger.shareAppChanges(choice, root, language);
+      const way = requestWay(tool);
+      setMessage(t(way === "typed" ? "sharing.asked" : way === "paste" ? "sharing.asked_paste" : "sharing.asked_sent", { agent: t(AGENT_KEY[choice]), keys: PASTE_KEYS }));
     } catch (e) { fail(e); }
     finally { setBusy(false); }
   };
@@ -81,13 +96,17 @@ function SharingDialog({ messenger, root, onClose }: { messenger: Messenger; roo
     <h2 id="sharing-title">{t("sharing.ask")}</h2>
     <p>{t("sharing.explain")}</p>
     {error && <p role="alert">{error}</p>}
-    {message ? <p role="status">{message}</p> : request !== null ? <div className="manual">
-      <textarea className="manual-request" aria-label={t("sharing.request")} readOnly value={request} />
-      <button type="button" onClick={() => { void messenger.copyText(request).then(() => setCopied(true)).catch(fail); }}>{t(copied ? "manual.copied" : "manual.copy")}</button>
-    </div> : <AgentPicker agents={agents} slow={slow} choice={choice} onChoose={setChoice} disabled={busy} name="sharing-agent" />}
+    {message ? <p role="status">{message}</p> : <AgentPicker agents={agents} slow={slow} choice={choice} onChoose={setChoice} disabled={busy} name="sharing-agent" manual={<div className="manual">
+      <textarea className="manual-request" aria-label={t("sharing.request")} readOnly value={request ?? ""} />
+      <button type="button" disabled={request === null} onClick={() => { void messenger.copyText(request ?? "").then(() => setCopied(true)).catch(fail); }}>{t(copied ? "manual.copied" : "manual.copy")}</button>
+    </div>} />}
     <div className="actions">
-      <button type="button" onClick={onClose} disabled={busy}>{t(message || request !== null ? "manual.done" : "wizard.cancel")}</button>
-      {!message && request === null && <button type="button" className="primary" onClick={() => void open()} disabled={busy || !choice}>{t("cards.open")}</button>}
+      {!message && <button type="button" onClick={onClose} disabled={busy}>{t("wizard.cancel")}</button>}
+      {message || manual ? (
+        <button type="button" className="primary" onClick={onClose} disabled={busy}>{t("manual.done")}</button>
+      ) : (
+        <button type="button" className="primary" onClick={() => void open()} disabled={busy || !choice}>{t("cards.open")}</button>
+      )}
     </div>
   </section></div>;
 }

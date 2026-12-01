@@ -24,7 +24,7 @@ import { useI18n } from "./i18n";
 import { LanguageMenu } from "./LanguageMenu";
 import type { Messenger, TranslateTo } from "./messenger";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import type { OfferFacts } from "./AgentPicker";
 import { lastUsed, readOpened, saveOpened } from "./updateTaskbagFlow";
 import { agentOpened } from "./ProgressDialog";
@@ -136,13 +136,30 @@ export function MoveCardsPanel({
   // dialog opens, never remembered; offered only when there are contents to translate.
   const [translate, setTranslate] = useState<TranslateTo | null>(null);
   const canTranslate = !!moveIn || !noTasks;
-  /** Manual: the request to copy. */
+  /** Manual (Task-A03-flood547): the request shown under its choice, asked again whenever what it
+   * holds changes — here the language to translate into. */
+  const manual = primaryDoes(agent) === "done";
   const [request, setRequest] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   /** The list of what Allomos found, in a popup of its own (approver, 2026-10-17). */
   const [listing, setListing] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+  useEffect(() => {
+    if (!manual) {
+      setRequest(null);
+      return;
+    }
+    let live = true;
+    setRequest(null);
+    messenger.moveTasksInRequest(root, language, translate).then(
+      (text) => live && setRequest(text),
+      (e) => live && fail(e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [messenger, manual, root, language, translate]);
 
   /** Whether card files are part of it: some were found, or nothing else is to be done (then the
    * agent looks for card files no link names, as before). */
@@ -151,14 +168,11 @@ export function MoveCardsPanel({
   const fail = (e: unknown) => setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
 
   const open = async () => {
-    if (!agent) return;
+    // Manual is never opened (its button is Done); the check also leaves `agent` a real id below.
+    if (!agent || agent === MANUAL) return;
     setBusy(true);
     setError(null);
     try {
-      if (agent === MANUAL) {
-        setRequest(await messenger.moveTasksInRequest(root, language, translate));
-        return;
-      }
       await messenger.moveTasksIn(agent, root, language, translate);
       saveOpened(root, agent);
       agentOpened(root, moveIn ? "move_in" : section ? "update" : "cards");
@@ -190,35 +204,33 @@ export function MoveCardsPanel({
     }
   };
 
-  const actions =
-    request === null ? (
-      <>
-        <button type="button" onClick={() => onClose(null)} disabled={busy}>
-          {cancelLabel ?? t("wizard.cancel")}
+  const actions = (
+    <>
+      <button type="button" onClick={() => onClose(null)} disabled={busy}>
+        {cancelLabel ?? t("wizard.cancel")}
+      </button>
+      {manual ? (
+        <button type="button" className="primary" onClick={() => onClose(null)} disabled={busy}>
+          {t("manual.done")}
         </button>
+      ) : (
         <button type="button" className="primary" onClick={() => void open()} disabled={busy || !agent}>
           {t("cards.open")}
         </button>
-      </>
-    ) : (
-      <button type="button" className="primary" onClick={() => onClose(null)}>
-        {t("manual.done")}
-      </button>
-    );
+      )}
+    </>
+  );
 
   const chooser = (
-    <>
-      {request === null ? (
-        <AgentPicker
-          agents={agents}
-          slow={slow}
-          choice={agent}
-          onChoose={setAgent}
-          disabled={busy}
-          name="cards-agent"
-          manualTo={only ?? undefined}
-        />
-      ) : (
+    <AgentPicker
+      agents={agents}
+      slow={slow}
+      choice={agent}
+      onChoose={setAgent}
+      disabled={busy}
+      name="cards-agent"
+      manualTo={only ?? undefined}
+      manual={
         <div className="manual">
           <p className="small">{only ? t("cards.manual_intro_to", { agent: only }) : t("cards.manual_intro")}</p>
           <textarea
@@ -226,11 +238,11 @@ export function MoveCardsPanel({
             readOnly
             rows={12}
             aria-label={t("manual.request")}
-            value={request}
+            value={request ?? ""}
             onFocus={(e) => e.currentTarget.select()}
           />
           <div className="row start">
-            <button type="button" onClick={() => void copy()}>
+            <button type="button" onClick={() => void copy()} disabled={request === null}>
               {t("manual.copy")}
             </button>
             <span className="muted small" role="status">
@@ -238,31 +250,31 @@ export function MoveCardsPanel({
             </span>
           </div>
         </div>
-      )}
-    </>
+      }
+    />
   );
 
   const intro = (
     <>
-      {request === null && !moveIn && upgrade && (
+      {!moveIn && upgrade && (
         <>
           <p>{t("upgrade.found", { found: upgrade })}</p>
           <p className="banner update small">{t("upgrade.warning")}</p>
         </>
       )}
-      {request === null && moveIn && (
+      {moveIn && (
         <>
           <p>{t("move.found", { found: moveIn.found, old: moveIn.old })}</p>
           <p className="muted small">{t("move.body")}</p>
         </>
       )}
-      {request === null && !moveIn && section && (
+      {!moveIn && section && (
         <>
           <p>{t("update.notice_section", { files: section })}</p>
           {!cardsPart && <p className="muted small">{t("update.body")}</p>}
         </>
       )}
-      {request === null && !moveIn && cardsPart && (
+      {!moveIn && cardsPart && (
         <>
           <p>{found.length > 0 ? t("cards.found", { count: found.length }) : t("cards.found_none")}</p>
           {found.length > 0 && (
@@ -277,7 +289,7 @@ export function MoveCardsPanel({
         </>
       )}
 
-      {request === null && !moveIn && handoffs.length > 0 && (
+      {!moveIn && handoffs.length > 0 && (
         <>
           <p>{t("old_handoffs.found", { count: handoffs.length })}</p>
           <ul className="card-found small">
@@ -291,17 +303,17 @@ export function MoveCardsPanel({
         </>
       )}
 
-      {request === null && !moveIn && noTasks && (
+      {!moveIn && noTasks && (
         <>
           <p>{t("empty.found")}</p>
           <p className="muted small">{t("empty.body")}</p>
         </>
       )}
       {/* Only the agent used last, not registered yet (Task-A03-27): say why. */}
-      {request === null && offer?.kind === "only" && <p className="small">{t("cards.only_agent", { agent: offer.group })}</p>}
-      {request === null && offer?.kind === "manual" && <p className="small">{t("cards.only_manual", { agent: offer.group })}</p>}
+      {offer?.kind === "only" && <p className="small">{t("cards.only_agent", { agent: offer.group })}</p>}
+      {offer?.kind === "manual" && <p className="small">{t("cards.only_manual", { agent: offer.group })}</p>}
 
-      {request === null && canTranslate && (
+      {canTranslate && (
         <fieldset className="translate-choice">
           <legend>{t("cards.translate_label")}</legend>
           <LanguageMenu

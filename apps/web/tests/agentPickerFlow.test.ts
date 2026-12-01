@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MANUAL, chooseGroup, firstChoice, foundGroups, groupOf, requestWay } from "../src/agentPickerFlow.ts";
+import { MANUAL, chooseGroup, firstChoice, foundGroups, groupOf, primaryDoes, requestWay } from "../src/agentPickerFlow.ts";
 import type { Agent } from "../src/types.ts";
 
 const agent = (id: Agent["id"]): Agent => ({ id, found: id, how: id.endsWith("app") ? "link" : "paste" });
@@ -59,4 +59,12 @@ test("the request is sent at once for Antigravity, pasted for other terminals, t
   assert.equal(requestWay(agent("claude_cli")), "paste");
   assert.equal(requestWay(agent("claude_app")), "typed");
   assert.equal(requestWay(undefined), "typed");
+});
+
+test("Manual closes the dialog with Done; a chosen agent is opened (Task-A03-flood547)", () => {
+  assert.equal(primaryDoes(MANUAL), "done");
+  assert.equal(primaryDoes("claude_app"), "open");
+  assert.equal(primaryDoes("antigravity_cli"), "open");
+  // While looking for agents: nothing to do yet, the button is not a Done.
+  assert.equal(primaryDoes(null), "open");
 });
