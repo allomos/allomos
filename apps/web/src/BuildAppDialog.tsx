@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
 import type { Messenger } from "./messenger";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { requestWay } from "./agentPickerFlow";
+import { primaryDoes, requestWay } from "./agentPickerFlow";
 import { Markdown } from "./Markdown";
 import { agentOpened } from "./ProgressDialog";
 import { saveOpened } from "./updateTaskbagFlow";
@@ -55,9 +55,10 @@ export function BuildAppDialog({
   const [modes, setModes] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The taskbag made by Start, kept so trying again does not make it twice. */
+  // Keep a successful creation if setting the project folder or copying fails.
   const [created, setCreated] = useState<Opened | null>(null);
-  /** Manual, after Start: the request to copy. */
+  const [configured, setConfigured] = useState(false);
+  const manual = primaryDoes(agent) === "done";
   const [request, setRequest] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
@@ -106,24 +107,45 @@ export function BuildAppDialog({
 
   const quiet = mode === "quiet";
 
+  // Previewing the request only reads inputs. Start and the explicit copy action set up the taskbag.
+  useEffect(() => {
+    setRequest(null);
+    setCopied(false);
+    if (!manual || folder?.kind !== "ok" || !root || description.trim() === "") return;
+
+    let live = true;
+    setError(null);
+    messenger.buildAppRequest(folder.folder, root, language, description, quiet, discuss).then(
+      (text) => live && setRequest(text),
+      (e) => live && fail(e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [messenger, manual, folder, root, description, language, quiet, discuss]);
+
+  const prepareTaskbag = async (project: string, taskbag: string) => {
+    let opened = created;
+    if (!opened) {
+      opened = await messenger.createTaskbag(taskbag, folderName(project), language);
+      setCreated(opened);
+      onOpened(opened);
+    }
+    if (!configured) {
+      onSetup(await messenger.setProjectFolder(opened.root, project));
+      setConfigured(true);
+    }
+    return opened;
+  };
+
   /** Start; with Discuss first ticked, the goal task first, talked over before building. */
   const start = async () => {
-    if (folder?.kind !== "ok" || !root || !agent) return;
+    // Manual is never started through here (its button is Done); the check also leaves `agent` a real id below.
+    if (folder?.kind !== "ok" || !root || !agent || agent === MANUAL) return;
     setBusy(true);
     setError(null);
     try {
-      // As the setup wizard: the taskbag in `.allomos/taskbag/`, and the folder as the project folder.
-      let o = created;
-      if (!o) {
-        o = await messenger.createTaskbag(root, folderName(folder.folder), language);
-        setCreated(o);
-        onOpened(o);
-        onSetup(await messenger.setProjectFolder(o.root, folder.folder));
-      }
-      if (agent === MANUAL) {
-        setRequest(await messenger.buildAppRequest(folder.folder, o.root, language, description, quiet, discuss));
-        return;
-      }
+      const o = await prepareTaskbag(folder.folder, root);
       await messenger.buildApp(agent, folder.folder, o.root, language, description, quiet, discuss);
       agentOpened(o.root, "build_app");
       // The agent used last, for Update the taskbag… (Task-A03-27).
@@ -140,15 +162,19 @@ export function BuildAppDialog({
   };
 
   const copy = async () => {
-    if (request === null) return;
+    if (busy || request === null || folder?.kind !== "ok" || !root) return;
+    setBusy(true);
     setError(null);
     try {
+      await prepareTaskbag(folder.folder, root);
       await messenger.copyText(request);
       setCopied(true);
       window.clearTimeout(copiedTimer.current);
       copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
     } catch (e) {
       fail(e);
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -161,8 +187,6 @@ export function BuildAppDialog({
         <p className="muted small">{t("build.intro")}</p>
 
         <div className="dialog-body wizard-body">
-          {request === null ? (
-            <>
               <h3>{t("build.folder_title")}</h3>
               {folder === null && <p className="muted">{t("build.folder_hint")}</p>}
               {folder?.kind === "ok" && <p>{rich("build.folder_ok", { path: <code>{folder.folder}</code> })}</p>}
@@ -215,11 +239,40 @@ export function BuildAppDialog({
                 value={description}
                 placeholder={t("build.description_placeholder")}
                 onChange={(e) => setDescription(e.currentTarget.value)}
-                disabled={locked}
+                // Only busy: what is typed goes into the request — typed in, or shown under
+                // Manual at once — and never into the taskbag the folder buttons are locked for.
+                disabled={busy}
               />
 
               <h3>{t("build.agent_title")}</h3>
-              <AgentPicker agents={agents} slow={slow} choice={agent} onChoose={setAgent} disabled={busy} name="build-agent" />
+              <AgentPicker
+                agents={agents}
+                slow={slow}
+                choice={agent}
+                onChoose={setAgent}
+                disabled={busy}
+                name="build-agent"
+                manual={
+                  <div className="manual">
+                    <p className="small">{rich("build.manual_intro", { path: <code>{folder?.kind === "ok" ? folder.folder : ""}</code> })}</p>
+                    <textarea
+                      className="manual-request"
+                      readOnly
+                      rows={12}
+                      aria-label={t("manual.request")}
+                      value={request ?? ""}
+                    />
+                    <div className="row start">
+                      <button type="button" onClick={() => void copy()} disabled={busy || request === null}>
+                        {t(created ? "manual.copy" : "build.create_and_copy")}
+                      </button>
+                      <span className="muted small" role="status">
+                        {copied ? t("manual.copied") : ""}
+                      </span>
+                    </div>
+                  </div>
+                }
+              />
 
               <h3>{t("build.mode_title")}</h3>
               <ul className="agent-list">
@@ -257,45 +310,21 @@ export function BuildAppDialog({
                   <li>{t("build.discuss_go")}</li>
                 </ol>
               </fieldset>
-            </>
-          ) : (
-            <div className="manual">
-              <p className="small">{rich("build.manual_intro", { path: <code>{folder?.kind === "ok" ? folder.folder : ""}</code> })}</p>
-              <textarea
-                className="manual-request"
-                readOnly
-                rows={12}
-                aria-label={t("manual.request")}
-                value={request}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-              <div className="row start">
-                <button type="button" onClick={() => void copy()}>
-                  {t("manual.copy")}
-                </button>
-                <span className="muted small" role="status">
-                  {copied ? t("manual.copied") : ""}
-                </span>
-              </div>
-            </div>
-          )}
         </div>
 
         {error && <p className="banner error">{error}</p>}
 
         <div className="row">
-          {request === null ? (
-            <>
-              <button type="button" onClick={() => onClose(created ? t("build.not_started") : null)} disabled={busy}>
-                {t("wizard.cancel")}
-              </button>
-              <button type="button" className="primary" onClick={() => void start()} disabled={busy || !canStart(folder, description, agent)}>
-                {t("build.start")}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="primary" onClick={() => onClose(t("build.manual_done"))}>
+          <button type="button" onClick={() => onClose(created ? t("build.not_started") : null)} disabled={busy}>
+            {t("wizard.cancel")}
+          </button>
+          {manual ? (
+            <button type="button" className="primary" onClick={() => onClose(null)} disabled={busy}>
               {t("manual.done")}
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={() => void start()} disabled={busy || !canStart(folder, description, agent)}>
+              {t("build.start")}
             </button>
           )}
         </div>

@@ -49,6 +49,13 @@ export function chooseGroup(found: Agent[], group: string, last: Partial<Record<
   return (kept ?? tools[0])?.id ?? MANUAL;
 }
 
+/** What a dialog's primary button does with the choice made (Task-A03-flood547): `open` opens the
+ * chosen agent with the request; `done` closes the dialog — for Manual the request is shown under
+ * its choice already, so the button no longer opens a second step but ends the dialog. */
+export function primaryDoes(choice: Choice | null): "open" | "done" {
+  return choice === MANUAL ? "done" : "open";
+}
+
 /** How the request reaches the tool chosen: `sent` (a terminal opens and the agent is given it at
  * once, so nothing is pasted: every terminal agent on macOS, Task-A03-marina834, and Antigravity's
  * `agy` everywhere, approver 2026-11-09), `paste` (a terminal

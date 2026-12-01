@@ -2,7 +2,8 @@
 // an AI agent. The dialog has the frame of Update the taskbag… (`MoveCardsDialog`): what Allomos
 // found (the task and its state), Edit the request…, what proceeding does, the shared agent
 // picker, then Cancel and Open. Open opens the agent in the project folder with the request typed
-// in and sends nothing; Manual shows the request to copy instead. A blocked or waiting task cannot
+// in and sends nothing; choosing Manual shows the request to copy right under it and turns the
+// button into Done (Task-A03-flood547), so no second step. A blocked or waiting task cannot
 // start now, so its request asks the agent to tell the person why and ask what to do. The edited
 // request is kept for this dialog only.
 // Take over… (Task-A01-voyage603) opens the same dialog from a lost task's row: it says who holds
@@ -30,7 +31,7 @@ import { useI18n, useTaskT } from "./i18n";
 import type { Messenger } from "./messenger";
 import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode } from "./proceedFlow";
 import { Markdown } from "./Markdown";
 import type { FormerWorktree } from "./proceedFlow";
@@ -181,23 +182,40 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Manual: the request to copy. */
-  const [manual, setManual] = useState<string | null>(null);
+  /** Manual (Task-A03-flood547): the request shown under its choice, asked again whenever what it
+   * holds changes — the save box, an edited request — so it keeps up with the dialog. */
+  const manual = primaryDoes(agent) === "done";
+  const requestReady = !quiet || ask || modeText !== undefined;
+  const [manualText, setManualText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+  useEffect(() => {
+    if (!manual || request === null || !requestReady) {
+      setManualText(null);
+      return;
+    }
+    let live = true;
+    setManualText(null);
+    messenger.proceedManualRequest(request).then(
+      (text) => live && setManualText(text),
+      // Without the app's own `alm` the plain request is what the agent would have got.
+      () => live && setManualText(request),
+    );
+    return () => {
+      live = false;
+    };
+  }, [messenger, manual, request, requestReady]);
 
   const fail = (e: unknown) => setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
 
   const open = async () => {
-    if (!agent || request === null) return;
+    // Manual has no agent to open: its button is Done, and the request is already shown below the
+    // choice; the check also leaves `agent` a real agent id below.
+    if (!agent || agent === MANUAL || request === null) return;
     setBusy(true);
     setError(null);
     try {
-      if (agent === MANUAL) {
-        setManual(await messenger.proceedManualRequest(request));
-        return;
-      }
       const tab = await messenger.proceedWithAgent(agent, root, request, quiet);
       const name = t(AGENT_KEY[agent]);
       const way = requestWay(agents?.find((a) => a.id === agent) ?? tool);
@@ -222,10 +240,10 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
   };
 
   const copy = async () => {
-    if (manual === null) return;
+    if (manualText === null) return;
     setError(null);
     try {
-      await messenger.copyText(manual);
+      await messenger.copyText(manualText);
       setCopied(true);
       window.clearTimeout(copiedTimer.current);
       copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
@@ -270,8 +288,6 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
       <section className="dialog wizard move-cards proceed" role="dialog" aria-modal="true" aria-labelledby="proceed-title">
         <h2 id="proceed-title">{t(held ? "takeover.title_held" : takeOver ? "takeover.title" : ask ? "proceed.title_ask" : "proceed.title")}</h2>
         <div className="dialog-body wizard-body">
-          {manual === null ? (
-            <>
               <p>{found}</p>
               {held && fact.doing && <p className="takeover-doing">{doingText(fact, now, t)}</p>}
               {held && onHandOver && (
@@ -328,7 +344,35 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
                     {t(held ? "takeover.does_held" : takeOver ? "takeover.does" : isBlocked(task) ? "proceed.does_blocked" : task.state === "waiting" ? "proceed.does_waiting" : "proceed.does")}
                   </p>
                   <p className="muted small">{t("proceed.how")}</p>
-                  <AgentPicker agents={agents} slow={slow} choice={agent} onChoose={setAgent} disabled={busy} name="proceed-agent" />
+                  <AgentPicker
+                    agents={agents}
+                    slow={slow}
+                    choice={agent}
+                    onChoose={setAgent}
+                    disabled={busy}
+                    name="proceed-agent"
+                    manual={
+                      <div className="manual">
+                        <p className="small">{t("cards.manual_intro")}</p>
+                        <textarea
+                          className="manual-request"
+                          readOnly
+                          rows={12}
+                          aria-label={t("manual.request")}
+                          value={manualText ?? ""}
+                          onFocus={(e) => e.currentTarget.select()}
+                        />
+                        <div className="row start">
+                          <button type="button" onClick={() => void copy()} disabled={busy || manualText === null}>
+                            {t("manual.copy")}
+                          </button>
+                          <span className="copied-hint" role="status">
+                            {copied ? t("proceed.copied") : ""}
+                          </span>
+                        </div>
+                      </div>
+                    }
+                  />
                   {!ask && (
                     <>
                       <h3>{t("monitor.mode")}</h3>
@@ -365,33 +409,21 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
                   )}
                 </>
               )}
-            </>
-          ) : (
-            <div className="manual">
-              <p className="small">{t("cards.manual_intro")}</p>
-              <textarea
-                className="manual-request"
-                readOnly
-                rows={12}
-                aria-label={t("manual.request")}
-                value={manual}
-                onFocus={(e) => e.currentTarget.select()}
-              />
-            </div>
-          )}
         </div>
 
         {error && <p className="banner error">{error}</p>}
 
         <div className="row">
-          {manual === null ? (
-            <>
               <button type="button" onClick={() => onClose(null)} disabled={busy}>
                 {t("wizard.cancel")}
               </button>
               {simple ? (
                 <button type="button" className="primary" onClick={() => onHandOver?.()}>
                   {t("handover.button")}
+                </button>
+              ) : manual ? (
+                <button type="button" className="primary" onClick={() => onClose(null)} disabled={busy}>
+                  {t("manual.done")}
                 </button>
               ) : (
                 <button
@@ -403,20 +435,6 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
                   {t(held ? "takeover.confirm_force" : "cards.open")}
                 </button>
               )}
-            </>
-          ) : (
-            <>
-              <span className="copied-hint" role="status">
-                {copied ? t("proceed.copied") : ""}
-              </span>
-              <button type="button" onClick={() => void copy()}>
-                {t("manual.copy")}
-              </button>
-              <button type="button" className="primary" onClick={() => onClose(null)}>
-                {t("manual.done")}
-              </button>
-            </>
-          )}
         </div>
 
         {editing &&

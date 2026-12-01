@@ -950,7 +950,7 @@
   "build.asked_sent": "Opened {agent} in a terminal, and the request was sent to it at once. The areas, iterations and tasks the agent makes appear here as it works.",
   "build.asked_paste": "Opened {agent} in a terminal. Paste the request with {keys}, read it, and press Enter to send it. The areas, iterations and tasks the agent makes appear here as it works.",
   "build.manual_intro": "Open your AI agent in {path}, paste this request there and press Enter. The areas, iterations and tasks it makes appear here as it works.",
-  "build.manual_done": "Send the copied request in your AI agent. The areas, iterations and tasks it makes appear here as it works.",
+  "build.create_and_copy": "Create taskbag and copy request",
   "build.not_started": "The taskbag is ready, but no agent was asked to build the app. To try again, choose Create a new project… on the start page with another empty folder.",
   "menu.move_cards": "Update the Taskbag…",
   "menu.lan": "Devices on Your Network…",

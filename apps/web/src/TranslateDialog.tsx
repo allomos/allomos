@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
 import type { Messenger } from "./messenger";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import { LanguageMenu } from "./LanguageMenu";
 import { agentOpened } from "./ProgressDialog";
 import { COPIED_MS } from "./manualFlow";
@@ -29,11 +29,28 @@ export function TranslateDialog({
   const { agents, slow, choice: agent, setChoice: setAgent, tool } = useAgents(messenger);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Manual: the request to copy. */
+  /** Manual (Task-A03-flood547): the request shown under its choice, asked again when the
+   * language chosen changes what it holds. */
+  const manual = primaryDoes(agent) === "done";
   const [request, setRequest] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
+  useEffect(() => {
+    if (!manual || !target) {
+      setRequest(null);
+      return;
+    }
+    let live = true;
+    setRequest(null);
+    messenger.translateRequest(root, language, target.code, target.name).then(
+      (text) => live && setRequest(text),
+      (e) => live && fail(e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [messenger, manual, root, language, target]);
   // Esc cancels, unless the language menu is open (it closes first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -47,14 +64,11 @@ export function TranslateDialog({
   const fail = (e: unknown) => setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
 
   const open = async () => {
-    if (!agent || !target) return;
+    // Manual is never opened (its button is Done); the check also leaves `agent` a real id below.
+    if (!agent || !target || agent === MANUAL) return;
     setBusy(true);
     setError(null);
     try {
-      if (agent === MANUAL) {
-        setRequest(await messenger.translateRequest(root, language, target.code, target.name));
-        return;
-      }
       await messenger.translateTaskbag(agent, root, language, target.code, target.name);
       agentOpened(root, "translate");
       const name = t(AGENT_KEY[agent]);
@@ -85,8 +99,6 @@ export function TranslateDialog({
       <section className="dialog wizard move-cards" role="dialog" aria-modal="true" aria-labelledby="translate-title">
         <h2 id="translate-title">{t("translate.title")}</h2>
         <div className="dialog-body wizard-body">
-          {request === null ? (
-            <>
               <h3>{t("translate.language")}</h3>
               <LanguageMenu
                 value={target?.code ?? null}
@@ -100,37 +112,41 @@ export function TranslateDialog({
                 {target ? t("translate.sets_language", { language: target.name }) : t("translate.sets_language_any")}
               </p>
               <h3>{t("translate.agent")}</h3>
-              <AgentPicker agents={agents} slow={slow} choice={agent} onChoose={setAgent} disabled={busy} name="translate-agent" />
-            </>
-          ) : (
-            <div className="manual">
-              <p className="small">{t("translate.manual_intro")}</p>
-              <textarea className="manual-request" readOnly rows={12} aria-label={t("manual.request")} value={request} onFocus={(e) => e.currentTarget.select()} />
-              <div className="row start">
-                <button type="button" onClick={() => void copy()}>
-                  {t("manual.copy")}
-                </button>
-                <span className="muted small" role="status">
-                  {copied ? t("manual.copied") : ""}
-                </span>
-              </div>
-            </div>
-          )}
+              <AgentPicker
+                agents={agents}
+                slow={slow}
+                choice={agent}
+                onChoose={setAgent}
+                disabled={busy}
+                name="translate-agent"
+                manual={
+                  <div className="manual">
+                    <p className="small">{t("translate.manual_intro")}</p>
+                    <textarea className="manual-request" readOnly rows={12} aria-label={t("manual.request")} value={request ?? ""} onFocus={(e) => e.currentTarget.select()} />
+                    <div className="row start">
+                      <button type="button" onClick={() => void copy()} disabled={request === null}>
+                        {t("manual.copy")}
+                      </button>
+                      <span className="muted small" role="status">
+                        {copied ? t("manual.copied") : ""}
+                      </span>
+                    </div>
+                  </div>
+                }
+              />
         </div>
         {error && <p className="banner error">{error}</p>}
         <div className="row">
-          {request === null ? (
-            <>
-              <button type="button" onClick={() => onClose(null)} disabled={busy}>
-                {t("wizard.cancel")}
-              </button>
-              <button type="button" className="primary" onClick={() => void open()} disabled={busy || !agent || !target}>
-                {t("cards.open")}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="primary" onClick={() => onClose(null)}>
+          <button type="button" onClick={() => onClose(null)} disabled={busy}>
+            {t("wizard.cancel")}
+          </button>
+          {manual ? (
+            <button type="button" className="primary" onClick={() => onClose(null)} disabled={busy}>
               {t("manual.done")}
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={() => void open()} disabled={busy || !agent || !target}>
+              {t("cards.open")}
             </button>
           )}
         </div>
