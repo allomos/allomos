@@ -492,7 +492,7 @@ fn main_setup_steps(
 
 在项目文件夹中：
 
-1. 版本控制：Allomos 自己从不运行版本控制工具。{no_repo}在版本控制下，先用你的版本控制工具单独保存任务包和它的改动（包括记录的项目文件夹），用 Git 时：`git -C \"{taskbag}\" add -- . && git -C \"{taskbag}\" commit -m \"Add Allomos taskbag\" -- .`（如果 Allomos 在 `.allomos/` 旁边留下了 README-allomos.md，在两条命令末尾都加上 `../../README-allomos.md`；不要带上其他文件，也不要共享（推送））。
+1. 版本控制：Allomos 自己从不运行版本控制工具。{no_repo}在版本控制下，先用你的版本控制工具单独保存任务包和它的改动（包括记录的项目文件夹），用 Git 时：`git -C \"{taskbag}\" add -- . && git -C \"{taskbag}\" commit -m \"Add Allomos taskbag\" -- .`（如果 Allomos 在 `.allomos/` 旁边留下了 README-allomos.md，在两条命令末尾都加上 `../../README-allomos.md`；不要带上其他文件，也不要共享（推送））。再检查项目根目录的 `.gitignore`：还没有 `/.worktrees/` 这一行时补上它，让工作树文件夹不被跟踪；已有这一行时不要重复添加，`.gitignore` 的其他内容保持不变。
 2. 打开 AGENTS.md（如果没有就新建）。
 3. 如果 AGENTS.md 已经有关于 Allomos 的说明（例如标题为“{heading}”的一节，或其他关于 Allomos 或 `alm` 的文字），用 Allomos 的一节（见最后一行）替换它们；否则添加这一节。
 4. 如果 AGENTS.md 中有其他关于跟踪任务或状态的规则（例如 Markdown 任务看板），把它们改为指向 Allomos，避免规则冲突。不要改动无关内容，也不要重复添加相同的说明。
@@ -508,7 +508,7 @@ fn main_setup_steps(
 
 プロジェクトのフォルダーで：
 
-1. バージョン管理：Allomos 自身はバージョン管理ツールを一切実行しません。{no_repo}バージョン管理されていれば、まずタスクバッグ（記録されたプロジェクトのフォルダーを含む）だけをバージョン管理ツールで保存します。Git なら：`git -C \"{taskbag}\" add -- . && git -C \"{taskbag}\" commit -m \"Add Allomos taskbag\" -- .`（Allomos が `.allomos/` の隣に README-allomos.md を残していれば、両方のコマンドの最後に `../../README-allomos.md` を加えます。ほかのファイルは入れず、共有（プッシュ）もしません）。
+1. バージョン管理：Allomos 自身はバージョン管理ツールを一切実行しません。{no_repo}バージョン管理されていれば、まずタスクバッグ（記録されたプロジェクトのフォルダーを含む）だけをバージョン管理ツールで保存します。Git なら：`git -C \"{taskbag}\" add -- . && git -C \"{taskbag}\" commit -m \"Add Allomos taskbag\" -- .`（Allomos が `.allomos/` の隣に README-allomos.md を残していれば、両方のコマンドの最後に `../../README-allomos.md` を加えます。ほかのファイルは入れず、共有（プッシュ）もしません）。続いて、プロジェクトのルートにある `.gitignore` を確かめます：`/.worktrees/` の行がなければ加え、ワークツリーのフォルダーが追跡されないようにします。行がすでにあれば二度と追加せず、`.gitignore` のほかの内容は変えません。
 2. AGENTS.md を開きます（なければ作成します）。
 3. AGENTS.md にすでに Allomos の説明（たとえば「{heading}」という見出しの節や、Allomos または `alm` についてのほかの文）があれば、Allomos の節（最後の行を参照）で置き換えます。なければその節を追加します。
 4. AGENTS.md にタスクや状況の管理についてのほかのルール（たとえば Markdown のタスクボード）があれば、ルールが食い違わないよう Allomos を指すように書き換えます。関係のない部分は変えず、同じ説明を二重に追加しないでください。
@@ -528,7 +528,10 @@ In the project folder:
 on its own in your version control tool, with its changes so far (the recorded project folder too); \
 for Git: `git -C \"{taskbag}\" add -- . && git -C \"{taskbag}\" commit -m \"Add Allomos taskbag\" -- .` \
 (add `../../README-allomos.md` to the end of both commands when Allomos left that file beside \
-`.allomos/`; never other files, and do not share (push) it).
+`.allomos/`; never other files, and do not share (push) it). Then check the project root's \
+`.gitignore`: add a line `/.worktrees/` when it does not have one yet, so the worktree folders \
+are never tracked; when the line is already there, do not add it again, and keep the rest of \
+`.gitignore` as it is.
 2. Open AGENTS.md (create it if it is missing).
 3. If AGENTS.md already has Allomos instructions (for example a section headed \
 \"{heading}\", or any other text about Allomos or `alm`), replace them with \
@@ -776,6 +779,12 @@ mod tests {
             }
             assert!(
                 r.contains("commit -m \"Agents set up\" -- project-notes.md"),
+                "{language}"
+            );
+            // Step 1 tells the agent to keep `.worktrees/` out of Git (Task-A01-cosmos601):
+            // check `.gitignore`, add `/.worktrees/` when missing, never duplicate it.
+            assert!(
+                r.contains(".gitignore") && r.contains("/.worktrees/"),
                 "{language}"
             );
             assert!(!r.contains('@'), "{language}");
