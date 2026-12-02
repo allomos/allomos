@@ -2,6 +2,7 @@
 // from, and the change sent to Rust. Rust decides whether a change is allowed, by the same rule
 // as `alm`; nothing here refuses one.
 
+import { fold } from "./searchFlow.ts";
 import type { Edit, Iteration, NewIteration, State, Task } from "./types";
 
 /** The task pane's changeable fields. */
@@ -130,6 +131,16 @@ export function toEdit(field: EditField, draft: Draft, version: string | null = 
 /** The tasks a task may be blocked by: every other task, in ID order (Rust checks the rest). */
 export function blockerChoices(task: Task, tasks: readonly Task[]): Task[] {
   return tasks.filter((x) => x.id !== task.id).sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * Whether `task` stays in the "Blocked by" picker while the person types in its search box
+ * (Task-A01-monk912): each search word occurs in its ID or its title (already comparable words
+ * from searchFlow.searchTerms: case- and width-insensitive). Only ID and title, not the whole
+ * text the task list's search looks at: this list is short to scan once narrowed.
+ */
+export function blockerMatches(task: Pick<Task, "id" | "title">, terms: string[]): boolean {
+  return terms.length === 0 || terms.every((term) => fold(task.id).folded.includes(term) || fold(task.title).folded.includes(term));
 }
 
 /** The draft's labels with `label` switched on or off: one switched off leaves the others in their

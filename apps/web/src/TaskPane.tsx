@@ -52,6 +52,7 @@ import { agentId, agentName } from "./quotaFlow";
 import { blockerParts, check, checkedLabel, chipLabels, decisionDetails, decisionsToReview, humanCheckNote, labelText, stopText, toCheck, toReview } from "./stopFlow";
 import { LabelChips } from "./LabelChips";
 import { BlockerList, checkTitle } from "./TaskRow";
+import { BlockedByPicker } from "./BlockedByPicker";
 import { toggleFolder, type FolderInfo } from "./folderFlow";
 import { LEVELS, difficultyOf, difficultyText, levelText } from "./difficultyFlow";
 import { riskClass, riskText } from "./taskRiskFlow";
@@ -342,17 +343,17 @@ export function TaskPane({
       </fieldset>
     );
 
-  /** The "Blocked by" task picker: every other task, ticked when it blocks this one. */
+  /** The "Blocked by" task picker: every other task, ticked when it blocks this one, with a
+   * search box over the list (Task-A01-monk912). */
   const picker = (): ReactNode => (
-    <fieldset className="blocker-picker" disabled={busy}>
-      <legend className="small">{t("edit.blocked_by_legend")}</legend>
-      {blockerChoices(task, tasks).map((x) => (
-        <label key={x.id} className="small">
-          <input type="checkbox" checked={draft.blockedBy.includes(x.id)} onChange={() => setDraft((d) => toggleBlocker(d, x.id))} />{" "}
-          <span className="id">{x.id}</span> {x.title} <span className="muted">({taskT(`state.${x.state}`)})</span>
-        </label>
-      ))}
-    </fieldset>
+    <BlockedByPicker
+      choices={blockerChoices(task, tasks)}
+      blockedBy={draft.blockedBy}
+      onToggle={(id) => setDraft((d) => toggleBlocker(d, id))}
+      stateText={(x) => taskT(`state.${x.state}`)}
+      onCancel={cancel}
+      busy={busy}
+    />
   );
 
   /** The control for the field being changed. */

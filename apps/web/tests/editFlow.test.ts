@@ -10,6 +10,7 @@ import {
   backlogBlocked,
   stateDisabled,
   blockerChoices,
+  blockerMatches,
   draftChanged,
   iterationChoices,
   iterationSavable,
@@ -21,6 +22,7 @@ import {
   toggleBlocker,
   toggleLabel,
 } from "../src/editFlow.ts";
+import { searchTerms } from "../src/searchFlow.ts";
 import type { Iteration, Task } from "../src/types.ts";
 
 const task: Task = {
@@ -169,6 +171,24 @@ test("blockers are their own field and leave the state as it is (decision 0026)"
     blockerChoices(task, others).map((x) => x.id),
     ["A01-02", "A02-01"],
   );
+});
+
+// The "Blocked by" picker's search box (Task-A01-monk912): ID or title, case- and width-insensitive.
+test("the blocker search keeps tasks whose ID or title hold every word", () => {
+  const cotton: Task = { ...task, id: "A01-cotton312", title: "按 Esc 收起筛选面板" };
+  const other: Task = { ...task, id: "A02-monkey99", title: "Fix the Copy button" };
+  assert.equal(blockerMatches(cotton, searchTerms("cotton")), true, "the ID holds the word");
+  assert.equal(blockerMatches(other, searchTerms("cotton")), false, "an ID and title without the word go out");
+  assert.equal(blockerMatches(other, searchTerms("copy")), true, "the title holds the word");
+  // Several words: each must be in the ID or the title, not necessarily the same one.
+  assert.equal(blockerMatches(other, searchTerms("cotton fix")), false, "the title holds fix, not cotton");
+  assert.equal(blockerMatches(other, searchTerms("copy fix")), true, "both words are in the title");
+  assert.equal(blockerMatches({ ...task, id: "a01-Cotton312", title: "x" }, searchTerms("COTTON")), true, "case does not matter");
+  assert.equal(blockerMatches({ ...task, id: "A01-01", title: "复制 ＣＯＰＹ 按钮" }, searchTerms("copy")), true, "full width matches half width");
+  assert.equal(blockerMatches(other, searchTerms("  ")), true, "no words: everything stays");
+  // Chinese matches on the title as written.
+  assert.equal(blockerMatches(cotton, searchTerms("筛选")), true);
+  assert.equal(blockerMatches(other, searchTerms("筛选")), false);
 });
 
 // The iteration drop-down (Task-A01-39).
