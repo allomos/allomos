@@ -6,8 +6,10 @@
 // grey when there is nothing for them to do, and a ↻ beside the button ticks everything again.
 // The panel has two tabs (Task-A01-wigwam308): Presets, each only setting the grid's ticks, with
 // what it ticks and how many tasks it lists now (✓ when the ticks are exactly its), and Custom,
-// the grid. A × at the right of the tabs (Task-A01-bread766) closes the panel and leaves the ticks
-// as they are, as clicking the button again, a click outside and Esc do. What the ticks keep is
+// the grid. Picking a preset, or ticking or unticking "only blocked", applies it and closes the
+// panel (Task-A01-stable380, which also removed the × at the right of the tabs that A01-bread766
+// added). The grid's own ticks do not close it, because there one works through several boxes.
+// Clicking the button again, a click outside and Esc still close it. What the ticks keep is
 // decided in stopFlow.ts.
 
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -83,6 +85,13 @@ export function FilterMenu({
     if (!open) setTab(preset ? "presets" : "custom");
     setOpen((o) => !o);
   };
+  // Applies a one-click choice (a preset, "only blocked") and closes the panel (Task-A01-stable380),
+  // giving the button the focus back as the removed × did, so the keyboard keeps going from there.
+  const applyAndClose = (f: StateFilter) => {
+    onChange(f);
+    setOpen(false);
+    button.current?.focus();
+  };
   return (
     <span className="filter-menu" ref={box}>
       <span className="state-filter small">{t("filter.label")}</span>
@@ -126,18 +135,6 @@ export function FilterMenu({
                 {t(`filter.tab_${k}`)}
               </button>
             ))}
-            <button
-              type="button"
-              className="filter-close"
-              aria-label={t("filter.close")}
-              title={t("filter.close")}
-              onClick={() => {
-                setOpen(false);
-                button.current?.focus();
-              }}
-            >
-              ×
-            </button>
           </div>
           {tab === "presets" ? (
             <div className="filter-presets" role="tabpanel">
@@ -152,7 +149,7 @@ export function FilterMenu({
                     type="button"
                     className={p === preset ? "filter-preset on" : "filter-preset"}
                     aria-pressed={p === preset}
-                    onClick={() => onChange(presetFilter(p, filter.labels))}
+                    onClick={() => applyAndClose(presetFilter(p, filter.labels))}
                   >
                     <span className="filter-preset-mark" aria-hidden="true">
                       {p === preset ? "✓" : ""}
@@ -243,7 +240,7 @@ export function FilterMenu({
           )}
           {/* Decision 0026: blocked is worked out, not a row of the grid, so it goes with either tab. */}
           <label className="filter-blocked" title={t("filter.blocked_hint")}>
-            <input type="checkbox" checked={!!filter.blocked} onChange={(e) => onChange(onlyBlocked(filter, e.target.checked))} />{" "}
+            <input type="checkbox" checked={!!filter.blocked} onChange={(e) => applyAndClose(onlyBlocked(filter, e.target.checked))} />{" "}
             <span className="s-blocked-text">{t("filter.blocked_only")}</span>{" "}
             <span className="muted small">{t(blockedCount === 1 ? "filter.who_one" : "filter.who_other", { count: blockedCount })}</span>
           </label>
