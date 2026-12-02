@@ -37,7 +37,10 @@ pub(crate) fn heartbeat_hook_status(root: PathBuf) -> Result<HeartbeatHook, Prob
 /// `install` adds the hook (or puts a changed one right), `remove` takes it out; nothing is
 /// written or recorded when it already stands that way.
 #[tauri::command(async)]
-pub(crate) fn heartbeat_hook_apply(root: PathBuf, action: String) -> Result<HeartbeatHook, Problem> {
+pub(crate) fn heartbeat_hook_apply(
+    root: PathBuf,
+    action: String,
+) -> Result<HeartbeatHook, Problem> {
     apply(&root, &project_of(&root), &action)
 }
 
@@ -100,8 +103,7 @@ mod tests {
 
     #[test]
     fn install_and_remove_are_recorded_once_each() {
-        let dir =
-            std::env::temp_dir().join(format!("allomos-desktop-hook-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("allomos-desktop-hook-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let root = dir.join(allomos_store::DEFAULT_DIR);
         allomos_store::init(&root, "p", "P").unwrap();
@@ -115,10 +117,16 @@ mod tests {
                 .map(|e| (e.changes[0].from.clone(), e.changes[0].to.clone()))
                 .collect::<Vec<_>>()
         };
-        assert_eq!(apply(&root, &project, "install").unwrap().state, State::Current);
+        assert_eq!(
+            apply(&root, &project, "install").unwrap().state,
+            State::Current
+        );
         apply(&root, &project, "install").unwrap();
         assert_eq!(events(), [(None, Some(1.into()))]);
-        assert_eq!(apply(&root, &project, "remove").unwrap().state, State::Missing);
+        assert_eq!(
+            apply(&root, &project, "remove").unwrap().state,
+            State::Missing
+        );
         apply(&root, &project, "remove").unwrap();
         assert_eq!(events()[1], (Some(1.into()), None));
         assert_eq!(events().len(), 2);
