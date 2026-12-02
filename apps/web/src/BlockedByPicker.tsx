@@ -70,6 +70,7 @@ export function BlockedByPicker({
           ))
         )}
       </fieldset>
+      <p className="muted small">{t("edit.blocked_by_hint")}</p>
     </>
   );
 }

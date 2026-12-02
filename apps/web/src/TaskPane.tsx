@@ -523,7 +523,6 @@ export function TaskPane({
       <div className="editor">
         {control(field)}
         {field === "waiting_on" && task.state !== "waiting" && <p className="muted small">{t("edit.waiting_on_hint")}</p>}
-        {field === "blocked_by" && <p className="muted small">{t("edit.blocked_by_hint")}</p>}
         <div className="editor-buttons">
           <button type="button" className="primary" onClick={() => void save()} disabled={busy || !savable(field)}>
             {busy ? t("edit.saving") : t("edit.save")}
