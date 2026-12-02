@@ -9,8 +9,9 @@
 // the grid. Picking a preset, or ticking or unticking "only blocked", applies it and closes the
 // panel (Task-A01-stable380, which also removed the × at the right of the tabs that A01-bread766
 // added). The grid's own ticks do not close it, because there one works through several boxes.
-// Clicking the button again, a click outside and Esc still close it. What the ticks keep is
-// decided in stopFlow.ts.
+// Clicking the button again, a click outside and Esc still close it; Esc gives the button the
+// focus back too (Task-A01-cotton312), while a click outside leaves it where the user clicked.
+// What the ticks keep is decided in stopFlow.ts.
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useI18n, useTaskT } from "./i18n";
@@ -67,7 +68,12 @@ export function FilterMenu({
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      // Esc returns the focus to the button (Task-A01-cotton312), as the one-click choices do,
+      // so the keyboard keeps going from there; a click outside keeps it where the user clicked.
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
