@@ -15,6 +15,8 @@ import type { Agent, Iteration, Task } from "./types";
 import { Markdown } from "./Markdown";
 import { codexActionAtStart, codexFirstChecked, codexOffer, ruleText, rulesList } from "./codexRulesFlow";
 import type { CodexRules } from "./codexRulesFlow";
+import { hookOffered } from "./heartbeatHookFlow";
+import type { HeartbeatHook } from "./heartbeatHookFlow";
 import { isProblem } from "./types";
 import { ALL_LEVELS, FIRST_FREQUENCY, FREQUENCIES, TERMINAL_AGENTS, accountKey, accountRows, agentLabel, baseAgent, firstScope, frequencyText, scopeOptions, suggestedAccountName } from "./monitorFlow";
 import type { AccountRow, AgentAccount, Frequency, Levels, MonitorSettings, OpenedFrom, Run, Scope, TerminalAgent } from "./monitorFlow";
@@ -187,6 +189,24 @@ export function MonitorDialog({
     };
   }, [messenger, codexChosen]);
   const offer = codexChosen && codex ? codexOffer(codex) : null;
+
+  // The automatic heartbeat (Task-A03-drama327, approver 2026-12-02): offered at Start of a quiet
+  // run with Claude Code or Magpie Claude; written only at Start; removed in the Heartbeat settings.
+  const [hook, setHook] = useState<HeartbeatHook | null>(null);
+  const [hookOn, setHookOn] = useState(true);
+  const [hookError, setHookError] = useState<string | null>(null);
+  useEffect(() => {
+    if (editing) return;
+    let live = true;
+    messenger
+      .heartbeatHookStatus(root)
+      .then((h) => live && setHook(h))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [messenger, root, editing]);
+  const hookShown = hookOffered(hook, quiet, Boolean(editing), picked, baseAgent);
   const never = t("monitor.codex_rules_never");
   const nothing = t("monitor.codex_rules_none");
   // Allomos's rules for Codex, shown under the checked Codex row with its note (Task-A03-jewel909).
@@ -250,6 +270,16 @@ export function MonitorDialog({
         await messenger.codexRulesApply(root, action);
       } catch (e) {
         setCodexError(t("monitor.codex_rules_failed", { problem: isProblem(e) ? problem(e) : String(e) }));
+        setStarting(false);
+        return;
+      }
+    }
+    if (hookShown && hookOn) {
+      setStarting(true);
+      try {
+        await messenger.heartbeatHookApply(root, "install");
+      } catch (e) {
+        setHookError(t("monitor.hook_failed", { problem: isProblem(e) ? problem(e) : String(e) }));
         setStarting(false);
         return;
       }
@@ -404,6 +434,16 @@ export function MonitorDialog({
                   <span className="muted">— {t(q ? "build.mode_quiet_how" : "build.mode_normal_how")}</span>
                 </label>
                 {quiet === q && <p className="small hint mode-effect">{t(q ? "monitor.mode_quiet_effect" : "monitor.mode_normal_effect")}</p>}
+                {q && quiet && hookShown && hook && (
+                  <div className="codex-rules">
+                    <label>
+                      <input type="checkbox" checked={hookOn} onChange={(e) => setHookOn(e.target.checked)} />{" "}
+                      <strong>{t(hook.state === "changed" ? "monitor.hook_repair" : "monitor.hook_install", { folder: hook.folder })}</strong>
+                    </label>
+                    <p className="muted small">{t("monitor.hook_note")}</p>
+                    {hookError && <p className="error small">{hookError}</p>}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

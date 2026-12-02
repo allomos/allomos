@@ -1534,5 +1534,14 @@
   "sharing.request": "共享应用改动的请求",
   "sharing.asked": "已打开 {agent}。请阅读并发送请求；确认共享之后提示才会消失。",
   "sharing.asked_paste": "已打开 {agent}。用 {keys} 粘贴、阅读并发送请求；确认共享之后提示才会消失。",
-  "sharing.asked_sent": "已把共享请求发送给 {agent}；确认共享之后提示才会消失。"
+  "sharing.asked_sent": "已把共享请求发送给 {agent}；确认共享之后提示才会消失。",
+  "monitor.hook_install": "给 {folder} 装上自动心跳",
+  "monitor.hook_repair": "把 {folder} 里的自动心跳修好",
+  "monitor.hook_note": "在那里启动的 Claude Code 和 Magpie Claude 会话，每做完一步就自动写一次心跳并分享，长时间的步骤不会被当成失联、交给别的会话。只装在这台电脑上。随时可以在设置的「心跳」里撤销。按「开始」之前什么都不写。",
+  "monitor.hook_failed": "没能装上自动心跳：{problem}",
+  "heartbeat_settings.hook": "自动心跳",
+  "heartbeat_settings.hook_on": "在这台电脑上，从 {folder} 启动的 Claude Code 和 Magpie Claude 会话每做完一步就自动写一次心跳并分享。",
+  "heartbeat_settings.hook_off": "这台电脑上没有装。会话只在记得时才写心跳；开始安静模式的「自动监测就绪任务」时会提示安装。",
+  "heartbeat_settings.hook_remove": "撤销自动心跳",
+  "heartbeat_settings.hook_add": "装上自动心跳"
 }

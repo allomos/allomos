@@ -13,6 +13,7 @@ import type { FileSizeSettings } from "./FileSizeSettings";
 import type { NewTaskSettings } from "./NewTaskSettings";
 import type { RiskSettings } from "./riskFlow";
 import type { CodexRules } from "./codexRulesFlow";
+import type { HeartbeatHook } from "./heartbeatHookFlow";
 import type { LadderStep } from "./ladderFlow";
 import type { FormerWorktree } from "./proceedFlow";
 import type { CodeChanges } from "./evidenceFlow";
@@ -236,6 +237,10 @@ export interface Messenger {
   /** Start in Monitor ready tasks…: add, update or remove Allomos's rules for Codex, recorded in the
    * taskbag at `root`. Rejects with a Problem. */
   codexRulesApply(root: string, action: "install" | "remove"): Promise<CodexRules>;
+  /** The automatic heartbeat hook in the project folder of the taskbag at `root` (Task-A03-drama327). */
+  heartbeatHookStatus(root: string): Promise<HeartbeatHook>;
+  /** Add or remove the automatic heartbeat hook, recorded in the taskbag at `root`. Rejects with a Problem. */
+  heartbeatHookApply(root: string, action: "install" | "remove"): Promise<HeartbeatHook>;
   /** Whether `project` has AGENTS.md and CLAUDE.md. */
   instructionFiles(project: string): Promise<InstructionFiles>;
   /** The entries under `## Agents set up` in the taskbag's project notes (Task-A03-24): which agents
@@ -659,6 +664,8 @@ export const desktopMessenger: Messenger = {
   runModesText: (language) => invoke<string>("run_modes_text", { language }),
   codexRulesStatus: () => invoke<CodexRules>("codex_rules_status"),
   codexRulesApply: (root, action) => invoke<CodexRules>("codex_rules_apply", { root, action }),
+  heartbeatHookStatus: (root) => invoke<HeartbeatHook>("heartbeat_hook_status", { root }),
+  heartbeatHookApply: (root, action) => invoke<HeartbeatHook>("heartbeat_hook_apply", { root, action }),
   instructionFiles: (project) => invoke<InstructionFiles>("instruction_files", { project }),
   agentsSetUp: (taskbag) => invoke<string[]>("agents_set_up", { taskbag }),
   writeAgentFiles: (project) => invoke<string[]>("write_agent_files", { project }),

@@ -1534,5 +1534,14 @@
   "sharing.request": "Request to share app changes",
   "sharing.asked": "Opened {agent}. Read the request and send it. This notice stays until sharing is confirmed.",
   "sharing.asked_paste": "Opened {agent}. Paste with {keys}, read the request and send it. This notice stays until sharing is confirmed.",
-  "sharing.asked_sent": "Sent the sharing request to {agent}. This notice stays until sharing is confirmed."
+  "sharing.asked_sent": "Sent the sharing request to {agent}. This notice stays until sharing is confirmed.",
+  "monitor.hook_install": "Add the automatic heartbeat to {folder}",
+  "monitor.hook_repair": "Put the automatic heartbeat in {folder} right again",
+  "monitor.hook_note": "Claude Code and Magpie Claude sessions started there then write and share a heartbeat after each step, so a long step is not taken for lost and handed to another session. It stays on this computer only. Remove it any time in Settings, Heartbeat. Nothing is written until you press Start.",
+  "monitor.hook_failed": "The automatic heartbeat could not be added: {problem}",
+  "heartbeat_settings.hook": "Automatic heartbeat",
+  "heartbeat_settings.hook_on": "On this computer, Claude Code and Magpie Claude sessions started in {folder} write and share a heartbeat after each step.",
+  "heartbeat_settings.hook_off": "Not added on this computer. Sessions write heartbeats only when they remember to; Monitor ready tasks… offers it when a quiet run starts.",
+  "heartbeat_settings.hook_remove": "Remove the automatic heartbeat",
+  "heartbeat_settings.hook_add": "Add the automatic heartbeat"
 }

@@ -1534,5 +1534,14 @@
   "sharing.request": "アプリの変更を共有する依頼",
   "sharing.asked": "{agent} を開きました。依頼を読んで送信してください。共有を確認するまで通知は残ります。",
   "sharing.asked_paste": "{agent} を開きました。{keys} で貼り付け、依頼を読んで送信してください。共有を確認するまで通知は残ります。",
-  "sharing.asked_sent": "{agent} に共有を依頼しました。共有を確認するまで通知は残ります。"
+  "sharing.asked_sent": "{agent} に共有を依頼しました。共有を確認するまで通知は残ります。",
+  "monitor.hook_install": "{folder} に自動ハートビートを追加する",
+  "monitor.hook_repair": "{folder} の自動ハートビートを直す",
+  "monitor.hook_note": "そこで起動した Claude Code と Magpie Claude のセッションが、ステップごとにハートビートを書いて共有します。長いステップが「応答なし」と見なされ、別のセッションに引き継がれることはなくなります。このコンピューターにだけ入ります。設定の「ハートビート」でいつでも削除できます。「開始」を押すまで何も書きません。",
+  "monitor.hook_failed": "自動ハートビートを追加できませんでした：{problem}",
+  "heartbeat_settings.hook": "自動ハートビート",
+  "heartbeat_settings.hook_on": "このコンピューターでは、{folder} で起動した Claude Code と Magpie Claude のセッションがステップごとにハートビートを書いて共有します。",
+  "heartbeat_settings.hook_off": "このコンピューターには追加されていません。セッションは覚えているときだけハートビートを書きます。静かモードで「準備完了のタスクを監視」を始めるときに追加を勧めます。",
+  "heartbeat_settings.hook_remove": "自動ハートビートを削除",
+  "heartbeat_settings.hook_add": "自動ハートビートを追加"
 }

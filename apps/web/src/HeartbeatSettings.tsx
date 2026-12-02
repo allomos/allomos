@@ -10,6 +10,7 @@ import { useI18n } from "./i18n";
 import type { Messenger } from "./messenger";
 import { atDefaults, changeOf, limitTooShort, type HeartbeatSettings } from "./heartbeatSettingsFlow";
 import { isProblem } from "./types";
+import type { HeartbeatHook } from "./heartbeatHookFlow";
 
 export function HeartbeatSection({ messenger, root, onChanged }: { messenger: Messenger; root: string; onChanged: () => Promise<void> }) {
   const { t, problem } = useI18n();
@@ -103,6 +104,50 @@ export function HeartbeatSection({ messenger, root, onChanged }: { messenger: Me
         >
           {t("handoff_settings.defaults")}
         </button>
+      </div>
+      <HookRow messenger={messenger} root={root} />
+    </div>
+  );
+}
+
+/** The automatic heartbeat hook on this computer (Task-A03-drama327, approver 2026-12-02): where it
+ * stands in the project folder, and a button to remove it (or add it). */
+function HookRow({ messenger, root }: { messenger: Messenger; root: string }) {
+  const { t, problem } = useI18n();
+  const [hook, setHook] = useState<HeartbeatHook | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    messenger.heartbeatHookStatus(root).then(setHook, () => undefined);
+  }, [messenger, root]);
+  if (!hook) return null;
+  const apply = async (action: "install" | "remove") => {
+    setBusy(true);
+    setError(null);
+    try {
+      setHook(await messenger.heartbeatHookApply(root, action));
+    } catch (e) {
+      setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const installed = hook.state !== "missing";
+  return (
+    <div className="form">
+      <h4>{t("heartbeat_settings.hook")}</h4>
+      <p className="muted small">{t(installed ? "heartbeat_settings.hook_on" : "heartbeat_settings.hook_off", { folder: hook.folder })}</p>
+      {error && <p className="banner error">{error}</p>}
+      <div className="row start">
+        {installed ? (
+          <button type="button" onClick={() => void apply("remove")} disabled={busy}>
+            {t("heartbeat_settings.hook_remove")}
+          </button>
+        ) : (
+          <button type="button" onClick={() => void apply("install")} disabled={busy}>
+            {t("heartbeat_settings.hook_add")}
+          </button>
+        )}
       </div>
     </div>
   );

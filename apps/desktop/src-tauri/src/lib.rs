@@ -12,6 +12,7 @@ mod app_sharing;
 mod audit;
 mod code_changes;
 mod codex_rules;
+mod heartbeat_hook;
 mod evidence_screenshot;
 mod file_size_settings;
 mod for_you;
@@ -347,6 +348,8 @@ pub fn run() {
             agent_commands::run_modes_text,
             codex_rules::codex_rules_status,
             codex_rules::codex_rules_apply,
+            heartbeat_hook::heartbeat_hook_status,
+            heartbeat_hook::heartbeat_hook_apply,
             copy_text,
             agent_commands::instruction_files,
             agent_commands::agents_set_up,
