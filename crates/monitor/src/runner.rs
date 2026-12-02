@@ -601,7 +601,12 @@ impl Loop {
         self.not_started(gone, now);
         let lost_after = allomos_core::heartbeat::applied(&bag.project).lost_after_secs;
         // Sessions lost while holding their task free their slots (A03-husky861).
-        let lost = self.record.run.lost_ones(&bag.tasks, lost_after, now);
+        // A session still at work in its tab is not lost (Task-A03-garage019).
+        let lost = self.record.run.lost_ones(&bag.tasks, lost_after, now, |w| {
+            w.tab
+                .as_ref()
+                .is_some_and(|tab| session_tab::at_work(tab, lost_after))
+        });
         let gone_any = gone_any || !lost.is_empty();
         self.lost(lost, now);
         self.tell_given_up(&before.given_up);

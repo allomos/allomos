@@ -342,7 +342,17 @@ impl Run {
     /// `alm next` ([`heartbeat::lost`], the project's `lost_after_secs`). They leave the sessions at
     /// work, which frees their slots, so the next share offers their tasks first (unless given
     /// up); returned in the order started. Nothing is done to the sessions.
-    pub fn lost_ones(&mut self, tasks: &[Task], lost_after_secs: i64, now: i64) -> Vec<Working> {
+    ///
+    /// A session `alive` says is still at work on this computer (its agent still runs in its tab
+    /// and its output moved within the limit, Task-A03-garage019) is not lost, heartbeat or not:
+    /// it keeps its slot and its task.
+    pub fn lost_ones(
+        &mut self,
+        tasks: &[Task],
+        lost_after_secs: i64,
+        now: i64,
+        alive: impl Fn(&Working) -> bool,
+    ) -> Vec<Working> {
         let (gone, kept): (Vec<Working>, Vec<Working>) = self.working.drain(..).partition(|w| {
             tasks.iter().find(|t| t.id == w.id).is_some_and(|t| {
                 w.seen_held
@@ -351,6 +361,7 @@ impl Run {
                     && others(w, t).is_none()
                     && beats_for(t)
                     && heartbeat::lost(t, now.div_euclid(1000), lost_after_secs, None).is_some()
+                    && !alive(w)
             })
         });
         self.working = kept;
@@ -1869,7 +1880,10 @@ mod tests {
         assert!(!r.set_awaiting("A01-7", Some(T0 + 3 * MIN)), "told once");
         assert_eq!(r.free_agents(), ["claude_cli"]);
         // Long past the heartbeat limit: still its own, neither lost nor stalled.
-        assert!(r.lost_ones(&[held.clone()], LOST, T0 + 90 * MIN).is_empty());
+        assert!(
+            r.lost_ones(&[held.clone()], LOST, T0 + 90 * MIN, |_| false)
+                .is_empty()
+        );
         assert!(r.follow(&[held.clone()], LOST, T0 + 90 * MIN).is_empty());
         assert!(r.stalled(T0 + 90 * MIN).is_empty());
         assert_eq!(r.working.len(), 1);
@@ -1913,9 +1927,25 @@ mod tests {
         assert_eq!(r.working[0].tab, None);
         assert_eq!(r.working[0].awaiting_approval, None);
         assert!(r.free_agents().is_empty());
-        let lost = r.lost_ones(&[held], LOST, T0 + 90 * MIN);
+        let lost = r.lost_ones(&[held], LOST, T0 + 90 * MIN, |_| false);
         assert_eq!(lost.len(), 1);
         assert_eq!(lost[0].id, "A01-7");
+    }
+
+    #[test]
+    fn a_session_still_at_work_is_not_lost_without_a_heartbeat() {
+        // Task-A03-garage019: past the limit with no heartbeat, but its agent still works in its
+        // tab: it keeps its slot and its task; once it stops, it is lost as before.
+        let mut r = holding_a01_7();
+        let held = held_by("A01-7", "claude-a", "mine", 1);
+        assert!(
+            r.lost_ones(&[held.clone()], LOST, T0 + 40 * MIN, |_| true)
+                .is_empty()
+        );
+        assert!(r.free_agents().is_empty());
+        assert_eq!(r.working.len(), 1);
+        let gone = r.lost_ones(&[held], LOST, T0 + 40 * MIN, |_| false);
+        assert_eq!(gone.len(), 1);
     }
 
     #[test]
@@ -1923,10 +1953,13 @@ mod tests {
         let mut r = holding_a01_7();
         let held = held_by("A01-7", "claude-a", "mine", 1);
         // Within the limit: kept.
-        assert!(r.lost_ones(&[held.clone()], LOST, T0 + 30 * MIN).is_empty());
+        assert!(
+            r.lost_ones(&[held.clone()], LOST, T0 + 30 * MIN, |_| false)
+                .is_empty()
+        );
         assert!(r.free_agents().is_empty());
         // Past it: let go of, its slot free and the task no longer counted as taken.
-        let gone = r.lost_ones(&[held.clone()], LOST, T0 + 32 * MIN);
+        let gone = r.lost_ones(&[held.clone()], LOST, T0 + 32 * MIN, |_| false);
         assert_eq!(gone.len(), 1);
         r.went_lost(&gone[0], false, None, T0 + 32 * MIN);
         assert!(r.working.is_empty());
@@ -1946,7 +1979,7 @@ mod tests {
         let mut r = holding_a01_7();
         let held = held_by("A01-7", "claude-a", "mine", 1);
         let now = T0 + 40 * MIN;
-        let gone = r.lost_ones(&[held.clone()], LOST, now);
+        let gone = r.lost_ones(&[held.clone()], LOST, now, |_| false);
         // The runner reads "You've hit your limit · resets 7:10pm" in its tab and pauses the agent.
         r.pause("claude_cli", PauseWhy::Quota, Some("7:10pm".into()), now);
         r.went_lost(&gone[0], true, Some("7:10pm".into()), now);
@@ -1979,7 +2012,10 @@ mod tests {
         assert!(r.let_go.is_empty());
         assert!(!r.working[0].seen_held);
         assert!(r.stalled(start + MIN).is_empty());
-        assert!(r.lost_ones(&[old.clone()], LOST, start + MIN).is_empty());
+        assert!(
+            r.lost_ones(&[old.clone()], LOST, start + MIN, |_| false)
+                .is_empty()
+        );
         // The new session claims it (its own session ID, under the same name): now it is its.
         let mut new = held_by("A01-7", "claude-old", "new-sid", 62);
         new.session.as_mut().unwrap().by = Some("claude-old".into());
@@ -2134,7 +2170,10 @@ mod tests {
                     if lost {
                         let held = held_by(id, "new-holder", &format!("new-{n}"), 0);
                         r.follow(&[held.clone()], LOST, at + MIN);
-                        assert_eq!(r.lost_ones(&[held], LOST, at + 35 * MIN).len(), 1);
+                        assert_eq!(
+                            r.lost_ones(&[held], LOST, at + 35 * MIN, |_| false).len(),
+                            1
+                        );
                     } else {
                         assert_eq!(r.unclaimed(&[t.clone()], at + NOT_STARTED_MS).len(), 1);
                     }

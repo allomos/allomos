@@ -384,6 +384,25 @@ pub fn is_open(tab: &SessionTab) -> bool {
     }
 }
 
+/// Whether the session in the tab is still at work (Task-A03-garage019): its agent still runs
+/// there (Terminal's `busy`) and its output moved within the last `secs` seconds, so a session
+/// that only thinks for a long time is not taken for lost, while one that hangs or ended is.
+/// False where it cannot be told (not macOS): the heartbeat decides alone.
+pub fn at_work(tab: &SessionTab, secs: i64) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let recent = modified_at(&tab.tty)
+            .and_then(|at| SystemTime::now().duration_since(at).ok())
+            .is_some_and(|age| (age.as_secs() as i64) < secs);
+        recent && busy(tab) == Some(true)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (tab, secs);
+        false
+    }
+}
+
 /// What the tab shows now (Terminal's `contents`), to read why a session did not start
 /// (A03-otter944); none when the tab is gone or this is not macOS.
 pub fn text_of(tab: &SessionTab) -> Option<String> {
