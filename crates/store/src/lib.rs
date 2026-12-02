@@ -38,6 +38,7 @@ pub mod check_results;
 pub mod checkpoint;
 pub mod classify;
 pub mod codex_rules;
+pub mod heartbeat_hook;
 mod confirm;
 mod convert;
 mod decisions;
