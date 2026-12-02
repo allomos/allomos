@@ -253,6 +253,8 @@ pub fn claim_task(
     changes.extend(at.changes.iter().cloned());
     if !changes.is_empty() {
         heartbeat::along(&mut outcome.task, actor.by, now);
+        let interval = heartbeat::applied(&bag.project).interval_secs;
+        heartbeat::claim_busy(&mut outcome.task, interval, now);
     }
     let event = actor.event("claim", Kind::Task, Some(&outcome.task.id), changes);
     lock.record(&event, |l| l.save_task(&outcome.task))?;

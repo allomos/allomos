@@ -8652,6 +8652,32 @@ fn ok_at(dir: &Path, now: &str, args: &[&str]) -> Value {
     v
 }
 
+/// A monitored claim starts with a busy window of twice the heartbeat interval (Task-A03-bench115);
+/// a manual one does not, and an explicit `--busy 0m` ends it early.
+#[test]
+fn a_monitored_claim_starts_with_a_busy_window() {
+    let repo = filled();
+    for id in ["A01-01", "A01-02"] {
+        ok(&repo, &["ready", id]);
+    }
+    let t0 = "2026-12-02T07:00:00Z";
+    let v = ok_at(&repo, t0, &["--as", "s1", "claim", "A01-01", "--monitored"]);
+    assert_eq!(v["busy_until"], json!("2026-12-02T07:20:00Z"), "{v}");
+    assert_eq!(
+        v["task"]["heartbeat"]["busy_until"],
+        json!("2026-12-02T07:20:00Z"),
+        "{v}"
+    );
+    let v = ok_at(&repo, t0, &["--as", "s2", "claim", "A01-02"]);
+    assert_eq!(v["busy_until"], Value::Null, "{v}");
+    let v = ok_at(
+        &repo,
+        "2026-12-02T07:05:00Z",
+        &["--as", "s1", "beat", "A01-01", "--busy", "0m"],
+    );
+    assert_eq!(v["task"]["heartbeat"]["busy_until"], Value::Null, "{v}");
+}
+
 /// What a session is doing, and pushing work in progress (Task-A01-butter895): `--doing` goes in the
 /// heartbeat and no event; `alm next`, `alm show` and a takeover say it with its time; `alm beat`
 /// prints the commands to push work in progress while the project's setting is on, and not after
@@ -8689,7 +8715,7 @@ fn beats_say_what_a_session_is_doing_and_remind_to_push_work() {
     assert_eq!(event_count(&repo), events);
     assert_eq!(
         task_file(&repo, "A01-01")["heartbeat"],
-        json!({ "at": t1, "by": "s1", "doing": "write the dialog tests", "doing_at": t1 })
+        json!({ "at": t1, "by": "s1", "busy_until": "2026-11-09T14:20:00Z", "doing": "write the dialog tests", "doing_at": t1 })
     );
 
     // The reminder: the commands on the working branch.
@@ -8719,7 +8745,8 @@ fn beats_say_what_a_session_is_doing_and_remind_to_push_work() {
     let out = alm_at(&repo, "2026-11-09T14:05:00Z", &["next"]);
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
-        text.contains("Doing: A01-01 is held by s1: write the dialog tests (said 4 min ago"),
+        // Within the claim's busy window (Task-A03-bench115) it shows under Busy, with what it does.
+        text.contains("busy until 2026-11-09T14:20:00Z (not lost while it runs); doing: write the dialog tests (said 4 min ago"),
         "{text}"
     );
     let text = String::from_utf8_lossy(&alm(&repo, &["show", "A01-01"]).stdout).into_owned();
@@ -8755,7 +8782,7 @@ fn beats_say_what_a_session_is_doing_and_remind_to_push_work() {
     // The words were the former holder's: the new holder starts without them.
     assert_eq!(
         task_file(&repo, "A01-01")["heartbeat"],
-        json!({ "at": later, "by": "s2" })
+        json!({ "at": later, "by": "s2", "busy_until": "2026-11-09T16:20:00Z" })
     );
 
     // Turned off: written in project.json, and alm beat no longer reminds.
@@ -8802,7 +8829,7 @@ fn holders_beat_and_their_changes_beat_along() {
     // A claim is the first heartbeat.
     assert_eq!(
         task_file(&repo, "A01-01")["heartbeat"],
-        json!({ "at": t0, "by": "s1" })
+        json!({ "at": t0, "by": "s1", "busy_until": "2026-11-09T14:20:00Z" })
     );
     let events = event_count(&repo);
     let version = ok(&repo, &["show", "A01-01"])["task"]["version"].clone();
@@ -8972,6 +8999,8 @@ fn next_lists_lost_tasks_and_busy_windows() {
             "--monitored",
         ],
     );
+    // The claim's own busy window (Task-A03-bench115) is ended, so A01-01 is timed from t0.
+    ok_at(&repo, t0, &["--as", "s1", "beat", "A01-01", "--busy", "0m"]);
     ok_at(&repo, t0, &["--as", "s2", "claim", "A01-02", "--monitored"]);
     ok_at(&repo, t0, &["--as", "s3", "claim", "A02-01", "--monitored"]);
     ok_at(&repo, t0, &["--as", "s2", "beat", "A01-02", "--busy", "2h"]);
@@ -9205,6 +9234,8 @@ fn claim_takes_over_a_lost_task() {
             "--monitored",
         ],
     );
+    // The claim's own busy window (Task-A03-bench115) is ended, so s1 is timed from t0.
+    ok_at(&repo, t0, &["--as", "s1", "beat", "A01-01", "--busy", "0m"]);
 
     // Not lost yet: refused as before, and nothing changes.
     let events = event_count(&repo);
@@ -11236,7 +11267,7 @@ fn manual_claims_do_not_beat_and_handoff_follows_current_session() {
     );
     assert_eq!(
         task_file(&repo, "A01-02")["heartbeat"],
-        json!({ "at": t0, "by": "mon1" })
+        json!({ "at": t0, "by": "mon1", "busy_until": "2026-11-09T14:20:00Z" })
     );
     let v = ok_at(&repo, "2026-11-09T15:00:00Z", &["next"]);
     assert_eq!(v["lost"][0]["id"], "A01-02", "{v}");
@@ -11271,7 +11302,7 @@ fn manual_claims_do_not_beat_and_handoff_follows_current_session() {
     );
     assert_eq!(
         task_file(&repo, "A01-02")["heartbeat"],
-        json!({ "at": "2026-11-09T18:00:00Z", "by": "mon2" })
+        json!({ "at": "2026-11-09T18:00:00Z", "by": "mon2", "busy_until": "2026-11-09T18:20:00Z" })
     );
     let v = ok_at(&repo, "2026-11-09T19:00:00Z", &["next"]);
     assert_eq!(v["lost"][0]["id"], "A01-02", "{v}");

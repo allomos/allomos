@@ -82,12 +82,27 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 text.push_str(fact);
                 text.push('\n');
             }
+            // A monitored claim starts with a busy window (Task-A03-bench115): say how long.
+            let busy_until = claimed
+                .changed
+                .task
+                .heartbeat
+                .as_ref()
+                .filter(|_| allomos_core::heartbeat::is_monitored(&claimed.changed.task))
+                .and_then(|h| h.busy_until.clone());
+            if let Some(until) = &busy_until {
+                text.push_str(&format!(
+                    "  busy window: until {until} (twice the heartbeat interval), so reading and planning are not taken for lost; end it early with `alm beat {} --busy 0m`\n",
+                    claimed.changed.task.id
+                ));
+            }
             let steps = branch_steps(at);
             text.push_str(&steps.text);
             let mut done = Done::new(
                 json!({
                     "taskbag": root,
                     "blocked_fact": blocked_fact,
+                    "busy_until": busy_until,
                     "task": task_json(&claimed.changed.task),
                     "reopen_reasons": reopen_reasons,
                     "branches": at.branches,

@@ -396,6 +396,31 @@ pub fn along(task: &mut Task, me: Option<&str>, now: i64) {
     });
 }
 
+/// The busy window a monitored claim starts with (Task-A03-bench115): twice the heartbeat
+/// interval from `now`, so a session reading the task and planning before its first beat is not
+/// taken for lost. Written only where [`along`] just wrote the holder's heartbeat and no longer
+/// window is running; the session ends it early with `alm beat <id> --busy 0m`.
+pub fn claim_busy(task: &mut Task, interval_secs: i64, now: i64) {
+    if !is_monitored(task) {
+        return;
+    }
+    let until = now + 2 * interval_secs;
+    let Some(h) = task.heartbeat.as_mut() else {
+        return;
+    };
+    if task.holder.as_deref() != Some(h.by.as_str()) {
+        return;
+    }
+    let longer = h
+        .busy_until
+        .as_deref()
+        .and_then(parse_utc)
+        .is_some_and(|u| u >= until);
+    if !longer {
+        h.busy_until = Some(format_utc(until));
+    }
+}
+
 /// A busy window's length (`45m`, `2h`, `1h30m`, `1d`, `90s`; `0m` ends one) in seconds, or `None`
 /// when it is not written that way.
 pub fn parse_duration(text: &str) -> Option<i64> {
