@@ -115,6 +115,9 @@
     "value",
     "allowed"
   ],
+  "clipboard_failed": [
+    "detail"
+  ],
   "companion_desktop_only": [
     "op"
   ],

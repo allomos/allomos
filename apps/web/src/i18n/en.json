@@ -372,6 +372,7 @@
   "problem.link_refused": "Allomos opens only web links and text files (.md, .txt) inside this project, so it did not open \"{link}\".",
   "problem.link_not_found": "The file \"{link}\" does not exist.",
   "problem.open_failed": "Could not open {path} in the file manager: {detail}.",
+  "problem.clipboard_failed": "Could not put the text on the clipboard: {detail}. Select the text above yourself and copy it.",
   "problem.no_session": "Task {id} records no session to open.",
   "problem.session_open_failed": "Could not open the session: {detail}.",
   "problem.update_failed": "Allomos could not install the update: {detail}. You still have the version you had.",

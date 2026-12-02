@@ -32,6 +32,7 @@ import type { Messenger } from "./messenger";
 import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
+import { copyWithFeedback } from "./manualFlow";
 import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode } from "./proceedFlow";
 import { Markdown } from "./Markdown";
 import type { FormerWorktree } from "./proceedFlow";
@@ -239,17 +240,18 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messeng
     }
   };
 
-  const copy = async () => {
-    if (manualText === null) return;
+  const copy = () => {
     setError(null);
-    try {
-      await messenger.copyText(manualText);
-      setCopied(true);
-      window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch (e) {
-      fail(e);
-    }
+    return copyWithFeedback(
+      manualText,
+      (text) => messenger.copyText(text),
+      () => {
+        setCopied(true);
+        window.clearTimeout(copiedTimer.current);
+        copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+      },
+      fail,
+    );
   };
 
   const taskT = useTaskT();

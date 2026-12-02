@@ -44,3 +44,31 @@ export function manualWritten(before: Seen, now: Seen): string[] {
   if ((!before.files.claude_md && now.files.claude_md) || (!before.agents.claude && now.agents.claude)) names.push("CLAUDE.md");
   return names;
 }
+
+/** Whether the **Copy** button of a dialog may run now (Task-A03-layer160). The request must be
+ * there; nothing else the dialog adds is the copy rule, so each dialog keeps its own extra
+ * guards. `request === null` alone was the whole check before, and it is what the dialogs keep
+ * on their buttons — this names it in one place so its test lives here. */
+export function canCopy(request: string | null): request is string {
+  return request !== null;
+}
+
+/** What one click of **Copy** does, in the order that must not change (Task-A03-layer160): the
+ * copy is asked of the desktop first; only when it answers that the text is really on the
+ * clipboard does "Copied" start, and a rejection carries the message to show instead — never a
+ * silent no-op. `copy` is `messenger.copyText`, `onDone` starts "Copied" (and its timer),
+ * `onFail` shows the problem. */
+export async function copyWithFeedback(
+  request: string | null,
+  copy: (text: string) => Promise<void>,
+  onDone: () => void,
+  onFail: (e: unknown) => void,
+): Promise<void> {
+  if (!canCopy(request)) return;
+  try {
+    await copy(request);
+    onDone();
+  } catch (e) {
+    onFail(e);
+  }
+}

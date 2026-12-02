@@ -372,6 +372,7 @@
   "problem.link_refused": "「肩代」が開くのは Web のリンクと、このプロジェクト内のテキストファイル（.md、.txt）だけなので、「{link}」は開きませんでした。",
   "problem.link_not_found": "ファイル「{link}」はありません。",
   "problem.open_failed": "{path} をファイルマネージャーで開けません：{detail}。",
+  "problem.clipboard_failed": "テキストをクリップボードにコピーできません：{detail}。上のテキスト自身を選択してコピーしてください。",
   "problem.no_session": "タスク {id} には開けるセッションの記録がありません。",
   "problem.session_open_failed": "セッションを開けません：{detail}。",
   "problem.update_failed": "「肩代」はアップデートをインストールできませんでした：{detail}。お使いのバージョンはそのままです。",

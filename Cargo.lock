@@ -63,6 +63,8 @@ dependencies = [
  "allomos-store",
  "notify",
  "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "qrcode",
  "rcgen",
  "rustls",

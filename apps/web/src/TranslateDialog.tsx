@@ -11,7 +11,7 @@ import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import { LanguageMenu } from "./LanguageMenu";
 import { agentOpened } from "./ProgressDialog";
-import { COPIED_MS } from "./manualFlow";
+import { COPIED_MS, copyWithFeedback } from "./manualFlow";
 import { isProblem } from "./types";
 
 export function TranslateDialog({
@@ -81,17 +81,18 @@ export function TranslateDialog({
     }
   };
 
-  const copy = async () => {
-    if (request === null) return;
+  const copy = () => {
     setError(null);
-    try {
-      await messenger.copyText(request);
-      setCopied(true);
-      window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch (e) {
-      fail(e);
-    }
+    return copyWithFeedback(
+      request,
+      (text) => messenger.copyText(text),
+      () => {
+        setCopied(true);
+        window.clearTimeout(copiedTimer.current);
+        copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+      },
+      fail,
+    );
   };
 
   return (
