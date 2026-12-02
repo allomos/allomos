@@ -41,8 +41,12 @@ tauri-plugin-notification = "=2.4.0"
 
 # Task-A01-jungle176: a dragged tab's window turns see-through on macOS (`setAlphaValue:`), since
 # it cannot move off every screen there. Already in Cargo.lock through Tauri; pinned deliberately.
+# Task-A03-layer160: the Manual choice's Copy writes the general pasteboard itself and reads it
+# back, so a copy that did not land is reported instead of silent. Same crates, same reason.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "=0.6.4"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["NSPasteboard"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSString"] }
 
 # Task-A01-black004: the app's tests never write pseudonyms into the person's real settings folder.
 [dev-dependencies]

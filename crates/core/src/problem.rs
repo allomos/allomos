@@ -292,6 +292,9 @@ problems! {
     NotATaskbag { path } => "not_a_taskbag", "{path} is not a taskbag folder.";
     /// The file manager could not be started. `detail` is the system's own text.
     OpenFailed { path, detail } => "open_failed", "Could not open {path} in the file manager: {detail}.";
+    /// The **Copy** button of the Manual choice could not put its text on the clipboard
+    /// (Task-A03-layer160). `detail` is the system's own text, or why it did not keep it.
+    ClipboardFailed { detail } => "clipboard_failed", "Could not put the text on the clipboard: {detail}. Select the text above yourself and copy it.";
     /// The task records no session the app can reopen (Task-A03-hive049).
     NoSession { id } => "no_session", "Task {id} records no session to open.";
     /// The terminal or the Claude app could not be started (Task-A03-hive049). `detail` is the

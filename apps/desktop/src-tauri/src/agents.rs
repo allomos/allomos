@@ -349,10 +349,14 @@ pub fn link_request(request: &str, own: Option<&Path>) -> String {
     }
 }
 
-/// Put `text` on the clipboard (the **Copy** button of the Manual choice, Task-A05-06).
+/// Put `text` on the clipboard (the **Copy** button of the Manual choice, Task-A05-06) and check
+/// it landed (Task-A03-layer160): the person must either find exactly that text on the clipboard
+/// when they paste, or see a message here — never a silent no-op.
 pub fn copy_text(text: &str) -> Result<(), Problem> {
-    copy_to_clipboard(text).map_err(|e| Problem::OpenFailed {
-        path: "clipboard".to_string(),
+    copy_to_clipboard(text).map_err(|e| Problem::ClipboardFailed {
+        detail: e.to_string(),
+    })?;
+    clipboard_holds(text).map_err(|e| Problem::ClipboardFailed {
         detail: e.to_string(),
     })
 }
@@ -500,24 +504,103 @@ pub(crate) fn open_link(url: &str) -> Result<(), String> {
 }
 /// `text` as Windows' `clip` reads Unicode: UTF-16 with a byte-order mark. Without the mark it
 /// reads the console's code page, which turns Chinese and Japanese into question marks.
+/// macOS writes the pasteboard itself since Task-A03-layer160, so this is Windows' alone (and
+/// kept for the test).
+#[cfg(any(not(target_os = "macos"), test))]
 fn utf16_with_bom(text: &str) -> Vec<u8> {
     let mut bytes = vec![0xFF, 0xFE];
     bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
     bytes
 }
 
+/// Put `text` on the clipboard. macOS writes the general pasteboard itself (Task-A03-layer160):
+/// starting `pbcopy` and hoping could only report that the child was started, never whether the
+/// text got through, which is how a **Copy** that copies nothing stayed silent. Elsewhere the
+/// command's own exit status is checked now, as it never was.
 fn copy_to_clipboard(text: &str) -> std::io::Result<()> {
-    use std::io::Write;
-    let (program, bytes) = if cfg!(windows) {
-        ("clip.exe", utf16_with_bom(text))
-    } else {
-        ("/usr/bin/pbcopy", text.as_bytes().to_vec())
-    };
-    let mut child = command(program)
-        .stdin(std::process::Stdio::piped())
-        .spawn()?;
-    child.stdin.take().expect("piped stdin").write_all(&bytes)?;
-    child.wait().map(drop)
+    #[cfg(target_os = "macos")]
+    {
+        pasteboard_write(text)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        use std::io::Write;
+        let (program, bytes) = if cfg!(windows) {
+            ("clip.exe", utf16_with_bom(text))
+        } else {
+            ("/usr/bin/pbcopy", text.as_bytes().to_vec())
+        };
+        let mut child = command(program)
+            .stdin(std::process::Stdio::piped())
+            .spawn()?;
+        child.stdin.take().expect("piped stdin").write_all(&bytes)?;
+        let status = child.wait()?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(std::io::Error::other(format!(
+                "{program} exited with {status}"
+            )))
+        }
+    }
+}
+
+/// Whether the clipboard really holds `text` now (Task-A03-layer160). Only macOS can be asked
+/// here without starting another command; elsewhere the copy command's exit status above is all
+/// there is, and it was checked.
+fn clipboard_holds(text: &str) -> std::io::Result<()> {
+    #[cfg(target_os = "macos")]
+    {
+        pasteboard_check(text)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = text;
+        Ok(())
+    }
+}
+
+/// macOS (Task-A03-layer160): write the general pasteboard directly, which answers whether it
+/// took the text.
+#[cfg(target_os = "macos")]
+fn pasteboard_write(text: &str) -> std::io::Result<()> {
+    use objc2::rc::autoreleasepool;
+    use objc2_app_kit::{NSPasteboard, NSPasteboardType, NSPasteboardTypeString};
+    use objc2_foundation::NSString;
+
+    autoreleasepool(|_| {
+        let board = NSPasteboard::generalPasteboard();
+        let value = NSString::from_str(text);
+        board.clearContents();
+        // SAFETY: reading AppKit's own pasteboard-type constant; no thread rule applies to it.
+        let kind: &NSPasteboardType = unsafe { NSPasteboardTypeString };
+        if board.setString_forType(&value, kind) {
+            Ok(())
+        } else {
+            Err(std::io::Error::other("the pasteboard refused the text"))
+        }
+    })
+}
+
+/// macOS (Task-A03-layer160): read the pasteboard back and compare, so a **Copy** that did not
+/// land says so instead of waiting to be found out at paste time.
+#[cfg(target_os = "macos")]
+fn pasteboard_check(text: &str) -> std::io::Result<()> {
+    use objc2::rc::autoreleasepool;
+    use objc2_app_kit::{NSPasteboard, NSPasteboardType};
+
+    autoreleasepool(|_| {
+        let board = NSPasteboard::generalPasteboard();
+        // SAFETY: reading AppKit's own pasteboard-type constant; no thread rule applies to it.
+        let kind: &NSPasteboardType = unsafe { objc2_app_kit::NSPasteboardTypeString };
+        match board.stringForType(kind) {
+            Some(held) if held.to_string() == text => Ok(()),
+            Some(_) => Err(std::io::Error::other(
+                "the clipboard holds something else now",
+            )),
+            None => Err(std::io::Error::other("the clipboard holds no text")),
+        }
+    })
 }
 
 #[cfg(test)]
@@ -775,6 +858,24 @@ mod tests {
     #[test]
     fn windows_clipboard_text_is_utf16_with_a_mark() {
         assert_eq!(utf16_with_bom("a中"), [0xFF, 0xFE, b'a', 0, 0x2D, 0x4E]);
+    }
+
+    /// Task-A03-layer160: **Copy** of the Manual choice reports the truth about the clipboard, so
+    /// the dialog can show "Copied" only when the request is really there, and a message when not.
+    /// It takes the real clipboard for one test's moment, as no test of the app may touch the
+    /// person's files; a machine with no pasteboard (a headless CI) passes it along, like every
+    /// GUI check here.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn copy_text_reports_the_text_it_put_on_the_clipboard() {
+        let probe = format!("allomos-copy-check-{}", std::process::id());
+        copy_text(&probe).expect("copy_text reports success");
+        clipboard_holds(&probe).expect("the clipboard holds what Copy put there");
+        copy_text("allomos-copy-check-other").expect("copy_text reports success");
+        assert!(
+            clipboard_holds(&probe).is_err(),
+            "the check must not pass for text the clipboard no longer holds"
+        );
     }
 }
 

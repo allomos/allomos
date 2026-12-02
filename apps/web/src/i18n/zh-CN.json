@@ -372,6 +372,7 @@
   "problem.link_refused": "「换肩」只打开网页链接和此项目内的文本文件（.md、.txt），所以没有打开“{link}”。",
   "problem.link_not_found": "文件“{link}”不存在。",
   "problem.open_failed": "无法在文件管理器中打开 {path}：{detail}。",
+  "problem.clipboard_failed": "无法把文本放到剪贴板上：{detail}。请自己选中上面的文本再复制。",
   "problem.no_session": "任务 {id} 没有记录可打开的会话。",
   "problem.session_open_failed": "无法打开会话：{detail}。",
   "problem.update_failed": "「换肩」无法安装更新：{detail}。你仍在使用原来的版本。",

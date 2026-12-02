@@ -13,7 +13,7 @@ import type { Messenger } from "./messenger";
 import { isProblem } from "./types";
 import type { InstructionFiles } from "./types";
 import { updateNotice } from "./versionFlow";
-import { COPIED_MS, MANUAL, MANUAL_LOOK_MS, connectActions, manualWritten } from "./manualFlow";
+import { COPIED_MS, MANUAL, MANUAL_LOOK_MS, connectActions, copyWithFeedback, manualWritten } from "./manualFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { requestWay } from "./agentPickerFlow";
 import { agentOpened } from "./ProgressDialog";
@@ -127,17 +127,18 @@ export function AgentsPanel({
     };
   }, [messenger, manual, before, project, taskbag]);
 
-  const copy = async () => {
-    if (request === null) return;
+  const copy = () => {
     setError(null);
-    try {
-      await messenger.copyText(request);
-      setCopied(true);
-      window.clearTimeout(copiedTimer.current);
-      copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
-    } catch (e) {
-      fail(e);
-    }
+    return copyWithFeedback(
+      request,
+      (text) => messenger.copyText(text),
+      () => {
+        setCopied(true);
+        window.clearTimeout(copiedTimer.current);
+        copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS);
+      },
+      fail,
+    );
   };
 
   const doneManual = () =>
