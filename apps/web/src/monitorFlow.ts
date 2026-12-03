@@ -719,6 +719,20 @@ export type Attention =
   | { kind: "lost"; id: string; lost: LostSession; state: LostState }
   | { kind: "not_started"; id: string; item: NotStarted; state: NotStartedState };
 
+/** What a "became" lost row says instead of waiting for a takeover (A03-chess597): the task's
+ * own latest state, as the panel names it (blocked when an open blocker stands, as elsewhere),
+ * checked against the tasks in memory at render time — never a claim about what the run does. */
+export function becameNote(task: Pick<Task, "state" | "open_blockers">): string {
+  return `state.${task.open_blockers?.length ? "blocked" : task.state}`;
+}
+
+/** Whether a lost row's × shows (A03-chess597): every row the person may want gone, except a
+ * task still dispatchable and given up — that one waits for its Requeue button or a state
+ * change, so the panel offers no × on it. */
+export function lostDismissable(state: LostState): boolean {
+  return state !== "given_up";
+}
+
 const foundOf = (a: Attention): number => (a.kind === "lost" ? a.lost.found : a.item.found);
 
 /** The run's newest entry of `id` (run files keep these oldest first). */

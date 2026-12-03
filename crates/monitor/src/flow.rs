@@ -2278,4 +2278,48 @@ mod tests {
         assert_eq!(shares.len(), 1);
         assert_eq!(shares[0].1.id, "A01-2");
     }
+
+    fn lost(id: &str, found: i64) -> LostSession {
+        LostSession {
+            agent: "claude_cli".into(),
+            id: id.into(),
+            holder: "claude-old".into(),
+            at: found - 60_000,
+            found,
+            quota: false,
+            resets: None,
+        }
+    }
+
+    #[test]
+    fn dismissing_a_lost_notice_removes_only_that_record_and_survives_a_restart() {
+        let mut r = run(&["claude_cli"]);
+        r.lost = vec![lost("A01-7", 100), lost("A01-8", 200), lost("A01-7", 300)];
+        r.given_up = vec!["A01-7".into()];
+        r.failures.insert("A01-7".into(), 3);
+        // One (id, found) record at a time: the older A01-7 record goes, the newer stays.
+        assert!(r.dismiss_lost("A01-7", 100));
+        assert_eq!(
+            r.lost
+                .iter()
+                .map(|l| (l.id.as_str(), l.found))
+                .collect::<Vec<_>>(),
+            [("A01-8", 200), ("A01-7", 300)]
+        );
+        // The record is gone from the run's file too: a restart does not show it again.
+        let back: Run = serde_json::from_str(&serde_json::to_string(&r).unwrap()).unwrap();
+        assert_eq!(
+            back.lost
+                .iter()
+                .map(|l| (l.id.as_str(), l.found))
+                .collect::<Vec<_>>(),
+            [("A01-8", 200), ("A01-7", 300)]
+        );
+        // Nothing else changes: a given-up task stays given up with its failures counted, and
+        // asking again or for another found is a plain no-op.
+        assert!(back.given_up.contains(&"A01-7".to_string()));
+        assert_eq!(back.failures["A01-7"], 3);
+        assert!(!r.dismiss_lost("A01-7", 100));
+        assert!(!r.dismiss_lost("A01-9", 999));
+    }
 }

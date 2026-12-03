@@ -950,3 +950,7 @@ mod stop_tests;
 #[cfg(test)]
 #[path = "runner_requeue_tests.rs"]
 mod requeue_tests;
+
+#[cfg(test)]
+#[path = "runner_dismiss_tests.rs"]
+mod dismiss_tests;

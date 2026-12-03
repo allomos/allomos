@@ -1456,6 +1456,8 @@
   "monitor.lost_quota_at": "クォータ切れのあと連絡が途絶えました（{resets} に回復）。枠を空けました",
   "monitor.lost_waiting": "{time} に判明。新しいセッションが元のブランチで引き継ぐのを待っています",
   "monitor.lost_given_up": "{time} に判明。何度も続けられなかったため、今回の監視ではもう渡しません",
+  "monitor.lost_became": "{time} に判明。タスクの現在の状態：{state}",
+  "monitor.lost_dismiss": "この通知を消す（タスク自体は変わりません）",
   "monitor.requeue_stopped": "セッションが何度も続けられなかったため、今回の監視ではもう渡しません。",
   "monitor.requeue_unavailable": "現在このタスクは渡せません。",
   "monitor.requeue_found": "{time} に判明",

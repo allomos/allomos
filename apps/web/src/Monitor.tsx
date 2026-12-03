@@ -38,7 +38,9 @@ import {
   workedFor,
   dayTimeText,
   attentionShown,
+  becameNote,
   letGoShown,
+  lostDismissable,
 } from "./monitorFlow";
 import type { Current, Frequency, Pause, LastRun, LostRun, Levels, MonitorFolds, MonitorSettings, Run, RunState, Scope, TerminalAgent } from "./monitorFlow";
 import { RequeueLines, useRequeue } from "./MonitorRequeue";
@@ -229,6 +231,9 @@ export function useMonitor({
     },
     requeue: (run: Run, id: string) => messenger.monitorAsk(run.id, { action: "requeue", id })
       .then(() => { window.setTimeout(() => void read(), 1_200); }),
+    /** × on a lost row (A03-chess597): drop that one notice from the run's record; the task and
+     * its Requeue entry (if any) are untouched. */
+    dismissLost: (run: Run, id: string, found: number) => ask(run, { action: "dismiss_lost", id, found }),
     stop: (run: Run) => ask(run, { action: "stop" }),
     undoStop: (run: Run) => ask(run, { action: "undo_stop" }),
     stopNow: (run: Run) => ask(run, { action: "stop_now" }),
@@ -633,23 +638,48 @@ function RunPanel({
             <>
               <h4 className="monitor-sessions-title small">{t("monitor.lost_title")}</h4>
               <ul className="monitor-rows">
-                {lostRows.map(({ id: taskId, lost: l, state }) => (
-                  <li key={`${l.id}-${l.found}`} className="monitor-row not-started">
-                    <span className="monitor-row-text">
-                      <MonitorTaskId id={taskId} tasks={tasks} onOpenTask={onOpenTask} />
-                      <span className="muted"> · {monitorAgentName(l.agent, t)}</span>
-                      <span className="monitor-stalled small">
-                        {" · "}
-                        {l.quota
-                          ? l.resets
-                            ? t("monitor.lost_quota_at", { resets: l.resets })
-                            : t("monitor.lost_quota")
-                          : t("monitor.lost_no_beat")}
+                {lostRows.map(({ id: taskId, lost: l, state }) => {
+                  // A row whose task left the dispatchable state says what the task is now and can
+                  // be dismissed with the × (A03-chess597); a still-dispatchable given-up one keeps
+                  // its Requeue button and shows no × — the person decides that one.
+                  // A became row says what the task is now and takes the ×; it shows no Requeue
+                  // status either: a task this run no longer dispatches is the person's to settle.
+                  const task = tasks.find((x) => x.id === taskId);
+                  const note =
+                    (state === "became" ? null : requeue.status(l.id, dayTimeText(l.found, now))) ??
+                    t(state === "became" ? "monitor.lost_became" : `monitor.lost_${state}`, {
+                      time: dayTimeText(l.found, now),
+                      state: task ? t(becameNote(task)) : "",
+                    });
+                  return (
+                    <li key={`${l.id}-${l.found}`} className="monitor-row not-started">
+                      <span className="monitor-row-text">
+                        <MonitorTaskId id={taskId} tasks={tasks} onOpenTask={onOpenTask} />
+                        <span className="muted"> · {monitorAgentName(l.agent, t)}</span>
+                        <span className="monitor-stalled small">
+                          {" · "}
+                          {l.quota
+                            ? l.resets
+                              ? t("monitor.lost_quota_at", { resets: l.resets })
+                              : t("monitor.lost_quota")
+                            : t("monitor.lost_no_beat")}
+                        </span>
+                        <span className="muted small"> · {note}</span>
                       </span>
-                      <span className="muted small"> · {requeue.status(l.id, dayTimeText(l.found, now)) ?? t(`monitor.lost_${state}`, { time: dayTimeText(l.found, now) })}</span>
-                    </span>
-                  </li>
-                ))}
+                      {lostDismissable(state) && (
+                        <button
+                          type="button"
+                          className="link monitor-lost-dismiss"
+                          aria-label={t("monitor.lost_dismiss")}
+                          title={t("monitor.lost_dismiss")}
+                          onClick={() => monitor.dismissLost(run, taskId, l.found)}
+                        >
+                          ×
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}

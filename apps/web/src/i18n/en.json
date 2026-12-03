@@ -1456,6 +1456,8 @@
   "monitor.lost_quota_at": "lost after its quota ran out, back {resets}; its slot is free",
   "monitor.lost_waiting": "found at {time}; waiting for a new session to take it over on its branch",
   "monitor.lost_given_up": "found at {time}; it failed several times, so this run gives it out no more",
+  "monitor.lost_became": "found at {time}; the task is now: {state}",
+  "monitor.lost_dismiss": "Remove this notice (the task itself is untouched)",
   "monitor.requeue_stopped": "Its sessions failed several times; this run is no longer dispatching it.",
   "monitor.requeue_unavailable": "The task is currently unavailable for dispatch.",
   "monitor.requeue_found": "found at {time}",

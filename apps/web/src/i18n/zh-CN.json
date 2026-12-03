@@ -1456,6 +1456,8 @@
   "monitor.lost_quota_at": "额度用完后失联，{resets} 恢复；名额已让出",
   "monitor.lost_waiting": "{time} 发现；等新会话在原分支上接手",
   "monitor.lost_given_up": "{time} 发现；多次没能做下去，这次监测不再派发",
+  "monitor.lost_became": "{time} 发现；任务现在的状态：{state}",
+  "monitor.lost_dismiss": "消除这条提示（任务本身不变）",
   "monitor.requeue_stopped": "会话多次没能继续，这次监测不再派发。",
   "monitor.requeue_unavailable": "任务当前不可派发。",
   "monitor.requeue_found": "{time} 发现",
