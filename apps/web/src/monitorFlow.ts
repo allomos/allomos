@@ -721,8 +721,9 @@ export type Attention =
 
 /** What a "became" lost row says instead of waiting for a takeover (A03-chess597): the task's
  * own latest state, as the panel names it (blocked when an open blocker stands, as elsewhere),
- * checked against the tasks in memory at render time — never a claim about what the run does. */
-export function becameNote(task: Pick<Task, "state" | "open_blockers">): string {
+ * checked against the tasks in memory at render time — never a claim about what the run does.
+ * A `state.*` i18n key, kept as its literal union so the panel can pass it to `t` directly. */
+export function becameNote(task: Pick<Task, "state" | "open_blockers">): `state.${Task["state"] | "blocked"}` {
   return `state.${task.open_blockers?.length ? "blocked" : task.state}`;
 }
 
