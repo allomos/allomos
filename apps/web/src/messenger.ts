@@ -20,6 +20,9 @@ import type { CodeChanges } from "./evidenceFlow";
 /** What a running monitor can be asked (Task-A03-cow112), as `alm monitor` leaves it. */
 export type MonitorRequest =
   | { action: "requeue"; id: string }
+  /** Remove one lost-session notice from the run's record (A03-chess597); the task itself is
+   * untouched, and the same task going lost again is a new notice. */
+  | { action: "dismiss_lost"; id: string; found: number }
   | { action: "check" }
   | { action: "stop" }
   | { action: "undo_stop" }

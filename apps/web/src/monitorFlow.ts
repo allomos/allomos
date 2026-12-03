@@ -701,11 +701,14 @@ function willDispatchAgain(run: Run, task: Task): boolean {
   });
 }
 
-/** What became of a lost session's task (A03-husky861, A03-fence371): the run gave it up after
- * several failures, or it waits to be given out again (its agent's quota may first have to come
- * back). A task a session of this run works now shows that session's row instead, never a lost
- * one. */
-export type LostState = "waiting" | "given_up";
+/** What became of a lost session's task (A03-husky861, A03-fence371, A03-chess597): it waits to
+ * be given out again (its agent's quota may first have to come back), the run gave it up after
+ * several failures, or the task is no longer dispatchable — taken over, ended, dropped, waiting
+ * on the person, back in the backlog: the row keeps showing and says what the task is now
+ * (`became`, checked against the tasks in memory at render time, A03-chess597), until the
+ * person dismisses it. A task a session of this run works now shows that session's row instead,
+ * never a lost one. */
+export type LostState = "waiting" | "given_up" | "became";
 
 /** One notice a task that still needs the person gets in the panel (A03-fence371): the run's
  * newest entry for it — a session lost (A03-husky861), or one that did not start
@@ -725,19 +728,28 @@ function newestByTask<T extends { id: string; found: number }>(entries: T[], id:
 }
 
 /** The panel's notices for tasks that still need attention, newest first and each task once:
- * where both kinds list one task, the later-found one shows and the other clears; tasks ended,
- * dropped, confirmed gone, claimed by another session, or worked by this run now show nothing
- * here (A03-fence371, reusing A03-craft961's and A03-throne493's validity rules). */
+ * where both kinds list one task, the later-found one shows and the other clears; tasks
+ * confirmed gone, or worked by this run now show nothing here (A03-fence371, reusing
+ * A03-craft961's and A03-throne493's validity rules). A lost row keeps showing after the task
+ * left the dispatchable state, and says so with `state: "became"` (A03-chess597 — the row
+ * checks the task in memory at render time and never claims a takeover is still awaited); a
+ * not-started row shows only while the task can still be given out (A03-throne493). */
 export function attentionShown(run: Run, tasks: Task[], now: number, lostAfterMinutes = 30): Attention[] {
   const ids = [...new Set([...run.lost, ...run.notStarted].map((n) => n.id))].filter((id) => !run.working.some((w) => w.id === id));
   const out: Attention[] = [];
   for (const id of ids) {
     const task = tasks.find((t) => t.id === id);
-    if (!task || !isDispatchable(task, now, lostAfterMinutes)) continue;
+    if (!task) continue;
+    const dispatchable = isDispatchable(task, now, lostAfterMinutes);
     const lost = newestByTask(run.lost, id);
-    const notStarted = newestByTask(run.notStarted, id);
+    const notStarted = dispatchable ? newestByTask(run.notStarted, id) : null;
     if (lost && (!notStarted || lost.found >= notStarted.found)) {
-      out.push({ kind: "lost", id, lost, state: run.givenUp.includes(id) ? "given_up" : "waiting" });
+      const state: LostState = !dispatchable
+        ? "became"
+        : run.givenUp.includes(id)
+          ? "given_up"
+          : "waiting";
+      out.push({ kind: "lost", id, lost, state });
     } else if (notStarted) {
       const state: NotStartedState = run.givenUp.includes(id) ? "given_up" : willDispatchAgain(run, task) ? "again" : "not_again";
       out.push({ kind: "not_started", id, item: notStarted, state });

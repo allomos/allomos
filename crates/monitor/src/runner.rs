@@ -206,6 +206,9 @@ impl Loop {
             Request::Requeue { id } => {
                 run.requeue(&id);
             }
+            Request::DismissLost { id, found } => {
+                run.dismiss_lost(&id, found);
+            }
             Request::StopNow => self.stop_now = true,
             Request::Stop => run.stopping = true,
             Request::UndoStop => run.stopping = false,

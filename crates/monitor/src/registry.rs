@@ -207,6 +207,10 @@ pub enum Request {
     Check,
     /// Retry one task this run gave up; normal dispatch rules still apply.
     Requeue { id: String },
+    /// Remove one lost-session notice (A03-chess597): the run's record for task `id` found at
+    /// `found`. It changes nothing about the task; the same task going lost again is a new
+    /// record with a new `found`.
+    DismissLost { id: String, found: i64 },
     /// Start no new session; the run ends once the sessions at work have finished.
     Stop,
     /// Take back a stop while sessions are still at work.

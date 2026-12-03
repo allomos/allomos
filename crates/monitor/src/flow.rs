@@ -322,6 +322,15 @@ impl Run {
         true
     }
 
+    /// Remove the lost-session notice for task `id` found at `found` (A03-chess597): the person
+    /// cleared it from the panel. Nothing else changes: the task keeps its state, holder and
+    /// branch. The same task going lost again is a new record, with a new `found`, and shows.
+    pub fn dismiss_lost(&mut self, id: &str, found: i64) -> bool {
+        let before = self.lost.len();
+        self.lost.retain(|l| !(l.id == id && l.found == found));
+        self.lost.len() != before
+    }
+
     /// One more failure of `id`'s sessions; at [`MAX_FAILURES`] the task is given up.
     fn failed(&mut self, id: &str) {
         // Stop counting this attempt in the panel, keeping any earlier dispatches.
