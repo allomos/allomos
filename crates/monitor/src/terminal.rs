@@ -399,7 +399,7 @@ fi\n",
 const REQUEST_VAR: &str = "allomos_request";
 /// How a terminal agent's command takes the request on macOS: the start script's variable
 /// ([`start_script`]), quoted, so it reaches the agent as one argument, whatever it holds.
-const REQUEST_ARG: &str = "\"$allomos_request\"";
+pub const REQUEST_ARG: &str = "\"$allomos_request\"";
 /// What the window says when the request cannot be read (the agent is not started).
 const START_FAILED: &str = "Allomos could not read the request, so the agent was not started. \
 Nothing was sent; open it again from Allomos.";

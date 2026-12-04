@@ -11,12 +11,12 @@ use serde::Serialize;
 
 // Starting terminal agents moved to the monitor crate, shared with `alm monitor` (Task-A03-cow112).
 use allomos_monitor::flow::Choice;
+use allomos_monitor::terminal::{
+    REQUEST_ARG, ask_failed, find_magpie_claude, find_tool, home, name, open_terminal,
+    powershell_script, session_command_with_quiet, tool_dirs, workspace_dirs,
+};
 pub use allomos_monitor::terminal::{
     applescript_string, command, new_console, powershell_quote, shell_quote,
-};
-use allomos_monitor::terminal::{
-    ask_failed, find_magpie_claude, find_tool, home, name, open_terminal, powershell_script,
-    session_command_with_quiet, tool_dirs, workspace_dirs,
 };
 
 /// One agent the person can ask.
@@ -251,14 +251,19 @@ pub fn find_agents() -> Vec<Agent> {
     agents
 }
 
-/// How a terminal agent is asked (Task-A03-marina834). On macOS every one is `sent`: a short line
-/// starts the shared start script, which gives it the request at once; Claude Code no longer goes
-/// through its `claude-cli://` link, whose Base64 command line Terminal typed and cut off at 1024
-/// bytes. On Windows, as before: Claude Code by its link when one is registered, otherwise paste.
+/// How a terminal agent is asked when the person opens it (Task-A03-marina834, Task-A03-fair193).
+/// On macOS a short line starts the shared start script (never the `claude-cli://` link, whose
+/// Base64 command line Terminal typed and cut off at 1024 bytes). Claude Code, Codex and
+/// Antigravity are then `paste`, as on Windows: they start without the request, which waits on the
+/// clipboard for the person; Magpie Claude is still `sent` it at once. On Windows, as before:
+/// Claude Code by its link when one is registered, Antigravity's `agy` is sent it on its command
+/// line (approver, 2026-11-09), the others paste. Automatic monitoring is not asked through here.
 fn terminal_how(id: &str, macos: bool, claude_link: bool) -> &'static str {
     match (macos, id) {
-        (true, _) => "sent",
+        (true, "claude_magpie_cli") => "sent",
+        (true, _) => "paste",
         (false, "claude_cli") if claude_link => "link",
+        (false, "antigravity_cli") => "sent",
         _ => "paste",
     }
 }
@@ -362,7 +367,8 @@ pub fn copy_text(text: &str) -> Result<(), Problem> {
 }
 
 /// Open one agent in `project` with `request`: through its link, or in a new terminal window that
-/// is given the request at once (macOS, Task-A03-marina834) or has it on the clipboard (Windows). Either way the agent is pointed at the app's own `alm`
+/// is given the request at once (macOS, Task-A03-marina834) or has it on the clipboard (Windows,
+/// and on macOS too but for Magpie Claude, Task-A03-fair193). Either way the agent is pointed at the app's own `alm`
 /// (Task-A03-16). Antigravity in a terminal also adds the taskbag at `taskbag` and its other
 /// project folders to its workspace (Task-A03-latch882).
 pub fn ask(agent: &Agent, project: &Path, taskbag: &Path, request: &str) -> Result<(), Problem> {
@@ -419,6 +425,13 @@ pub fn ask_with_terminal(
         // or starts in `auto` without `--add-dir` in quiet mode, like the monitor.
         let program = session_program(id, taskbag, project, quiet)
             .ok_or_else(|| ask_failed(id, "no way to open it"))?;
+        if terminal_how(id, true, false) == "paste" {
+            // Claude Code, Codex, Antigravity (Task-A03-fair193): started without the request;
+            // the request goes on the clipboard, read back, for the person to paste and send.
+            copy_text(request)?;
+            let tab = open_terminal(id, project, "", without_request(&program), alm_dir, true)?;
+            return Ok(tab.filter(|_| track_claude));
+        }
         let tab = open_terminal(id, project, request, &program, alm_dir, true)?;
         return Ok(tab.filter(|_| track_claude));
     }
@@ -452,6 +465,17 @@ fn is_terminal_agent(id: &str) -> bool {
         id,
         "claude_cli" | "claude_magpie_cli" | "codex_cli" | "antigravity_cli"
     )
+}
+
+/// `program` without the start script's request argument (and Claude Code's `--` or `agy`'s `-i`
+/// before it), so the agent starts with nothing to do (Task-A03-fair193).
+fn without_request(program: &str) -> &str {
+    let rest = program
+        .strip_suffix(REQUEST_ARG)
+        .unwrap_or(program)
+        .trim_end();
+    let rest = rest.strip_suffix(" --").unwrap_or(rest);
+    rest.strip_suffix(" -i").unwrap_or(rest).trim_end()
 }
 
 /// The macOS command line an app-launched terminal agent gets: the monitor's own builder with the
@@ -627,26 +651,55 @@ mod tests {
         assert_eq!(link("codex_cli", p, "x"), None);
     }
 
-    /// Task-A03-marina834: on macOS every terminal agent is given the request at once, Claude Code
-    /// too, even with its `claude-cli://` link registered; Windows is as before.
+    /// Task-A03-fair193: opened by the person on macOS, Claude Code, Codex and Antigravity are
+    /// `paste` (even with Claude Code's `claude-cli://` link registered), Magpie Claude is still
+    /// `sent`; Windows is as before, Antigravity's `agy` being sent its request there.
     #[test]
-    fn terminal_agents_are_sent_the_request_on_macos_and_windows_is_unchanged() {
-        for id in [
-            "claude_cli",
-            "claude_magpie_cli",
-            "codex_cli",
-            "antigravity_cli",
-        ] {
-            assert_eq!(terminal_how(id, true, true), "sent");
-            assert_eq!(terminal_how(id, true, false), "sent");
+    fn manual_terminal_agents_paste_on_macos_and_windows_is_unchanged() {
+        for id in ["claude_cli", "codex_cli", "antigravity_cli"] {
+            assert_eq!(terminal_how(id, true, true), "paste");
+            assert_eq!(terminal_how(id, true, false), "paste");
         }
+        assert_eq!(terminal_how("claude_magpie_cli", true, false), "sent");
         assert_eq!(terminal_how("claude_cli", false, true), "link");
         assert_eq!(terminal_how("claude_cli", false, false), "paste");
         assert_eq!(terminal_how("claude_magpie_cli", false, true), "paste");
         assert_eq!(terminal_how("codex_cli", false, true), "paste");
-        assert_eq!(terminal_how("antigravity_cli", false, false), "paste");
+        assert_eq!(terminal_how("antigravity_cli", false, false), "sent");
         assert!(is_terminal_agent("claude_cli") && !is_terminal_agent("claude_app"));
         assert!(is_terminal_agent("claude_magpie_cli") && !is_terminal_agent("claude_magpie_app"));
+    }
+
+    /// Task-A03-fair193: a manual Claude Code, Codex or Antigravity on macOS starts from the same
+    /// short start line with no request: its command loses the request argument (and the `--` or
+    /// `-i` before it) and nothing else; the monitor's command still carries the request.
+    #[test]
+    fn manual_terminal_agents_on_macos_start_without_the_request() {
+        let taskbag = Path::new("/p/.allomos/taskbag");
+        let project = Path::new("/p");
+        for (id, start) in [
+            ("claude_cli", "claude "),
+            ("codex_cli", "codex "),
+            ("antigravity_cli", "agy "),
+        ] {
+            for quiet in [false, true] {
+                let monitor = session_program(id, taskbag, project, quiet).unwrap();
+                assert!(monitor.ends_with(REQUEST_ARG), "{monitor}");
+                let manual = without_request(&monitor);
+                assert!(!manual.contains("allomos_request"), "{manual}");
+                assert!(manual.starts_with(start), "{manual}");
+                assert!(
+                    !manual.ends_with("--") && !manual.ends_with(" -i"),
+                    "{manual}"
+                );
+                let kept = monitor.strip_suffix(REQUEST_ARG).unwrap().trim_end();
+                assert!(
+                    kept.starts_with(manual),
+                    "only the tail goes: {kept} / {manual}"
+                );
+                assert!(kept.len() - manual.len() <= 3, "{kept} / {manual}");
+            }
+        }
     }
 
     /// Task-A03-marina834, A03-lava982: the app's terminal commands are the monitor's normal-mode

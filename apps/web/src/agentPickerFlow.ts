@@ -58,13 +58,14 @@ export function primaryDoes(choice: Choice | null): "open" | "done" {
 }
 
 /** How the request reaches the tool chosen: `sent` (a terminal opens and the agent is given it at
- * once, so nothing is pasted: every terminal agent on macOS, Task-A03-marina834, and Antigravity's
- * `agy` everywhere, approver 2026-11-09), `paste` (a terminal
- * opens and the person pastes it), or `typed` (the app opens the agent with the request typed in,
- * or no tool was chosen). The dialogs' "opened …" messages follow this. */
+ * once, so nothing is pasted: Magpie Claude on macOS, and Antigravity's `agy` on Windows, approver
+ * 2026-11-09), `paste` (a terminal opens and the person pastes it: every other terminal agent,
+ * on macOS too since Task-A03-fair193), or `typed` (the app opens the agent with the request typed
+ * in, or no tool was chosen). The app says which (`how`); the dialogs' "opened …" messages follow
+ * this. */
 export type RequestWay = "sent" | "paste" | "typed";
 
 export function requestWay(tool: Pick<Agent, "id" | "how"> | null | undefined): RequestWay {
-  if (tool?.how === "sent" || tool?.id === "antigravity_cli") return "sent";
+  if (tool?.how === "sent") return "sent";
   return tool?.how === "paste" ? "paste" : "typed";
 }

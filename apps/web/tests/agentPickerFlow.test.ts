@@ -58,12 +58,13 @@ test("choosing a group keeps the tool last chosen in it", () => {
   assert.equal(groupOf(null), null);
 });
 
-test("the request is sent at once for Antigravity, pasted for other terminals, typed in for apps", () => {
-  assert.equal(requestWay({ id: "antigravity_cli", how: "paste" }), "sent");
+test("the request follows the app's way: sent, pasted for terminals, typed in for apps", () => {
+  // Task-A03-fair193: the app says how; on Windows it reports Antigravity's `agy` as `sent`, on
+  // macOS Claude Code, Codex and Antigravity as `paste`, Magpie Claude as `sent`.
+  assert.equal(requestWay({ id: "antigravity_cli", how: "sent" }), "sent");
+  assert.equal(requestWay({ id: "antigravity_cli", how: "paste" }), "paste");
   assert.equal(requestWay(agent("codex_cli")), "paste");
-  // Task-A03-marina834: on macOS the app reports the terminal agents as `sent`; Windows still pastes.
-  assert.equal(requestWay({ id: "claude_cli", how: "sent" }), "sent");
-  assert.equal(requestWay({ id: "codex_cli", how: "sent" }), "sent");
+  assert.equal(requestWay({ id: "claude_magpie_cli", how: "sent" }), "sent");
   assert.equal(requestWay({ id: "claude_cli", how: "paste" }), "paste");
   assert.equal(requestWay({ id: "codex_cli", how: "paste" }), "paste");
   assert.equal(requestWay(agent("claude_cli")), "paste");
