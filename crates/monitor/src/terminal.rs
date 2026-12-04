@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
+pub use crate::console::new_console;
 use crate::flow::Choice;
 use crate::permissions::{
     ClaudeEnv, add_dirs, antigravity_quiet_settings_arg, claude_permission_args,
@@ -906,32 +907,22 @@ pub fn start_session(
             id, project, found, &file, session_id, alm_dir, config, quiet, dirs, taskbag, choice,
             None,
         );
-        return new_console("powershell.exe")
-            .args(["-NoExit", "-NoLogo", "-Command", &script])
-            .spawn()
-            .map(|_| None)
-            .map_err(|e| {
-                let _ = std::fs::remove_file(&file);
-                ask_failed(id, e)
+        // A console of its own, not the monitor's log (Task-A03-fig113).
+        let opened =
+            private_temp_file("allomos-session", "ps1", script.as_bytes()).and_then(|start| {
+                crate::console::open_powershell_window(&start).inspect_err(|_| {
+                    let _ = std::fs::remove_file(&start);
+                })
             });
+        return opened.map(|()| None).map_err(|e| {
+            let _ = std::fs::remove_file(&file);
+            ask_failed(id, e)
+        });
     }
     // The new tab's window and terminal device are kept, to close that tab once its task is done
     // (Task-A03-sierra014). The command goes through a script file: typed into the window, a long
     // one is cut off (Task-A03-golf005, [`start_script`]).
     open_terminal(id, project, request, &program, alm_dir, false)
-}
-
-/// A program started in a console window of its own, for the person to use (Windows).
-pub fn new_console(program: &str) -> Command {
-    #[allow(unused_mut)]
-    let mut command = Command::new(program);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-        command.creation_flags(CREATE_NEW_CONSOLE);
-    }
-    command
 }
 
 /// Magpie Claude (terminal): `claude-magpie` launcher if present, otherwise `magpie` when

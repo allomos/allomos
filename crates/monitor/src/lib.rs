@@ -6,6 +6,7 @@
 
 pub mod accounts;
 pub mod confirm;
+pub mod console;
 pub mod flow;
 pub mod notify;
 pub mod permissions;
