@@ -50,6 +50,13 @@ So FlipHopper's **"Start in agent"** can use each agent's own non-interactive st
 - **Claude Code:** the `claude-cli://` link does it: macOS reuses the terminal of the last interactive session (Terminal.app, iTerm2, Ghostty, kitty, Alacritty, WezTerm); Windows prefers Windows Terminal, then PowerShell, then `cmd.exe` [C4].
 - **Codex:** the `codex://threads/<id>` link opens the desktop app [X3]. To open a terminal instead, FlipHopper must start one itself; on macOS the standard ways are `open -a Terminal <script>.command` or AppleScript `tell application "Terminal" to do script "…"`, and on Windows `wt.exe` or `start`. *Not checked against vendor documentation in this card.*
 
+## Windows: the Claude desktop app's link (checked 2026-12-04, task A03-market139)
+
+On the Windows 11 test VM, with the Claude app installed from the Store (MSIX):
+
+- **Finding the app.** A Store app registers `claude:` through its package (an `AppX…` ProgId) and leaves no `HKCR\claude\shell\open\command`, so reading the registry finds nothing. Asking Windows for the protocol's app (`AssocQueryStringW` with `ASSOCF_IS_PROTOCOL`, `ASSOCSTR_FRIENDLYAPPNAME`) finds it and gives the name `Claude`. **Verified locally.**
+- **Folder and request.** `claude://code/new?folder=…&q=…`, opened the way Allomos opens it (`rundll32 url.dll,FileProtocolHandler`), fills in the whole request (about 2,900 bytes, Chinese, 32 lines, last line intact) and passes the folder. For a folder the app has not been told to trust, it first asks **"Trust this workspace?"** and shows the path; the folder is selected only after **Trust workspace**. This is the app's own safety question, not a lost parameter; Allomos cannot answer it for the person, and its picker already says so. **Verified locally.**
+
 ## What this means for decision 0005
 
 - **Start in agent (Iteration 8):**
