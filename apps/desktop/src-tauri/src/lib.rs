@@ -20,6 +20,7 @@ mod heartbeat_hook;
 mod heartbeat_settings;
 mod lan;
 mod lan_commands;
+mod link_handler;
 mod menu;
 mod monitor_loop;
 mod monitor_menu;

@@ -176,10 +176,11 @@ fn program_name(command_line: &str) -> Option<String> {
 }
 
 /// The app that opens `scheme://` links, by name: on macOS from the Applications folders, on
-/// Windows from the registry.
+/// Windows from the system's association (Store / MSIX apps too, Task-A03-market139), else the
+/// registry's command line.
 fn link_app(scheme: &str, home: &Path) -> Option<String> {
     if cfg!(windows) {
-        registered_app(scheme)
+        crate::link_handler::protocol_app_name(scheme).or_else(|| registered_app(scheme))
     } else {
         let apps = [PathBuf::from("/Applications"), home.join("Applications")];
         find_app(scheme, &apps).map(|app| app_name(&app))
