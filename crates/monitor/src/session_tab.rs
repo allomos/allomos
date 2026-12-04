@@ -403,6 +403,34 @@ pub fn at_work(tab: &SessionTab, secs: i64) -> bool {
     }
 }
 
+/// Seconds since the tab's output last moved (its terminal device's modification time); none when
+/// it cannot be told (the device is gone, or this is not macOS). The idle check of a session
+/// stopped mid-turn starts here, because it costs no AppleScript call (Task-A03-fleet100).
+pub fn output_age_secs(tab: &SessionTab) -> Option<u64> {
+    #[cfg(target_os = "macos")]
+    {
+        modified_at(&tab.tty)
+            .and_then(|at| SystemTime::now().duration_since(at).ok())
+            .map(|age| age.as_secs())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = tab;
+        None
+    }
+}
+
+/// Whether something besides the shell runs in the tab; none when the tab is gone.
+#[cfg(target_os = "macos")]
+pub fn is_busy(tab: &SessionTab) -> Option<bool> {
+    busy(tab)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_busy(_tab: &SessionTab) -> Option<bool> {
+    None
+}
+
 /// What the tab shows now (Terminal's `contents`), to read why a session did not start
 /// (A03-otter944); none when the tab is gone or this is not macOS.
 pub fn text_of(tab: &SessionTab) -> Option<String> {
@@ -417,6 +445,20 @@ pub fn text_of(tab: &SessionTab) -> Option<String> {
     {
         let _ = tab;
         None
+    }
+}
+
+/// Text typed into the tab, followed by Return (Terminal's `do script … in`), the way the exit
+/// command is typed. True when it went in (Task-A03-fleet100).
+pub fn type_line(tab: &SessionTab, text: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        type_in(tab, text).is_some()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (tab, text);
+        false
     }
 }
 

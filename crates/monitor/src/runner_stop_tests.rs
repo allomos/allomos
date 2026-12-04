@@ -55,6 +55,7 @@ fn waiting_can_exit_without_touching_agents_tasks_or_other_runs() {
             prior: None,
             prior_session: None,
             awaiting_approval: None,
+            nudged: None,
         });
         let options = Options {
             taskbag: root.clone(),

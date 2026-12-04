@@ -80,6 +80,12 @@ pub struct Working {
     /// waits (it sends no heartbeat), and its task stays its own, so no other session is given it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub awaiting_approval: Option<i64>,
+    /// When (ms) the run last typed a "continue" into this session's tab to wake it (Task-
+    /// A03-fleet100): once per idle episode, so a session quiet again without ever printing is
+    /// left to the heartbeat rules. Cleared when its tab prints again. It saves nothing from
+    /// going lost. None when this episode has not been woken (or on a platform that cannot).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nudged: Option<i64>,
 }
 
 /// A session the run stopped following because its task went lost while it held it
@@ -718,6 +724,7 @@ impl Run {
                 .as_ref()
                 .and_then(|_| present_session(task).and_then(|s| s.id.clone())),
             awaiting_approval: None,
+            nudged: None,
         });
         self.checked = now;
     }
@@ -739,6 +746,20 @@ impl Run {
         let began = w.awaiting_approval.is_none() && since.is_some();
         w.awaiting_approval = since;
         began
+    }
+
+    /// Record that `id`'s tab was woken now (`Some(at)`, ms) or that its episode ended
+    /// (`None`, Task-A03-fleet100): the panel shows the line, and the run nudges at most once
+    /// per episode. True when that changed the record.
+    pub fn set_nudged(&mut self, id: &str, at: Option<i64>) -> bool {
+        let Some(w) = self.working.iter_mut().find(|w| w.id == id) else {
+            return false;
+        };
+        if w.nudged == at {
+            return false;
+        }
+        w.nudged = at;
+        true
     }
 
     /// `id`'s tab is closed (A03-table574): the run forgets it, so no mark on its device (now

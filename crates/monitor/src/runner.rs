@@ -406,6 +406,85 @@ impl Loop {
         began
     }
 
+    /// Sessions stopped mid-turn (Task-A03-fleet100, macOS only): once a tab's output has been
+    /// quiet past the limit while its agent still runs, the monitor reads the tab and — only when
+    /// it recognises the agent's own empty input prompt — types one "continue" line into it, once
+    /// per episode. A permission prompt, a menu or any unrecognised screen is never typed into;
+    /// those sessions follow the heartbeat rules as before. A session whose tab prints again ends
+    /// its episode and may be woken once more later. The tab's screen is read again just before
+    /// sending: the monitor never types on a screen it has not seen at that moment.
+    fn wake_idle(&mut self, tasks: &[Task]) {
+        if !crate::nudge::supported() {
+            return;
+        }
+        let now = now_ms();
+        // Ids first: the run cannot stay borrowed while the tabs are asked.
+        let ids: Vec<String> = self
+            .record
+            .run
+            .working
+            .iter()
+            .filter(|w| crate::nudge::still_ours(w, tasks))
+            .map(|w| w.id.clone())
+            .collect();
+        for id in ids {
+            let Some(w) = self.record.run.working.iter().find(|w| w.id == id) else {
+                continue;
+            };
+            let Some(tab) = w.tab.clone() else {
+                continue;
+            };
+            let (agent, nudged) = (w.agent.clone(), w.nudged);
+            // The cheap check first: a tab whose output is moving costs one `stat`. A tab the
+            // run already woke is left to the heartbeat rules with no further reads.
+            let Some(quiet_secs) = session_tab::output_age_secs(&tab) else {
+                continue;
+            };
+            let peek = if quiet_secs < crate::nudge::QUIET.as_secs() {
+                crate::nudge::Peek {
+                    agent,
+                    quiet_secs,
+                    running: None,
+                    text: None,
+                }
+            } else if nudged.is_some() {
+                continue; // woken once already this episode: the beat rules take it over
+            } else {
+                crate::nudge::Peek {
+                    agent,
+                    quiet_secs,
+                    running: Some(session_tab::is_busy(&tab) == Some(true)),
+                    text: session_tab::text_of(&tab),
+                }
+            };
+            match crate::nudge::decide(&peek, nudged) {
+                crate::nudge::Action::Nudge => {
+                    // Read the screen once more at the moment of sending (做法 B).
+                    let safe = session_tab::is_busy(&tab) == Some(true)
+                        && session_tab::text_of(&tab).is_some_and(|text| {
+                            crate::nudge::at_empty_prompt_for(&peek.agent, &text)
+                        });
+                    if !safe {
+                        continue;
+                    }
+                    let word = crate::nudge::nudge_text(&self.record.language);
+                    if session_tab::type_line(&tab, word) {
+                        self.record.run.set_nudged(&id, Some(now));
+                        log(&format!(
+                            "{id}: its tab sat quiet at its prompt for {} s; typed “{word}” into it",
+                            peek.quiet_secs
+                        ));
+                    }
+                }
+                crate::nudge::Action::Clear => {
+                    // Its tab prints again: the episode is over; a later stop may be woken.
+                    self.record.run.set_nudged(&id, None);
+                }
+                crate::nudge::Action::Wait => {}
+            }
+        }
+    }
+
     fn lost(&mut self, gone: Vec<Working>, now: i64) {
         for w in gone {
             let used = w
@@ -598,6 +677,9 @@ impl Loop {
         let before = self.record.run.clone();
         // Quiet Antigravity sessions at a confirmation free their slots first (Task-A03-candle790).
         let waiting = self.look_at_prompts();
+        // Sessions stopped mid-turn at their empty prompt get one "continue" typed into the tab
+        // before the heartbeat rules hand them over (Task-A03-fleet100, macOS only).
+        self.wake_idle(&bag.tasks);
         // Sessions that never claimed their task did not start (A03-otter944).
         let gone = self.record.run.unclaimed(&bag.tasks, now);
         let gone_any = !gone.is_empty();
