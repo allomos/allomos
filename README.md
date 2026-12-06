@@ -17,9 +17,13 @@ Your AI agent or account hits its usage limit, and you have to switch. A teammat
 
 > **Status: early development.** v0.1, the macOS local tracker, is done; v0.2 (macOS and Windows, editing in the app) is in progress. Features below marked *(planned)* are not built yet.
 
+## Built entirely by AI agents
+
+Allomos is open source (MIT) and built by AI coding agents: since 2026-09-27, about 1,670 commits and 90 releases. The code, tests, documentation and this website were written by Claude Code, Codex and Antigravity, and every task and handoff lives in Allomos's own taskbag. One person, the approver, sets the direction, answers questions, approves anything that leaves the machine and checks the results by hand.
+
 ## The problem: vibe coding leaves its history in a hundred chats
 
-A project moves through many sessions: Claude Code, Codex, several accounts, several people. A quota can end a session without warning, and the next one starts cold. What was decided lives in old conversations; the project's state lives in hand-kept Markdown and in people's heads. In one real multi-agent migration project (September 2026):
+A project moves through many sessions: Claude Code, Codex, several accounts, several people. A quota can end a session without warning, and the next one starts cold. What was decided lives in old conversations; the project's state lives in hand-kept Markdown and in people's heads. In the author's own multi-agent migration project (September 2026):
 
 - **185 KB** of handoff notes that each new session re-read to resume;
 - **6** places where one card's status was copied by hand;
@@ -106,13 +110,21 @@ Your data stays local unless you choose to share it.
 | Later | v0.8 start and open agents · v0.9 phone at home · v0.10 phone anywhere | switch · progress · skills |
 | Then | v0.13 cloud copy · v0.14 teams · v1.0 public release | switch |
 
-Allomos tracks its own development with Allomos.
+## Built with Allomos
+
+Allomos is built with Allomos. Its own taskbag holds sensitive details, so it stays private. These public projects were also built with Allomos and carry their real taskbags (`.allomos/taskbag/`), so you can see how the work went. Most recently updated first:
+
+| Project | What it is | Usable |
+| :--- | :--- | :--- |
+| [Tatakikun](https://github.com/allomos/tatakikun) | A macOS input method: English, Chinese and Japanese candidates side by side from one Latin-letter input | High |
+| [Ticker](https://github.com/allomos/ticker) | A stock watchlist web app with search, several lists and ticker details | Low |
+| [Tosstoss](https://github.com/allomos/tosstoss-public) | Send files between devices from the browser, on the same network or over the internet | Very high |
 
 ## For developers
 
 - Run the app from source: [docs/workflow/CODING_RULES.md § Running the app](docs/workflow/CODING_RULES.md#running-the-app).
 - Product plan: [docs/product/PLAN.md](docs/product/PLAN.md) · requirements: [docs/product/REQUIREMENTS.md](docs/product/REQUIREMENTS.md) · what Allomos is: [decision 0024](docs/decisions/0024-positioning-switching-not-tied-to-any-agent.md).
-- What is being worked on now, and the approver's open questions: [docs/TASK_BOARD.md](docs/TASK_BOARD.md). The full task list lives in Allomos's own taskbag, kept in a separate repository that is private for now. Maintainers with access clone it beside this one (`../allomos-taskbag`) and run `alm list --taskbag "../allomos-taskbag/.allomos/taskbag"`, or open this repository in the Allomos app.
+- What is being worked on now, and the approver's open questions: [docs/TASK_BOARD.md](docs/TASK_BOARD.md). The full task list lives in Allomos's own taskbag, kept in a separate private repository (see [Built with Allomos](#built-with-allomos)). Maintainers with access clone it beside this one (`../allomos-taskbag`) and run `alm list --taskbag "../allomos-taskbag/.allomos/taskbag"`, or open this repository in the Allomos app.
 - All documentation: [docs/README.md](docs/README.md). AI agents start at [AGENTS.md](AGENTS.md).
 
 ## License
