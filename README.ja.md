@@ -15,6 +15,10 @@ AI エージェントやアカウントの使用量が尽きて、別のもの�
 
 `ローカルアプリ` · `macOS · Windows` · `Claude Code · Codex` · `クラウド・任意`
 
+<img src="docs/images/readme/app-ja.png" alt="公開サンプルプロジェクト tosstoss を開いた「肩代」アプリ：イテレーションごとのタスクと、それぞれの状態・ラベル・リスク・担当者。" width="720">
+
+*公開サンプルプロジェクト [tosstoss](https://github.com/allomos/tosstoss-public) のタスクバッグを開いた「肩代」アプリ。*
+
 > **現状：開発の初期段階です。** v0.1（macOS のローカルなタスク管理）は完成し、v0.2（macOS と Windows、アプリでの編集）を進めています。以下で *（予定）* とある機能はまだできていません。
 
 ## すべて AI エージェントが開発

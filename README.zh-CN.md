@@ -15,6 +15,10 @@ AI 智能体或账号的额度用完了，不得不换一个；队友遇到棘�
 
 `本地应用` · `macOS · Windows` · `Claude Code · Codex` · `云端协作（可选）`
 
+<img src="docs/images/readme/app-zh-CN.png" alt="「换肩」应用打开公开样例项目 tosstoss：按迭代列出任务，每个任务有状态、标签、风险和持有者。" width="720">
+
+*「换肩」应用打开公开样例项目 [tosstoss](https://github.com/allomos/tosstoss-public) 的任务包。*
+
 > **现状：早期开发中。** v0.1（macOS 本地任务跟踪）已完成；v0.2（macOS 和 Windows、应用内编辑）正在进行。下文标有 *（计划中）* 的功能还没有做。
 
 ## 完全由 AI 代理开发

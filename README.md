@@ -15,6 +15,10 @@ Your AI agent or account hits its usage limit, and you have to switch. A teammat
 
 `Local app` · `macOS · Windows` · `Claude Code · Codex` · `Cloud · optional`
 
+<img src="docs/images/readme/app-en.png" alt="The Allomos app on the public sample project tosstoss: its tasks by iteration, each with its state, label, risk and holder." width="720">
+
+*The Allomos app with the taskbag of the public sample project [tosstoss](https://github.com/allomos/tosstoss-public).*
+
 > **Status: early development.** v0.1, the macOS local tracker, is done; v0.2 (macOS and Windows, editing in the app) is in progress. Features below marked *(planned)* are not built yet.
 
 ## Built entirely by AI agents
