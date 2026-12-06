@@ -4,13 +4,16 @@ import { fieldName } from "./historyFlow";
 import { useI18n } from "./i18n";
 import { AgentPicker, AGENT_KEY, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
+
+type SharingMessenger = Pick<WorkspaceMessenger, "appChanges" | "shareAppChanges" | "shareAppChangesRequest" | "copyText"> &
+  Pick<AgentMessenger, "findAgents" | "agentAccounts">;
 import type { Opened } from "./types";
 import { isProblem } from "./types";
 
 /** The summary follows the same taskbag reload as the task list; opening an agent never
  * clears it. Only the agent's explicit shared event does. */
-export function AppSharingNotice({ messenger, opened }: { messenger: Messenger; opened: Opened }) {
+export function AppSharingNotice({ messenger, opened }: { messenger: SharingMessenger; opened: Opened }) {
   const { t } = useI18n();
   const [asking, setAsking] = useState(false);
   const [app, setApp] = useState(opened.app_changes);
@@ -48,7 +51,7 @@ export function AppSharingNotice({ messenger, opened }: { messenger: Messenger; 
   </>;
 }
 
-function SharingDialog({ messenger, root, onClose }: { messenger: Messenger; root: string; onClose: () => void }) {
+function SharingDialog({ messenger, root, onClose }: { messenger: SharingMessenger; root: string; onClose: () => void }) {
   const { t, problem, language } = useI18n();
   const { agents, slow, choice, setChoice, tool } = useAgents(messenger);
   const [busy, setBusy] = useState(false);

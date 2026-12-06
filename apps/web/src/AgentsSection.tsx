@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { agentRows, rowText, type SectionFolder } from "./agentsSectionFlow";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, TaskbagMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 
 /** How often the section reads again: the instruction files are outside the taskbag, and an
@@ -17,7 +17,15 @@ const CHECK_MS = 4000;
 /** The last part of a path, for the one project folder's name. */
 const lastPart = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
-export function AgentsSection({ messenger, root, onSetUp }: { messenger: Messenger; root: string; onSetUp: (folder: string) => void }) {
+export function AgentsSection({
+  messenger,
+  root,
+  onSetUp,
+}: {
+  messenger: Pick<TaskbagMessenger, "projectFolders"> & Pick<AgentMessenger, "agentStatus" | "agentSetupOf">;
+  root: string;
+  onSetUp: (folder: string) => void;
+}) {
   const { t, problem } = useI18n();
   const [folders, setFolders] = useState<SectionFolder[] | null>(null);
   const [error, setError] = useState<string | null>(null);

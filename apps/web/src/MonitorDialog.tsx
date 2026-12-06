@@ -7,7 +7,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, MonitorMessenger, WorkspaceMessenger } from "./messengerPorts";
+
+type MonitorDialogMessenger = MonitorMessenger &
+  Pick<AgentMessenger, "findAgents" | "agentAccounts" | "addAgentAccount" | "runModesText"> &
+  Pick<WorkspaceMessenger, "pickFolder">;
 import { AGENT_KEY, useAgents } from "./AgentPicker";
 import type { Unavailable } from "./AgentPicker";
 import { MANUAL, foundGroups } from "./agentPickerFlow";
@@ -54,7 +58,7 @@ export function MonitorDialog({
   onSave,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: MonitorDialogMessenger;
   /** The taskbag, where a change to Codex's rules is recorded (Task-A03-pier032). */
   root: string;
   /** The taskbag as it is now: the Which tasks field's choices are counted from it, and only the
@@ -632,7 +636,7 @@ function AddAccount({
   onAdded,
   onCancel,
 }: {
-  messenger: Messenger;
+  messenger: MonitorDialogMessenger;
   agent: string;
   folder: string | undefined;
   suggested: string;

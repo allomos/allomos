@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import type { FolderInfo } from "./folderFlow";
 import { useI18n, type Key } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { TaskbagMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 
 export function ProjectFolders({
@@ -16,7 +16,8 @@ export function ProjectFolders({
   fileManagerKey,
   onChanged,
 }: {
-  messenger: Messenger;
+  messenger: Pick<TaskbagMessenger, "projectFolders"> &
+    Pick<WorkspaceMessenger, "pickFolder" | "bindFolder" | "renameFolder" | "locateFolder" | "unbindFolder" | "showFolderInFileManager">;
   root: string;
   fileManagerKey: Key;
   /** After a change: read the taskbag again (tasks may have changed). */

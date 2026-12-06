@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
 import { Markdown } from "./Markdown";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 import type { ConfirmRequest } from "./types";
 
@@ -18,7 +18,7 @@ export function ConfirmDialog({
   project,
   onCancelled,
 }: {
-  messenger: Messenger;
+  messenger: Pick<AgentMessenger, "confirmRequests" | "answerConfirm">;
   project: string;
   /** The person chose Cancel: the window says nothing changed and how to ask again. */
   onCancelled?: () => void;

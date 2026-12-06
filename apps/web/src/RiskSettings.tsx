@@ -6,11 +6,11 @@
 
 import { useEffect, useState } from "react";
 import { useI18n, type Key } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { ProjectSettingsMessenger } from "./messengerPorts";
 import { addRule, changeRule, removeRule, type RiskSettings } from "./riskFlow";
 import { isProblem } from "./types";
 
-export function RiskSection({ messenger, root }: { messenger: Messenger; root: string }) {
+export function RiskSection({ messenger, root }: { messenger: Pick<ProjectSettingsMessenger, "riskSettings" | "setRiskSettings">; root: string }) {
   const { t, problem } = useI18n();
   const [settings, setSettings] = useState<RiskSettings | null>(null);
   const [adding, setAdding] = useState("");
@@ -24,7 +24,7 @@ export function RiskSection({ messenger, root }: { messenger: Messenger; root: s
     // Read once when the section opens; the language only words an error.
   }, [messenger, root]);
 
-  const run = async (change: Parameters<Messenger["setRiskSettings"]>[1]) => {
+  const run = async (change: Parameters<ProjectSettingsMessenger["setRiskSettings"]>[1]) => {
     setBusy(true);
     setError(null);
     try {

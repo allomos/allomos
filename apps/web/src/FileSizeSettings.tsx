@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { ProjectSettingsMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 
 /** The settings as the desktop app sends them (apps/desktop/src-tauri/src/file_size_settings.rs). */
@@ -17,7 +17,7 @@ export interface FileSizeSettings {
   default_limit_lines: number;
 }
 
-export function FileSizeSection({ messenger, root }: { messenger: Messenger; root: string }) {
+export function FileSizeSection({ messenger, root }: { messenger: Pick<ProjectSettingsMessenger, "fileSizeSettings" | "setFileSizeSettings">; root: string }) {
   const { t, problem } = useI18n();
   const [settings, setSettings] = useState<FileSizeSettings | null>(null);
   const [limit, setLimit] = useState("");

@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 import type { InstructionFiles } from "./types";
 import { updateNotice } from "./versionFlow";
@@ -38,7 +38,7 @@ export function AgentsPanel({
   onProjectChange,
   onDone,
 }: {
-  messenger: Messenger;
+  messenger: AgentMessenger & Pick<WorkspaceMessenger, "pickFolder" | "copyText">;
   project: string;
   taskbag: string;
   /** The project folder was just chosen (the wizard's step 3): shown, without Change…. */

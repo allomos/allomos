@@ -4,13 +4,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { MonitorMessenger } from "./messengerPorts";
 import { listNotice, optionsFor } from "./agentModelsFlow";
 import type { ModelsRead, Picks } from "./agentModelsFlow";
 import type { TerminalAgent } from "./monitorFlow";
 
 /** The list: read once when the dialog opens; `refresh` reads it again. */
-export function useAgentModels(messenger: Messenger) {
+export function useAgentModels(messenger: Pick<MonitorMessenger, "agentModels">) {
   const [read, setRead] = useState<ModelsRead | null>(null);
   const [reading, setReading] = useState(true);
   const refresh = useCallback(() => {

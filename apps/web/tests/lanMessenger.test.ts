@@ -1,4 +1,4 @@
-// Tests for the companion's messenger (Task-A04-02-03). Run: npm --prefix apps/web test
+// Tests for the companion's messenger (Task-A04-02-03, Task-A04-husky259). Run: npm --prefix apps/web test
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { lanMessenger, type Lost } from "../src/lanMessenger.ts";
 
 const answer = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status }));
 
-test("it reads through the server with the device's token, and refuses what only the computer does", async () => {
+test("it reads through the server with the device's token, and exposes only cross-platform taskbag methods", async () => {
   const asked: { url: string; auth: string | null }[] = [];
   const lost: Lost[] = [];
   const m = lanMessenger(
@@ -19,11 +19,12 @@ test("it reads through the server with the device's token, and refuses what only
   );
   assert.equal(await m.taskbagStamp("/p/.allomos/taskbag"), "42");
   assert.deepEqual(asked, [{ url: "/api/stamp?root=%2Fp%2F.allomos%2Ftaskbag", auth: "Bearer tok" }]);
-  await assert.rejects(m.showInFileManager("/p"), { code: "companion_read_only" });
-  // Menu and window events never come: listening does nothing.
-  const stop = await m.onWindowFocus(() => undefined);
-  stop();
-  assert.equal(await m.versionCheck("/p"), null);
+  // Desktop-host-only capabilities are not part of the companion port (no Proxy stubs).
+  assert.equal("showInFileManager" in m, false);
+  assert.equal("onWindowFocus" in m, false);
+  assert.equal("versionCheck" in m, false);
+  assert.equal("lanStatus" in m, false);
+  assert.equal("monitorRuns" in m, false);
   assert.deepEqual(lost, []);
 });
 

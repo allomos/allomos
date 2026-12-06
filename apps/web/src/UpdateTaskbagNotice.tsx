@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger } from "./messengerPorts";
 import type { VersionCheck } from "./types";
 import { updateNotice, updateTaskbagLines, upgradeFrom } from "./versionFlow";
 
@@ -22,7 +22,7 @@ export function UpdateTaskbagNotice({
   onOlder,
   changes,
 }: {
-  messenger: Messenger;
+  messenger: Pick<AgentMessenger, "versionCheck">;
   root: string;
   /** Goes up each time the window finds the taskbag's files changed. */
   changes: number;

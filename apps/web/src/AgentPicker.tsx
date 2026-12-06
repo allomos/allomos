@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useI18n } from "./i18n";
 import type { Key } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger } from "./messengerPorts";
 import type { Agent } from "./types";
 import { baseAgent } from "./monitorFlow";
 import { labelOf } from "./agentAccounts";
@@ -56,7 +56,7 @@ export type Unavailable = Partial<Record<Choice, string>>;
  * `facts` narrows them by the rule of Update the taskbag… (Task-A03-27); null while they are still
  * being read (shown as looking); left out: every agent found. The first choice is never one of
  * `unavailable` (none at all when everything is). */
-export function useAgents(messenger: Messenger, facts?: OfferFacts | null, unavailable?: Unavailable) {
+export function useAgents(messenger: Pick<AgentMessenger, "findAgents" | "agentAccounts">, facts?: OfferFacts | null, unavailable?: Unavailable) {
   const [found, setFound] = useState<Agent[] | null>(null);
   const [slow, setSlow] = useState(false);
   const [choice, setChoice] = useState<Choice | null>(null);

@@ -6,9 +6,9 @@ import { useEffect, useState } from "react";
 import { BrandMark } from "./BrandMark";
 import { useI18n } from "./i18n";
 import { taglinePhrases } from "./tagline";
-import type { AboutInfo, Messenger } from "./messenger";
+import type { AboutInfo, WindowMessenger } from "./messengerPorts";
 
-export function AboutWindow({ messenger }: { messenger: Pick<Messenger, "aboutInfo" | "openWebsite" | "closeWindow"> }) {
+export function AboutWindow({ messenger }: { messenger: Pick<WindowMessenger, "aboutInfo" | "openWebsite" | "closeWindow"> }) {
   const { t } = useI18n();
   const [info, setInfo] = useState<AboutInfo | null>(null);
   useEffect(() => {

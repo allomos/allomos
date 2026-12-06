@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import { LanguageMenu } from "./LanguageMenu";
@@ -19,7 +19,7 @@ export function TranslateDialog({
   root,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: Pick<AgentMessenger, "translateTaskbag" | "translateRequest" | "findAgents" | "agentAccounts"> & Pick<WorkspaceMessenger, "copyText">;
   root: string;
   /** The dialog closes; `message` says what happened (null: Cancel). */
   onClose: (message: string | null) => void;

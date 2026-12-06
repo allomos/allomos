@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useI18n, useTaskT } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { PASTE_KEYS } from "./AgentPicker";
 import { canTakeOver } from "./proceedFlow";
 import { agoText, heldFact } from "./heartbeatFlow";
@@ -51,7 +51,7 @@ export function HandoverDialog({
   onTakeOver,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: Pick<AgentMessenger, "openAgentSession"> & Pick<WorkspaceMessenger, "copyText">;
   /** The open taskbag. */
   root: string;
   /** The task as it is now. */

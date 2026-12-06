@@ -15,7 +15,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
 import type { Key } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { ProjectSettingsMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 import type { AuditSettings, IdentityLevel, RedactDone, WitnessWhen } from "./types";
 
@@ -51,7 +51,7 @@ const when = (utc: string) => {
 };
 
 
-export function AuditSection({ messenger, root, fileManagerKey }: { messenger: Messenger; root: string; fileManagerKey: Key }) {
+export function AuditSection({ messenger, root, fileManagerKey }: { messenger: ProjectSettingsMessenger; root: string; fileManagerKey: Key }) {
   const { t, problem, language } = useI18n();
   const [settings, setSettings] = useState<AuditSettings | null>(null);
   const [level, setLevel] = useState<IdentityLevel>("pseudonym");

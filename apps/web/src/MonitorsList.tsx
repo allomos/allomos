@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger, MonitorRequest } from "./messenger";
+import type { AgentMessenger, MonitorMessenger, MonitorRequest } from "./messengerPorts";
 import { monitorAgentName } from "./AgentPicker";
 import { freeAgents, listedRuns, nextCheck, splitTaskIdPhrase, stalled, type ListedRun, type Run } from "./monitorFlow";
 import { askJump } from "./iterationJumpFlow";
@@ -21,7 +21,7 @@ import { useAgentAccounts } from "./useAgentAccounts";
 const TICK_MS = 15_000;
 
 /** The runs on this computer, read once and then as the app sends them, with the time for the rows. */
-export function useListedRuns(messenger: Messenger) {
+export function useListedRuns(messenger: Pick<MonitorMessenger, "monitorAll" | "onMonitorsChanged"> & Pick<AgentMessenger, "agentAccounts">) {
   // The extra accounts' names for the labels (Task-A03-oven548).
   useAgentAccounts(messenger);
   const [rows, setRows] = useState<ListedRun[]>([]);
@@ -118,7 +118,7 @@ export function MonitorsList({
   /** The button's place when the list opened; the panel hangs below it. */
   anchor: DOMRect | null;
   buttonRef: RefObject<HTMLButtonElement | null>;
-  messenger: Messenger;
+  messenger: Pick<MonitorMessenger, "monitorAsk" | "monitorEndProcess" | "monitorOpen">;
   onClose: () => void;
   /** Reads the runs again after an action. */
   onChanged: () => void;

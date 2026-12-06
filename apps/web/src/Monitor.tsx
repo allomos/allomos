@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger, MonitorRequest } from "./messenger";
+import type { AgentMessenger, MonitorMessenger, MonitorRequest } from "./messengerPorts";
 import { monitorAgentName } from "./AgentPicker";
 import { localTime } from "./timeFlow";
 import { sessionPlace } from "./sessionFlow";
@@ -79,7 +79,7 @@ export function useMonitor({
   active,
   onError,
 }: {
-  messenger: Messenger;
+  messenger?: MonitorMessenger & Pick<AgentMessenger, "agentAccounts">;
   root: string;
   active: string | null | undefined;
   onError: (message: string) => void;
@@ -95,6 +95,7 @@ export function useMonitor({
   const seen = useRef<Map<string, Run>>(new Map());
 
   const read = useCallback(async () => {
+    if (!messenger) return;
     let list: unknown[];
     try {
       list = await messenger.monitorRuns(root);
@@ -125,6 +126,7 @@ export function useMonitor({
   // Read when the project opens, then again whenever the app's monitor loop says the runs changed
   // (Task-A03-spider528): the window no longer asks on its own.
   useEffect(() => {
+    if (!messenger) return;
     void read();
     let live = true;
     let stop: (() => void) | undefined;
@@ -152,6 +154,7 @@ export function useMonitor({
   // a log-out) from the settings they saved, with the sessions they had at work (A03-pocket537).
   // Nothing is shown when there is nothing to start: the status bar is what the person sees.
   useEffect(() => {
+    if (!messenger) return;
     let current = true;
     messenger
       .monitorResume(root)
@@ -169,6 +172,7 @@ export function useMonitor({
   // The last run kept on this computer, which counts a run that ended while the app was closed
   // (A03-pocket537). The later of it and the window's own is shown.
   useEffect(() => {
+    if (!messenger) return;
     let current = true;
     messenger
       .monitorLast(root)
@@ -193,6 +197,7 @@ export function useMonitor({
   }, [running]);
 
   const ask = (run: Run, request: MonitorRequest) => {
+    if (!messenger) return;
     messenger
       .monitorAsk(run.id, request)
       .then(() => window.setTimeout(() => void read(), 1_200))
@@ -214,6 +219,7 @@ export function useMonitor({
       models: Record<string, string> = {},
       efforts: Record<string, string> = {},
     ) => {
+      if (!messenger) return;
       messenger
         .monitorStart(
           root,
@@ -229,8 +235,12 @@ export function useMonitor({
         .then(() => read())
         .catch((e) => onError(isProblem(e) ? problem(e) : String(e)));
     },
-    requeue: (run: Run, id: string) => messenger.monitorAsk(run.id, { action: "requeue", id })
-      .then(() => { window.setTimeout(() => void read(), 1_200); }),
+    requeue: (run: Run, id: string) =>
+      messenger
+        ? messenger.monitorAsk(run.id, { action: "requeue", id }).then(() => {
+            window.setTimeout(() => void read(), 1_200);
+          })
+        : Promise.resolve(),
     /** × on a lost row (A03-chess597): drop that one notice from the run's record; the task and
      * its Requeue entry (if any) are untouched. */
     dismissLost: (run: Run, id: string, found: number) => ask(run, { action: "dismiss_lost", id, found }),
@@ -240,6 +250,7 @@ export function useMonitor({
     checkNow: (run: Run) => ask(run, { action: "check" }),
     /** Edit monitor…'s Save (A03-yolk481): one request for each setting that changed, in order. */
     edit: (run: Run, next: MonitorSettings) => {
+      if (!messenger) return;
       editRequests(run, next)
         .reduce((p, r) => p.then(() => messenger.monitorAsk(run.id, r)), Promise.resolve())
         .then(() => window.setTimeout(() => void read(), 1_200))
@@ -247,6 +258,7 @@ export function useMonitor({
     },
     /** Ends a run whose record is missing. */
     endLost: (l: LostRun) => {
+      if (!messenger) return;
       messenger
         .monitorEndProcess(l.pid)
         .then(() => read())

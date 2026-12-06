@@ -32,7 +32,13 @@ import { LanguageMenu } from "./LanguageMenu";
 import { TranslateDialog } from "./TranslateDialog";
 import { addStep, ladderChanged, ladderProblem, removeStep, renameStep, startLadder, type LadderStep } from "./ladderFlow";
 import { BUILT_IN_NAMES, labelMeaning, labelTable, labelText } from "./stopFlow";
-import type { AppSettingsMessenger, Messenger } from "./messenger";
+import type { AgentMessenger, AppSettingsMessenger, MonitorMessenger, ProjectSettingsMessenger, TaskbagMessenger, WorkspaceMessenger } from "./messengerPorts";
+
+type SettingsMessenger = Pick<TaskbagMessenger, "projectFolders"> &
+  WorkspaceMessenger &
+  AgentMessenger &
+  ProjectSettingsMessenger &
+  Pick<MonitorMessenger, "heartbeatHookStatus" | "heartbeatHookApply">;
 import { middleEllipsis } from "./paths";
 import { isProblem, type LabelEntry, type VersionCheck } from "./types";
 import { movingTasks, updateNotice, upgradeFrom } from "./versionFlow";
@@ -124,7 +130,7 @@ function NameRow({ name, onRename }: { name: string; onRename: (name: string) =>
 }
 
 /** The format and whether it is up to date, with Update the Taskbag… when it is older. */
-function FormatRow({ messenger, root, format, onUpdate }: { messenger: Messenger; root: string; format: string; onUpdate: () => void }) {
+function FormatRow({ messenger, root, format, onUpdate }: { messenger: Pick<AgentMessenger, "versionCheck">; root: string; format: string; onUpdate: () => void }) {
   const { t } = useI18n();
   const [check, setCheck] = useState<VersionCheck | null>(null);
   useEffect(() => {
@@ -178,7 +184,7 @@ function TaskLanguage({ value, onChange }: { value: string | undefined; onChange
 }
 
 /** Translate the taskbag… (Task-A05-board831): the button, its line, and the dialog. */
-function Translate({ messenger, root }: { messenger: Messenger; root: string }) {
+function Translate({ messenger, root }: { messenger: Pick<AgentMessenger, "translateTaskbag" | "translateRequest" | "findAgents" | "agentAccounts"> & Pick<WorkspaceMessenger, "copyText">; root: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -314,7 +320,7 @@ export function SettingsDialog({
   fileManagerKey,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: SettingsMessenger;
   /** The Allomos group's settings; none outside the desktop app. */
   app: Omit<AppSettingsMessenger, "takeSettingsRequest"> | undefined;
   /** The tab's taskbag; none on a blank tab. */
@@ -402,7 +408,7 @@ export function SettingsDialog({
 }
 
 /** One section of the taskbag's group: its content as before the two dialogs became one. */
-function TaskbagSection({ messenger, taskbag, section, fileManagerKey }: { messenger: Messenger; taskbag: TaskbagGroup; section: Section; fileManagerKey: Key }) {
+function TaskbagSection({ messenger, taskbag, section, fileManagerKey }: { messenger: SettingsMessenger; taskbag: TaskbagGroup; section: Section; fileManagerKey: Key }) {
   const { t } = useI18n();
   const { name, labels, taskLanguage, format, root, onShowInFileManager, onRename, onUpdate, onSetUpAgent, onChanged } = taskbag;
   return (

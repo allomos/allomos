@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { LanStatus, Messenger, PairingView } from "./messenger";
+import type { LanMessenger, LanStatus, PairingView } from "./messengerPorts";
 
 /** `m:ss` for a countdown in seconds. */
 export function countdown(seconds: number): string {
@@ -16,7 +16,7 @@ export function countdown(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function Pairing({ messenger }: { messenger: Messenger }) {
+function Pairing({ messenger }: { messenger: LanMessenger }) {
   const { t } = useI18n();
   const [view, setView] = useState<PairingView | null>(null);
   const reload = useCallback(() => void messenger.lanPairing().then(setView, () => setView(null)), [messenger]);
@@ -85,7 +85,7 @@ function Pairing({ messenger }: { messenger: Messenger }) {
   );
 }
 
-export function LanDialog({ messenger, onClose }: { messenger: Messenger; onClose: () => void }) {
+export function LanDialog({ messenger, onClose }: { messenger: LanMessenger; onClose: () => void }) {
   const { t } = useI18n();
   const [status, setStatus] = useState<LanStatus | null>(null);
   const [busy, setBusy] = useState(false);

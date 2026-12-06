@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { ProjectSettingsMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 
 /** The setting as the desktop app sends it (apps/desktop/src-tauri/src/new_task_settings.rs). */
@@ -13,7 +13,7 @@ export interface NewTaskSettings {
   wait_for_approval: boolean;
 }
 
-export function NewTaskSection({ messenger, root }: { messenger: Messenger; root: string }) {
+export function NewTaskSection({ messenger, root }: { messenger: Pick<ProjectSettingsMessenger, "newTaskSettings" | "setNewTaskSettings">; root: string }) {
   const { t, problem } = useI18n();
   const [settings, setSettings] = useState<NewTaskSettings | null>(null);
   const [error, setError] = useState<string | null>(null);

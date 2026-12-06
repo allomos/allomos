@@ -7,12 +7,20 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { MonitorMessenger, ProjectSettingsMessenger } from "./messengerPorts";
 import { atDefaults, changeOf, limitTooShort, type HeartbeatSettings } from "./heartbeatSettingsFlow";
 import { isProblem } from "./types";
 import type { HeartbeatHook } from "./heartbeatHookFlow";
 
-export function HeartbeatSection({ messenger, root, onChanged }: { messenger: Messenger; root: string; onChanged: () => Promise<void> }) {
+export function HeartbeatSection({
+  messenger,
+  root,
+  onChanged,
+}: {
+  messenger: Pick<ProjectSettingsMessenger, "heartbeatSettings" | "setHeartbeatSettings"> & Pick<MonitorMessenger, "heartbeatHookStatus" | "heartbeatHookApply">;
+  root: string;
+  onChanged: () => Promise<void>;
+}) {
   const { t, problem } = useI18n();
   const [settings, setSettings] = useState<HeartbeatSettings | null>(null);
   const [interval, setInterval] = useState("");
@@ -112,7 +120,7 @@ export function HeartbeatSection({ messenger, root, onChanged }: { messenger: Me
 
 /** The automatic heartbeat hook on this computer (Task-A03-drama327, approver 2026-12-02): where it
  * stands in the project folder, and a button to remove it (or add it). */
-function HookRow({ messenger, root }: { messenger: Messenger; root: string }) {
+function HookRow({ messenger, root }: { messenger: Pick<MonitorMessenger, "heartbeatHookStatus" | "heartbeatHookApply">; root: string }) {
   const { t, problem } = useI18n();
   const [hook, setHook] = useState<HeartbeatHook | null>(null);
   const [busy, setBusy] = useState(false);

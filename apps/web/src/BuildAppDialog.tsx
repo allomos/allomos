@@ -10,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { primaryDoes, requestWay } from "./agentPickerFlow";
 import { Markdown } from "./Markdown";
@@ -33,7 +33,8 @@ export function BuildAppDialog({
   onSetup,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: Pick<WorkspaceMessenger, "pickFolder" | "inspectFolder" | "createTaskbag" | "copyText"> &
+    Pick<AgentMessenger, "buildApp" | "buildAppRequest" | "runModesText" | "setProjectFolder" | "findAgents" | "agentAccounts">;
   /** The taskbag was just created: the window shows it behind the dialog. */
   onOpened: (o: Opened) => void;
   /** The project folder was recorded. */

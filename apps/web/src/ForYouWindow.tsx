@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TaskLanguageProvider, useI18n } from "./i18n";
-import type { ForYouProject, Messenger } from "./messenger";
+import type { AgentMessenger, ForYouProject, TaskbagMessenger, WindowMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { evidenceReader } from "./evidenceFlow";
 import { projectFolder } from "./paths";
 import {
@@ -36,7 +36,46 @@ import type { FolderInfo } from "./folderFlow";
  * confirm` questions, which are not in the taskbag). */
 const LOOK_MS = 5000;
 
-export function ForYouWindow({ messenger }: { messenger: Messenger }) {
+type ForYouMessenger = TaskbagMessenger &
+  Pick<
+    WorkspaceMessenger,
+    "openTaskLink" | "followTaskbag" | "nextIds" | "approveTask" | "withdrawApproval" | "codeChanges" | "evidenceScreenshot" | "captureEvidenceScreen"
+  > &
+  Pick<AgentMessenger, "openAgentSession" | "confirmRequests" | "humanQueue"> &
+  Pick<WindowMessenger, "forYouProject" | "onForYouProject" | "setForYouTitle">;
+
+type ForYouButtonMessenger = Pick<AgentMessenger, "confirmRequests" | "humanQueue"> & Pick<WindowMessenger, "openForYou">;
+
+/** The top bar's For You button (Task-A01-oak609): opens the For You window on this project, and
+ * shows how many tasks need the person, read again whenever the taskbag is. */
+export function ForYouButton({ messenger, opened }: { messenger: ForYouButtonMessenger; opened: Opened }) {
+  const { t } = useI18n();
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const asked = askedNow(await messenger.confirmRequests(projectFolder(opened.root)).catch(() => []));
+      const rows = await messenger.humanQueue(opened.root, asked);
+      if (live) setCount(rows.length);
+    })().catch(() => live && setCount(null));
+    return () => {
+      live = false;
+    };
+  }, [messenger, opened]);
+  return (
+    <button
+      type="button"
+      className="for-you-button"
+      title={t("for_you.button_title")}
+      onClick={() => void messenger.openForYou().catch(() => undefined)}
+    >
+      {t("for_you.name")}
+      {count !== null && count > 0 && <span className="for-you-badge">{count}</span>}
+    </button>
+  );
+}
+
+export function ForYouWindow({ messenger }: { messenger: ForYouMessenger }) {
   const [project, setProject] = useState<ForYouProject | null>(null);
   useEffect(() => {
     let live = true;
@@ -65,7 +104,7 @@ function ForYouEmpty() {
   );
 }
 
-function ForYouProjectView({ messenger, project }: { messenger: Messenger; project: ForYouProject }) {
+function ForYouProjectView({ messenger, project }: { messenger: ForYouMessenger; project: ForYouProject }) {
   const { t, problem } = useI18n();
   const root = project.root;
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -164,7 +203,7 @@ function ForYouBody({
   onChanged,
   onError,
 }: {
-  messenger: Messenger;
+  messenger: ForYouMessenger;
   opened: Opened;
   rows: QueueRow[];
   chosen: string | null;

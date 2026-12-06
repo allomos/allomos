@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ComponentProps, CSSProperties, ReactNode, RefObject } from "react";
 import { LANGUAGES, LANGUAGE_NAMES, TaskLanguageProvider, useI18n, useTaskT } from "./i18n";
 import type { Language, Message } from "./i18n";
@@ -18,8 +18,8 @@ import type { MoveIn } from "./moveCardsFlow";
 import { directStep, neverConnected, newFiles, stillMissing } from "./setupFlow";
 import { outdatedFiles, upgradeFrom } from "./versionFlow";
 import { UpdateTaskbagNotice } from "./UpdateTaskbagNotice";
-import { almDismissFor, almOffer } from "./almOfferFlow";
-import { UPDATE_LOOK_MS, updateMenuItem, updateNote } from "./updateFlow";
+import { AlmOffer, Banner, UpdateOffer } from "./DesktopOffers";
+import { ForYouButton } from "./ForYouWindow";
 import { SettingsDialog } from "./SettingsDialog";
 import { LanDialog } from "./LanDialog";
 import { setKeys, toggleKey, visibleItems } from "./foldFlow";
@@ -62,7 +62,6 @@ import { projectFolder } from "./paths";
 import { RecentDialog } from "./RecentDialog";
 import { keepListed, noteOpened, readRecent, readRecentInfo, RECENT_INFO_KEY, RECENT_KEY, RECENT_MAX, type RecentInfoMap } from "./recentFlow";
 import { TaskPane } from "./TaskPane";
-import { askedNow } from "./queueFlow";
 import { TaskRow, type TreeMark } from "./TaskRow";
 import { CreateForm, type AddRequest } from "./CreateForm";
 import { baseChoice, type Creating } from "./createFlow";
@@ -73,12 +72,12 @@ import { iterationPlaces } from "./iterationPlace";
 import { MonitorControl, useMonitor } from "./Monitor";
 import { MonitorDialog } from "./MonitorDialog";
 import { readyTasks, type OpenedFrom } from "./monitorFlow";
-import type { AppSettingsMessenger, Messenger } from "./messenger";
+import type { AppSettingsMessenger, DesktopMessenger, TaskbagMessenger } from "./messengerPorts";
 import { evidenceReader } from "./evidenceFlow";
 import { intervalMinutes, lostAfterMinutes } from "./heartbeatFlow";
 import { TabActive } from "./tabActive";
 import type { TabStart } from "./tabsFlow";
-import { isProblem, type AlmStatus, type UpdateStatus, type Edit, type InstructionFiles, type Issue, type Iteration, type NewIteration, type NextIds, type Opened, type Problem, type SetupState, type Task, type TaskHistory } from "./types";
+import { isProblem, type Edit, type InstructionFiles, type Issue, type Iteration, type NewIteration, type NextIds, type Opened, type Problem, type SetupState, type Task, type TaskHistory } from "./types";
 
 /** The file manager's name on this computer, for the button's words. */
 const FILE_MANAGER_KEY = /Mac/.test(navigator.userAgent)
@@ -136,11 +135,14 @@ const AT_STARTUP: TabStart = { how: "startup", startWith: "last" };
 /** One tab's view (Task-A01-marble320): `start` says what the tab opens with. */
 export function App({
   messenger,
+  desktop,
   companion,
   settings,
   start = AT_STARTUP,
 }: {
-  messenger: Messenger;
+  messenger: TaskbagMessenger;
+  /** Desktop-host capabilities (omitted on the LAN browser companion). */
+  desktop?: DesktopMessenger;
   companion?: Companion;
   /** The settings dialog's Allomos group (the desktop app's own settings). */
   settings?: AppSettingsMessenger;
@@ -228,16 +230,16 @@ export function App({
    * taskbag in its place; then the one dialog asks an agent for whichever applies. */
   const openTasksIn = useCallback(async () => {
     const root = openedRef.current?.root;
-    if (!root) return;
+    if (!root || !desktop) return;
     try {
-      let check = await messenger.versionCheck(root).catch(() => null);
+      let check = await desktop.versionCheck(root).catch(() => null);
       let start = tasksInStart(check);
       if (start.aside) {
-        const fresh = await messenger.moveTaskbagAside(root);
+        const fresh = await desktop.moveTaskbagAside(root);
         show(fresh, null);
         // The dialog asks the agent itself: the setup wizard does not open on its own.
         setSkipped(true);
-        check = await messenger.versionCheck(fresh.root).catch(() => null);
+        check = await desktop.versionCheck(fresh.root).catch(() => null);
         start = tasksInStart(check);
       }
       const files = outdatedFiles(check);
@@ -245,7 +247,7 @@ export function App({
     } catch (e) {
       setError(errorNote(e));
     }
-  }, [messenger, show]);
+  }, [desktop, show]);
 
   /** The open-folder flow (docs/product/OPEN-FOLDER-FLOW.md): the open taskbag's project folder,
    * agent instructions and tasks, and whether the person put off connecting agents this time. */
@@ -255,8 +257,9 @@ export function App({
   const [watch, setWatch] = useState<{ project: string; before: InstructionFiles; since: number } | null>(null);
   const refreshSetup = useCallback(
     async (root: string) => {
+      if (!desktop) return;
       try {
-        const state = await messenger.projectSetup(root);
+        const state = await desktop.projectSetup(root);
         if (openedRef.current?.root === root) setSetup(state);
       } catch (e) {
         // A newer format is already in the problem list above the tasks (Task-A01-25); an older
@@ -265,18 +268,19 @@ export function App({
         setError(errorNote(e));
       }
     },
-    [messenger],
+    [desktop],
   );
 
   const openFolder = useCallback(
     async (path: string) => {
+      if (!desktop) return;
       setError(null);
       try {
-        const info = await messenger.inspectFolder(path);
+        const info = await desktop.inspectFolder(path);
         const i = info.inspection;
         if (i.kind === "found") {
           // Already open in another window: that window comes forward instead (owner, 2026-10-12).
-          if (await messenger.showProjectElsewhere(i.root).catch(() => false)) return;
+          if (await desktop.showProjectElsewhere(i.root).catch(() => false)) return;
           show(await messenger.openTaskbag(i.root), null);
         } else if (i.kind === "empty" || i.kind === "no_taskbag") {
           // No `.allomos` yet: the wizard asks, starting at step 2 with this folder.
@@ -288,7 +292,7 @@ export function App({
         setError(errorNote(e));
       }
     },
-    [messenger, show, openWizard],
+    [desktop, messenger, show, openWizard],
   );
 
   // The rest of the flow after opening a taskbag directly (not through the wizard): the wizard opens
@@ -310,8 +314,8 @@ export function App({
   useEffect(() => {
     hasTaskbagRef.current = hasTaskbag;
     // The tab in front sets it, also when it comes to the front (Task-A01-marble320).
-    if (active) void messenger.setConnectEnabled(hasTaskbag).catch(() => undefined);
-  }, [messenger, hasTaskbag, active]);
+    if (desktop && active) void desktop.setConnectEnabled(hasTaskbag).catch(() => undefined);
+  }, [desktop, hasTaskbag, active]);
 
   /** Connect with the agents closed (the wizard's last step). */
   const connected = (result: ConnectResult) => {
@@ -323,11 +327,11 @@ export function App({
   // The restart notice: an AGENTS.md or CLAUDE.md that did not exist before agents were connected
   // has appeared. Agent sessions read these files when they start, so only new ones know.
   useEffect(() => {
-    if (!watch) return;
+    if (!watch || !desktop) return;
     let live = true;
     const look = async () => {
       if (Date.now() - watch.since > WATCH_FILES_FOR_MS) return setWatch(null);
-      const now = await messenger.instructionFiles(watch.project).catch(() => null);
+      const now = await desktop.instructionFiles(watch.project).catch(() => null);
       if (!live || !now) return;
       const files = newFiles(watch.before, now);
       if (files.length > 0) {
@@ -343,7 +347,7 @@ export function App({
       live = false;
       window.clearInterval(timer);
     };
-  }, [messenger, watch]);
+  }, [desktop, watch]);
 
   // Follow changes made outside the window (by `alm` or by hand): reload when the files change.
   const root = opened?.root;
@@ -351,19 +355,19 @@ export function App({
   // and every few minutes. Nothing happens unless the witness is on and set to daily and the last
   // checkpoint is a day old; offline, the fingerprint waits and is sent later.
   useEffect(() => {
-    if (!root) return;
-    const tick = () => void messenger.witnessTick(root).catch(() => null);
+    if (!root || !desktop) return;
+    const tick = () => void desktop.witnessTick(root).catch(() => null);
     tick();
     const timer = window.setInterval(tick, WITNESS_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [messenger, root]);
+  }, [desktop, root]);
   // The app knows which tab shows which project, and the window is named after the tab in front
   // (Task-A01-27, Task-A01-marble320); a rename shows at once.
   const shownName = opened?.loaded.taskbag?.project.name ?? null;
   useEffect(() => {
-    if (opening) return;
-    void messenger.setWindowProject(root ?? null, shownName).catch(() => undefined);
-  }, [messenger, root, shownName, opening]);
+    if (opening || !desktop) return;
+    void desktop.setWindowProject(root ?? null, shownName).catch(() => undefined);
+  }, [desktop, root, shownName, opening]);
   // The app hears from the system when a file of the taskbag changes and tells the window
   // (Task-A03-spider528); the window then compares the taskbag's fingerprint and reads it again
   // when it changed. It also compares once a minute, in case a notice was missed; where nothing
@@ -418,9 +422,13 @@ export function App({
   }, [follow]);
   useEffect(() => {
     if (!root) return;
+    if (!desktop) {
+      setPushed(false);
+      return;
+    }
     let live = true;
     let stop: (() => void) | undefined;
-    messenger.followTaskbag(root, () => followRef.current()).then(
+    desktop.followTaskbag(root, () => followRef.current()).then(
       (un) => {
         if (live) {
           stop = un;
@@ -433,7 +441,7 @@ export function App({
       live = false;
       stop?.();
     };
-  }, [messenger, root]);
+  }, [desktop, root]);
   const pace = followPace(pushed);
   usePaced(follow, pace.awakeMs, pace.idleMs, [follow]);
 
@@ -450,12 +458,12 @@ export function App({
       );
       return;
     }
-    if (start.how === "blank") return;
+    if (!desktop || start.how === "blank") return;
     if (start.how === "open") {
       // A folder that is gone shows the usual message, and leaves Open Recent.
       const folder = start.root;
       void (async () => {
-        const info = await messenger.inspectFolder(folder).catch(() => null);
+        const info = await desktop.inspectFolder(folder).catch(() => null);
         if (info?.inspection.kind === "not_a_folder") changeRecent((list) => list.filter((f) => f !== folder));
         await openFolder(folder);
       })();
@@ -466,7 +474,7 @@ export function App({
       // tab is still open in the window it came from until that window lets it go: no looking there.
       const folder = start.root;
       void (async () => {
-        const info = await messenger.inspectFolder(folder).catch(() => null);
+        const info = await desktop.inspectFolder(folder).catch(() => null);
         const i = info?.inspection;
         if (!i || i.kind === "not_a_folder") return;
         if (start.how === "moved" && i.kind === "found") {
@@ -485,7 +493,7 @@ export function App({
     void (async () => {
       let given: string | null;
       try {
-        given = await messenger.startupFolder();
+        given = await desktop.startupFolder();
       } catch (e) {
         // A folder was given but is not one: say so instead of reopening the last folder.
         setError(errorNote(e));
@@ -500,14 +508,14 @@ export function App({
         }
         // The remembered folder was deleted or moved: forget it quietly and show the start page
         // (Task-A01-28). Its project folder leaves Open Recent too, if that is gone as well.
-        if (given && (await messenger.inspectFolder(given).catch(() => null))?.inspection.kind === "not_a_folder") {
+        if (given && (await desktop.inspectFolder(given).catch(() => null))?.inspection.kind === "not_a_folder") {
           try {
             localStorage.removeItem(LAST_ROOT_KEY);
           } catch {
             /* storage unavailable: nothing to forget */
           }
           const folder = projectFolder(given);
-          if ((await messenger.inspectFolder(folder).catch(() => null))?.inspection.kind === "not_a_folder") {
+          if ((await desktop.inspectFolder(folder).catch(() => null))?.inspection.kind === "not_a_folder") {
             changeRecent((list) => list.filter((f) => f !== folder));
           }
           return;
@@ -515,28 +523,31 @@ export function App({
       }
       if (given) await openFolder(given);
     })();
-  }, [messenger, openFolder, changeRecent, companion, show, start]);
+  }, [desktop, messenger, openFolder, changeRecent, companion, show, start]);
 
   // The menu is shared by every window: the window in front sets Connect with the Agents… and
   // Open Recent (which other windows may have changed) whenever it comes forward.
   const hasTaskbagRef = useRef(false);
   useEffect(() => {
-    const stop = messenger.onWindowFocus(() => {
-      void messenger.setConnectEnabled(hasTaskbagRef.current).catch(() => undefined);
+    if (!desktop) return;
+    const stop = desktop.onWindowFocus(() => {
+      void desktop.setConnectEnabled(hasTaskbagRef.current).catch(() => undefined);
       setRecent(readRecent());
     });
     return () => void stop.then((f) => f()).catch(() => undefined);
-  }, [messenger]);
+  }, [desktop]);
 
   // Tasks are written in the interface's language unless the taskbag says otherwise (Task-A01-21):
   // `alm task-language` reads the language saved here.
   useEffect(() => {
-    void messenger.saveUiLanguage(language).catch(() => undefined);
-  }, [messenger, language]);
+    if (!desktop) return;
+    void desktop.saveUiLanguage(language).catch(() => undefined);
+  }, [desktop, language]);
 
   // The menu's words follow the interface's language.
   useEffect(() => {
-    void messenger
+    if (!desktop) return;
+    void desktop
       .setMenuTexts({
         file: t("menu.file"),
         newTab: t("menu.new_tab"),
@@ -551,35 +562,38 @@ export function App({
         forYou: t("menu.for_you"),
       })
       .catch(() => undefined);
-  }, [messenger, t]);
+  }, [desktop, t]);
 
   // File → Open Recent: show the list; open a chosen folder (a folder that is gone leaves the
   // list and shows the usual message); Clear Menu empties it.
   useEffect(() => {
-    void messenger.setRecentFolders(recent).catch(() => undefined);
-  }, [messenger, recent]);
+    if (!desktop) return;
+    void desktop.setRecentFolders(recent).catch(() => undefined);
+  }, [desktop, recent]);
   const openRecent = useCallback(
     async (folder: string) => {
-      const info = await messenger.inspectFolder(folder).catch(() => null);
+      if (!desktop) return;
+      const info = await desktop.inspectFolder(folder).catch(() => null);
       if (info?.inspection.kind === "not_a_folder") changeRecent((list) => list.filter((f) => f !== folder));
       await openFolder(folder);
     },
-    [messenger, openFolder, changeRecent],
+    [desktop, openFolder, changeRecent],
   );
   useEffect(() => {
-    const stopClear = messenger.onClearRecentMenu(() => changeRecent(() => []));
+    if (!desktop) return;
+    const stopClear = desktop.onClearRecentMenu(() => changeRecent(() => []));
     // File → Connect with the Agents… (enabled while a taskbag is open): the wizard at step 4, or
     // step 3 while no project folder is known.
-    const stopConnect = messenger.onConnectMenu(() => {
+    const stopConnect = desktop.onConnectMenu(() => {
       const root = openedRef.current?.root;
       if (root) openWizard({ resume: { root, at: 4 } });
     });
     // File → Update the Taskbag… (enabled while a taskbag is open, Task-A00-30, Task-A01-45).
-    const stopCards = messenger.onMoveTasksInMenu(() => void openTasksIn());
+    const stopCards = desktop.onMoveTasksInMenu(() => void openTasksIn());
     // File → Devices on Your Network… (Task-A04-02-01): an app setting, with or without a taskbag.
-    const stopLan = messenger.onLanMenu(() => setLanShown(true));
+    const stopLan = desktop.onLanMenu(() => setLanShown(true));
     // Settings… (Task-A05-cookie962): the one settings dialog, at its Allomos group.
-    const stopSettings = messenger.onSettingsMenu(() => setSettingsShown("app"));
+    const stopSettings = desktop.onSettingsMenu(() => setSettingsShown("app"));
     return () => {
       void stopSettings.then((f) => f()).catch(() => undefined);
       void stopLan.then((f) => f()).catch(() => undefined);
@@ -587,7 +601,7 @@ export function App({
       void stopConnect.then((f) => f()).catch(() => undefined);
       void stopCards.then((f) => f()).catch(() => undefined);
     };
-  }, [messenger, changeRecent, openWizard, openTasksIn]);
+  }, [desktop, changeRecent, openWizard, openTasksIn]);
 
   const [lanShown, setLanShown] = useState(false);
   /** The settings dialog, and the group it opened at. */
@@ -654,6 +668,8 @@ export function App({
     if (opened) setRecentDialog(null);
   }, [opened]);
 
+  const fullDesktop = useMemo(() => (desktop ? { ...messenger, ...desktop } : undefined), [messenger, desktop]);
+
   return (
     <TaskLanguageProvider taskLanguage={opened?.loaded.taskbag?.project.task_language}>
     <div className="app">
@@ -698,15 +714,15 @@ export function App({
         )}
         {/* For You (Task-A01-oak609, decision 0028): the queue of what needs the person, in a
             window of its own, with how many tasks it lists. The desktop app only. */}
-        {opened?.loaded.taskbag && !companion && <ForYouButton messenger={messenger} opened={opened} />}
+        {opened?.loaded.taskbag && desktop && !companion && <ForYouButton messenger={desktop} opened={opened} />}
         <LanguagePicker />
         {/* New window… became the tab bar's + (Task-A01-marble320). */}
       </header>
 
       <main className="main">
-        {opened && !companion && <AppSharingNotice key={opened.root} messenger={messenger} opened={opened} />}
-        {!companion && active && <UpdateOffer messenger={messenger} onError={(e) => setError(errorNote(e))} />}
-        {!companion && active && <AlmOffer messenger={messenger} onError={(e) => setError(errorNote(e))} />}
+        {opened && desktop && !companion && <AppSharingNotice key={opened.root} messenger={desktop} opened={opened} />}
+        {desktop && !companion && active && <UpdateOffer messenger={desktop} onError={(e) => setError(errorNote(e))} />}
+        {desktop && !companion && active && <AlmOffer messenger={desktop} onError={(e) => setError(errorNote(e))} />}
         {error && (
           <Banner kind="error" onClose={() => setError(null)}>
             {noteText(error)}
@@ -717,9 +733,9 @@ export function App({
             {noteText(n)}
           </Banner>
         ))}
-        {opened && !companion && (
+        {opened && desktop && !companion && (
           <UpdateTaskbagNotice
-            messenger={messenger}
+            messenger={desktop}
             root={opened.root}
             cards={cardsNotice(opened)}
             handoffs={oldHandoffs(opened).length}
@@ -728,9 +744,9 @@ export function App({
             changes={taskbagChanges}
           />
         )}
-        {opened && movingCards && (
+        {opened && desktop && movingCards && (
           <MoveCardsDialog
-            messenger={messenger}
+            messenger={desktop}
             root={opened.root}
             found={cardRows(opened)}
             handoffs={oldHandoffs(opened)}
@@ -753,12 +769,12 @@ export function App({
             recentRef={recentButton}
           />
         )}
-        {lanShown && <LanDialog messenger={messenger} onClose={() => setLanShown(false)} />}
-        {settingsShown && (settings || opened?.loaded.taskbag) && (
+        {lanShown && desktop && <LanDialog messenger={desktop} onClose={() => setLanShown(false)} />}
+        {settingsShown && fullDesktop && (settings || opened?.loaded.taskbag) && (
           <SettingsDialog
             // Settings… while it is open at the taskbag's group goes to the Allomos group.
             key={settingsShown}
-            messenger={messenger}
+            messenger={fullDesktop}
             app={settings}
             at={settingsShown}
             fileManagerKey={FILE_MANAGER_KEY}
@@ -768,11 +784,11 @@ export function App({
                     name: opened.loaded.taskbag.project.name,
                     format: opened.loaded.taskbag.project.format,
                     root: opened.root,
-                    onShowInFileManager: () => messenger.showInFileManager(opened.root).catch((e) => setError(errorNote(e))),
+                    onShowInFileManager: () => fullDesktop.showInFileManager(opened.root).catch((e) => setError(errorNote(e))),
                     labels: opened.loaded.taskbag.project.labels,
                     taskLanguage: opened.loaded.taskbag.project.task_language,
                     onRename: async (name) => {
-                      await messenger.renameProject(opened.root, name);
+                      await fullDesktop.renameProject(opened.root, name);
                       await readAgain(opened.root);
                     },
                     onChanged: () => readAgain(opened.root),
@@ -790,9 +806,9 @@ export function App({
             onClose={() => setSettingsShown(null)}
           />
         )}
-        {building && (
+        {building && desktop && (
           <BuildAppDialog
-            messenger={messenger}
+            messenger={desktop}
             onOpened={(o) => {
               show(o, { key: o.readme_added ? "notice.created_here_readme" : "notice.created_nested" });
               // The dialog asks the agent itself: the setup wizard does not open on its own.
@@ -805,9 +821,9 @@ export function App({
             }}
           />
         )}
-        {!opened && recentDialog && (
+        {!opened && recentDialog && desktop && (
           <RecentDialog
-            messenger={messenger}
+            messenger={desktop}
             folders={recent}
             info={recentDialog}
             onOpen={(folder) => {
@@ -820,10 +836,10 @@ export function App({
           />
         )}
 
-        {wizard && (
+        {wizard && fullDesktop && (
           <SetupWizard
             key={wizard.n}
-            messenger={messenger}
+            messenger={fullDesktop}
             folder={wizard.folder}
             resume={wizard.resume}
             onOpened={(o, created) =>
@@ -848,7 +864,7 @@ export function App({
               void (async () => {
                 // Not now while no agent was ever told about Allomos: back to the start page,
                 // as Cancel (owner, 2026-10-12).
-                const now = await messenger.projectSetup(root).catch(() => null);
+                const now = await fullDesktop.projectSetup(root).catch(() => null);
                 if (!result.watch && now && neverConnected(now)) closeTaskbag();
                 // Otherwise read again: the wizard may have recorded the project folder.
                 else if (now && openedRef.current?.root === root) setSetup(now);
@@ -859,13 +875,13 @@ export function App({
 
         {/* What an agent reports with `alm progress` while it works (Task-A05-08); before the
             questions, so a question shows on top. */}
-        {opened && !companion && <ProgressDialog messenger={messenger} project={projectFolder(opened.root)} root={opened.root} tasks={opened.loaded.taskbag?.tasks ?? []} />}
+        {opened && desktop && !companion && <ProgressDialog messenger={desktop} project={projectFolder(opened.root)} root={opened.root} tasks={opened.loaded.taskbag?.tasks ?? []} />}
 
         {/* Questions an agent asks with `alm confirm` about the folder this window shows (Task-A05-02). */}
         {/* `alm confirm` asks about the folder holding `.allomos/`, where its --taskbag points. */}
-        {opened && !companion && (
+        {opened && desktop && !companion && (
           <ConfirmDialog
-            messenger={messenger}
+            messenger={desktop}
             project={projectFolder(opened.root)}
             onCancelled={() => setNotices((list) => [...list, { key: "confirm.cancelled" }])}
           />
@@ -875,11 +891,11 @@ export function App({
           <TaskbagView
             opened={opened}
             messenger={messenger}
+            desktop={companion ? undefined : desktop}
             onError={(e) => setError(errorNote(e))}
             onFailure={(message) => setError({ text: message })}
             onNotice={(message) => setNotices((list) => [...list, { text: message }])}
             hideOlder={olderShown}
-            canOpenSessions={!companion}
             onReload={() => readAgain(opened.root)}
             onChangeTask={(write) => changeTask(opened.root, write)}
             refreshed={refreshed}
@@ -899,274 +915,6 @@ export function App({
       </main>
     </div>
     </TaskLanguageProvider>
-  );
-}
-
-/** **Install the alm command** (Task-A07-12, A07-14): in a built app (Mac or Windows) whose own `alm`
- * is not the one Terminal finds. Asked once when the window opens. Nothing is installed unless the
- * person clicks; "Don't ask again" is remembered for this mismatch only (the app asks again when
- * Terminal's `alm` changes), × hides it until the next start. */
-/** The offers show in the tab in front, so they start again when another tab comes forward: what
- * × hid stays hidden in this window (Task-A01-marble320). */
-let almHidden = false;
-let updateHidden: string | null = null;
-
-function AlmOffer({ messenger, onError }: { messenger: Messenger; onError: (e: unknown) => void }) {
-  const { t } = useI18n();
-  const [status, setStatus] = useState<AlmStatus | null>(null);
-  const [hidden, setHiddenNow] = useState(almHidden);
-  const setHidden = (h: boolean) => {
-    almHidden = h;
-    setHiddenNow(h);
-  };
-  const [busy, setBusy] = useState(false);
-  const [installed, setInstalled] = useState(false);
-  useEffect(() => {
-    let live = true;
-    messenger
-      .almCommandStatus()
-      .then((s) => live && setStatus(s))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [messenger]);
-  if (installed) {
-    return (
-      <Banner kind="ok" onClose={() => setInstalled(false)}>
-        {t("alm.installed")}
-      </Banner>
-    );
-  }
-  const offer = almOffer(status);
-  if (hidden || !offer) return null;
-  const install = () => {
-    setBusy(true);
-    messenger
-      .installAlmCommand()
-      .then((r) => {
-        if (r.cancelled) return;
-        setStatus(r.status);
-        setInstalled(true);
-      })
-      .catch(onError)
-      .finally(() => setBusy(false));
-  };
-  const dismiss = () => {
-    void messenger.dismissAlmOffer(almDismissFor(status)).catch(() => undefined);
-    setHidden(true);
-  };
-  return (
-    <div className="banner update" role="status">
-      <span>
-        {offer.lines.map((l) => t(l.key, l.params)).join(" ")}
-        {offer.paths.map((l) => (
-          <span key={l.key} className="alm-path">
-            {t(l.key, l.params)}
-          </span>
-        ))}
-      </span>
-      <button type="button" className="primary" onClick={install} disabled={busy}>
-        {t(offer.button)}
-      </button>
-      <button type="button" onClick={dismiss} disabled={busy} title={t("alm.dismiss_hint")}>
-        {t("alm.dismiss")}
-      </button>
-      <button type="button" className="banner-close" aria-label={t("banner.close")} title={t("banner.close")} onClick={() => setHidden(true)}>
-        ×
-      </button>
-    </div>
-  );
-}
-
-/** **A newer Allomos is available** (Task-A07-16). The app asks GitHub at start and then once a
- * day; Check for Updates… asks now and always answers. Download opens the releases page, or
- * Restart to Update installs the downloaded version, as the menu item does; "Skip
- * this version" is remembered; × hides this version in this window. */
-function UpdateOffer({ messenger, onError }: { messenger: Messenger; onError: (e: unknown) => void }) {
-  const { t } = useI18n();
-  const [status, setStatus] = useState<UpdateStatus | null>(null);
-  const [asked, setAsked] = useState(false);
-  // How much of the installer is downloaded, in percent, while it downloads (A07-fact210).
-  const [percent, setPercent] = useState<number | null>(null);
-  const [hidden, setHiddenNow] = useState<string | null>(updateHidden);
-  const setHidden = (h: string | null) => {
-    updateHidden = h;
-    setHiddenNow(h);
-  };
-  const onErrorRef = useRef(onError);
-  onErrorRef.current = onError;
-  useEffect(() => {
-    let live = true;
-    const look = (ask: boolean) =>
-      messenger
-        .updateStatus(ask)
-        .then((s) => {
-          if (!live) return;
-          setStatus(s);
-          setAsked(ask);
-        })
-        .catch(() => undefined);
-    void look(false);
-    const timer = window.setInterval(() => void look(false), UPDATE_LOOK_MS);
-    const stopMenu = messenger.onCheckUpdatesMenu(() => void look(true));
-    // The installer was downloaded and checked: ask again, so the menu offers Restart to Update.
-    const stopReady = messenger.onUpdateReady(() => void look(false));
-    const stopFailed = messenger.onUpdateFailed((problem) => onErrorRef.current(problem));
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-      for (const stop of [stopMenu, stopReady, stopFailed]) void stop.then((f) => f()).catch(() => undefined);
-    };
-  }, [messenger]);
-  // While the installer downloads, its percentage is read every second (A07-fact210). Only the
-  // progress is asked for: `updateStatus` would ask GitHub again after Check for Updates….
-  const downloading = status?.preparing ?? null;
-  useEffect(() => {
-    if (!downloading) {
-      setPercent(null);
-      return;
-    }
-    let live = true;
-    const tick = () =>
-      messenger
-        .updateProgress()
-        .then((p) => {
-          if (live) setPercent(p);
-        })
-        .catch(() => undefined);
-    void tick();
-    const timer = window.setInterval(() => void tick(), 1000);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, [messenger, downloading]);
-  // The menu item: Check for Updates…, Download Allomos <version>… once one is known (with its
-  // percentage while it downloads), or Restart to Update to Allomos <version> once its installer
-  // is downloaded and checked.
-  const item = updateMenuItem(status, percent);
-  const itemLatest = item.action === "check" ? null : item.latest;
-  // Download waits, greyed out, while the installer downloads (A07-glove300).
-  const itemEnabled = !(item.action === "download" && item.waiting);
-  const itemPercent = item.action === "download" ? item.percent : null;
-  useEffect(() => {
-    const text =
-      item.action === "restart"
-        ? t("menu.restart_update", { latest: itemLatest ?? "" })
-        : item.action === "download"
-          ? itemPercent !== null
-            ? t("menu.downloading_update", { latest: itemLatest ?? "", percent: itemPercent })
-            : t("menu.download_update", { latest: itemLatest ?? "" })
-          : t("menu.check_updates");
-    void messenger.setUpdateItem(text, item.action, itemEnabled).catch(() => undefined);
-  }, [messenger, t, item.action, itemLatest, itemEnabled, itemPercent]);
-  const note = updateNote(status, asked, hidden, percent);
-  if (!note) return null;
-  const close = () => {
-    setAsked(false);
-    if (note.kind === "offer" || note.kind === "downloading") setHidden(note.latest);
-  };
-  if (note.kind === "preparing") {
-    return (
-      <Banner kind="ok" onClose={close}>
-        {t("update.preparing", { latest: note.latest })}
-      </Banner>
-    );
-  }
-  if (note.kind === "current") {
-    return (
-      <Banner kind="ok" onClose={close}>
-        {t("update.up_to_date", { current: note.current })}
-      </Banner>
-    );
-  }
-  if (note.kind === "failed") {
-    return (
-      <Banner kind="error" onClose={close}>
-        {t("update.check_failed")}
-      </Banner>
-    );
-  }
-  const skip = () => {
-    void messenger.skipUpdate(note.latest).catch(() => undefined);
-    close();
-  };
-  return (
-    <div className="banner update" role="status">
-      <svg className="banner-icon" viewBox="0 0 20 20" aria-hidden="true">
-        <path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12" />
-      </svg>
-      <span>
-        {note.kind === "downloading"
-          ? note.percent === null
-            ? t("update.preparing", { latest: note.latest })
-            : t("update.downloading", { latest: note.latest, percent: note.percent })
-          : t("update.available", { latest: note.latest, current: note.current })}
-      </span>
-      {/* Restart to Update only once the installer is downloaded and checked, as the menu item has
-          it: a version whose installer is not ready is never offered (Task-A07-fact210). While it
-          downloads, the notice shows the percentage, with Cancel. */}
-      {note.kind === "offer" ? (
-        <button type="button" className="primary" onClick={() => messenger.restartToUpdate().catch(onError)}>
-          {t("menu.restart_update", { latest: note.latest })}
-        </button>
-      ) : (
-        <button type="button" onClick={() => messenger.cancelUpdateDownload().catch(onError)}>
-          {t("update.cancel_download")}
-        </button>
-      )}
-      {note.kind === "offer" && (
-        <button type="button" onClick={skip}>
-          {t("update.skip")}
-        </button>
-      )}
-      <button type="button" className="banner-close" aria-label={t("banner.close")} title={t("banner.close")} onClick={close}>
-        ×
-      </button>
-    </div>
-  );
-}
-
-/** A message above the task list, with a button that clears it (owner, 2026-10-10). */
-function Banner({ kind, onClose, children }: { kind: "ok" | "error"; onClose: () => void; children: ReactNode }) {
-  const { t } = useI18n();
-  return (
-    <div className={`banner ${kind}`} role={kind === "error" ? "alert" : "status"}>
-      <span>{children}</span>
-      <button type="button" className="banner-close" aria-label={t("banner.close")} title={t("banner.close")} onClick={onClose}>
-        ×
-      </button>
-    </div>
-  );
-}
-
-/** The top bar's For You button (Task-A01-oak609): opens the For You window on this project, and
- * shows how many tasks need the person, read again whenever the taskbag is. */
-function ForYouButton({ messenger, opened }: { messenger: Messenger; opened: Opened }) {
-  const { t } = useI18n();
-  const [count, setCount] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const asked = askedNow(await messenger.confirmRequests(projectFolder(opened.root)).catch(() => []));
-      const rows = await messenger.humanQueue(opened.root, asked);
-      if (live) setCount(rows.length);
-    })().catch(() => live && setCount(null));
-    return () => {
-      live = false;
-    };
-  }, [messenger, opened]);
-  return (
-    <button
-      type="button"
-      className="for-you-button"
-      title={t("for_you.button_title")}
-      onClick={() => void messenger.openForYou().catch(() => undefined)}
-    >
-      {t("for_you.name")}
-      {count !== null && count > 0 && <span className="for-you-badge">{count}</span>}
-    </button>
   );
 }
 
@@ -1374,18 +1122,20 @@ type FrozenTaskOrder = { root: string; refreshed: Refreshed | null; groups: Reco
 function TaskbagView({
   opened,
   messenger,
+  desktop,
   onError,
   onFailure,
   onNotice,
   hideOlder,
-  canOpenSessions,
   onReload,
   onChangeTask,
   refreshed,
   onRefresh,
 }: {
   opened: Opened;
-  messenger: Messenger;
+  messenger: TaskbagMessenger;
+  /** Desktop-host capabilities (omitted on the LAN browser companion). */
+  desktop?: DesktopMessenger;
   onError: (e: unknown) => void;
   /** Shows what went wrong, in words already written (Monitor ready tasks, Task-A03-moth285). */
   onFailure: (message: string) => void;
@@ -1393,8 +1143,6 @@ function TaskbagView({
   onNotice: (message: ReactNode) => void;
   /** The update notice already says the taskbag is from an older Allomos. */
   hideOlder: boolean;
-  /** The desktop app, where agent sessions run: the task pane can reopen them (Task-A03-hive049). */
-  canOpenSessions: boolean;
   /** Reads the taskbag again now, after a change made in this window. */
   onReload: () => Promise<void>;
   /** Makes a change to one task and shows it in place, without reading the whole taskbag again
@@ -1841,15 +1589,17 @@ function TaskbagView({
   };
   // Task-A01-baker800: Approve and Withdraw in the task pane (desktop only).
   const approveTask = async (id: string, shown: string, expires: string | null, ready: boolean) => {
+    if (!desktop) return;
     try {
-      await messenger.approveTask(opened.root, id, shown, expires, ready);
+      await desktop.approveTask(opened.root, id, shown, expires, ready);
     } finally {
       // Approve and make ready may have recorded the approval before refusing the second step.
       await onReload().catch(() => undefined);
     }
   };
   const withdrawApproval = async (id: string, reason: string) => {
-    await messenger.withdrawApproval(opened.root, id, reason);
+    if (!desktop) return;
+    await desktop.withdrawApproval(opened.root, id, reason);
     await onReload().catch(() => undefined);
   };
 
@@ -1858,8 +1608,12 @@ function TaskbagView({
   const [creating, setCreating] = useState<Creating | null>(null);
   const [nextIds, setNextIds] = useState<NextIds | null>(null);
   useEffect(() => {
+    if (!desktop) {
+      setNextIds(null);
+      return;
+    }
     let live = true;
-    messenger
+    desktop
       .nextIds(opened.root)
       .then((n) => live && setNextIds(n))
       .catch(() => live && setNextIds(null));
@@ -1867,7 +1621,7 @@ function TaskbagView({
       live = false;
     };
     // Not after a change to one task shown in place (Task-A01-parade485): no ID was taken.
-  }, [messenger, opened.root, box?.areas, box?.iterations, box?.tasks.length]);
+  }, [desktop, opened.root, box?.areas, box?.iterations, box?.tasks.length]);
   const add = async (request: AddRequest) => {
     let shown: string | null = null;
     if (request.kind === "task") {
@@ -1943,7 +1697,12 @@ function TaskbagView({
   const creatingIn = (key: string) => (creating?.kind === "task" && creating.group === key ? creating : null);
 
   const openLink = (href: string) => {
-    if (selected) messenger.openTaskLink(opened.root, selected.id, href).catch(onError);
+    if (!selected) return;
+    if (!desktop) {
+      onError({ code: "companion_read_only" });
+      return;
+    }
+    desktop.openTaskLink(opened.root, selected.id, href).catch(onError);
   };
   /** The task Work on it… is open for (Task-A03-galley051). */
   const [proceeding, setProceeding] = useState<Task | null>(null);
@@ -1952,13 +1711,14 @@ function TaskbagView({
   const handOverTask = handingOver ? box?.tasks.find((t) => t.id === handingOver) : undefined;
   // Monitor ready tasks (Task-A03-moth285): the desktop app only, where agent sessions run. The
   // dialog opens from the top bar or the active iteration's card.
-  const monitor = useMonitor({ messenger, root: opened.root, active: activeIteration, onError: onFailure });
+  const monitor = useMonitor({ messenger: desktop, root: opened.root, active: activeIteration, onError: onFailure });
   const [monitorFrom, setMonitorFrom] = useState<OpenedFrom | null>(null);
   /** The run Edit monitor… is open for (A03-yolk481); the dialog closes when the run ends. */
   const [editingRun, setEditingRun] = useState<string | null>(null);
   const editRun = editingRun ? monitor.runs.find((r) => r.id === editingRun) : undefined;
   const monitorControl = (from: OpenedFrom) =>
-    box && (
+    box &&
+    desktop && (
       <MonitorControl
         monitor={monitor}
         tasks={box.tasks}
@@ -1966,7 +1726,7 @@ function TaskbagView({
         root={opened.root}
         onOpen={() => setMonitorFrom(from)}
         onEdit={(run) => setEditingRun(run.id)}
-        onOpenSession={(id) => messenger.openAgentSession(opened.root, id)}
+        onOpenSession={(id) => desktop.openAgentSession(opened.root, id)}
         onOpenTask={(id) => setSelectedId((now) => afterClick(now, id))}
         onError={onError}
         onNeedYou={() => chooseFilter(presetFilter("needs_you", ladder))}
@@ -1976,7 +1736,12 @@ function TaskbagView({
   return (
     <>
       {/* The update notice above already says the taskbag is from an older Allomos (owner, 2026-10-12: once only). */}
-      {shownIssues.length > 0 && <Issues issues={shownIssues} onDownload={() => messenger.openDownloadPage().catch(onError)} />}
+      {shownIssues.length > 0 && (
+        <Issues
+          issues={shownIssues}
+          onDownload={() => (desktop ? desktop.openDownloadPage().catch(onError) : onError({ code: "companion_read_only" }))}
+        />
+      )}
       {box ? (
         <>
           {box && (
@@ -2023,7 +1788,7 @@ function TaskbagView({
               </span>
               {/* Task-A03-moth285: the top bar's button; the Iterations tab has it on the active
                   iteration's card instead, and its status bar here only when there is none. */}
-              {canOpenSessions && (groupBy === "area" || (!activeIteration && (monitor.runs.length > 0 || monitor.lost.length > 0))) && monitorControl("top")}
+              {desktop && (groupBy === "area" || (!activeIteration && (monitor.runs.length > 0 || monitor.lost.length > 0))) && monitorControl("top")}
             </div>
           )}
           {/* Task-A01-egg896: one band across the top of both the list and the task pane, so the pane
@@ -2067,8 +1832,8 @@ function TaskbagView({
                   onShowAll={() => chooseFilter(allTicked(ladder))}
                   stops={stops}
                   blockerTitle={blockerTitle}
-                  onOpenSession={canOpenSessions ? (id) => messenger.openAgentSession(opened.root, id) : undefined}
-                  onProceed={canOpenSessions ? setProceeding : undefined}
+                  onOpenSession={desktop ? (id) => desktop.openAgentSession(opened.root, id) : undefined}
+                  onProceed={desktop ? setProceeding : undefined}
                   onError={onError}
                   stateMenu={{ ownerName, onSaveName: saveOwnerName, onEdit: (id, edit) => editTask(id, edit, true) }}
                   selectedId={selectedId}
@@ -2086,7 +1851,7 @@ function TaskbagView({
                   form={creatingIn(g.key) && createForm(creatingIn(g.key)!)}
                   onEdit={g.edit && (() => startEditing(g.edit!))}
                   editForm={editingIn(g) && editForm(editingIn(g)!)}
-                  monitor={canOpenSessions && g.iterationState === "active" ? monitorControl("iteration") : undefined}
+                  monitor={desktop && g.iterationState === "active" ? monitorControl("iteration") : undefined}
                 />
               ))}
               {!searching && groupBy === "area" && box.areas.length === 0 && box.tasks.length === 0 && (
@@ -2128,17 +1893,17 @@ function TaskbagView({
                 onSaveName={saveOwnerName}
                 onEdit={(edit) => editTask(selected.id, edit)}
                 onReview={() => reviewDecisions(selected.id)}
-                onApprove={canOpenSessions ? (shown, expires, ready) => approveTask(selected.id, shown, expires, ready) : undefined}
-                onWithdraw={canOpenSessions ? withdrawApproval : undefined}
+                onApprove={desktop ? (shown, expires, ready) => approveTask(selected.id, shown, expires, ready) : undefined}
+                onWithdraw={desktop ? withdrawApproval : undefined}
                 nextIterationId={nextIds?.iteration ?? null}
                 onNewIteration={(iteration) => planInNewIteration(selected.id, iteration)}
                 folders={folders}
-                onOpenSession={canOpenSessions ? () => messenger.openAgentSession(opened.root, selected.id) : undefined}
-                onTakeOver={canOpenSessions ? () => setProceeding(selected) : undefined}
-                onHandOver={canOpenSessions ? () => setHandingOver(selected.id) : undefined}
+                onOpenSession={desktop ? () => desktop.openAgentSession(opened.root, selected.id) : undefined}
+                onTakeOver={desktop ? () => setProceeding(selected) : undefined}
+                onHandOver={desktop ? () => setHandingOver(selected.id) : undefined}
                 lostAfter={lostAfter}
                 lastChange={opened.last_changed?.[selected.id]}
-                reader={canOpenSessions ? evidenceReader(messenger, opened.root) : undefined}
+                reader={desktop ? evidenceReader(desktop, opened.root) : undefined}
               />
             )}
           </div>
@@ -2154,9 +1919,9 @@ function TaskbagView({
           )}
         </p>
       )}
-      {monitorFrom && box && (
+      {monitorFrom && box && desktop && (
         <MonitorDialog
-          messenger={messenger}
+          messenger={desktop}
           root={opened.root}
           tasks={box.tasks}
           areas={box.areas}
@@ -2170,10 +1935,10 @@ function TaskbagView({
           onClose={() => setMonitorFrom(null)}
         />
       )}
-      {editRun && box && (
+      {editRun && box && desktop && (
         <MonitorDialog
           key={editRun.id}
-          messenger={messenger}
+          messenger={desktop}
           root={opened.root}
           tasks={box.tasks}
           areas={box.areas}
@@ -2189,14 +1954,14 @@ function TaskbagView({
           onClose={() => setEditingRun(null)}
         />
       )}
-      {handOverTask && (
+      {handOverTask && desktop && (
         <HandoverDialog
-          messenger={messenger}
+          messenger={desktop}
           root={opened.root}
           task={handOverTask}
           lostAfter={lostAfter}
           lastChange={opened.last_changed?.[handOverTask.id]}
-          canOpenSession={canOpenSessions}
+          canOpenSession
           onTakeOver={() => {
             setHandingOver(null);
             setProceeding(handOverTask);
@@ -2204,9 +1969,9 @@ function TaskbagView({
           onClose={() => setHandingOver(null)}
         />
       )}
-      {proceeding && (
+      {proceeding && desktop && (
         <ProceedDialog
-          messenger={messenger}
+          messenger={desktop}
           root={opened.root}
           task={proceeding}
           interval={intervalMinutes(box?.project)}

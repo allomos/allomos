@@ -21,7 +21,7 @@ import { cardRows, tasksInStart } from "./moveCardsFlow";
 import type { CardRow, MoveIn } from "./moveCardsFlow";
 import { updateNotice } from "./versionFlow";
 import type { ConnectResult } from "./AgentsPanel";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, TaskbagMessenger, UpdatesMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { addFolder, defaultSource, holdsTaskbag, resumeAt, stepFourPage, taskbagStep, withMain } from "./setupFlow";
 import type { StepFourPage, TaskbagStep } from "./setupFlow";
 import { isProblem } from "./types";
@@ -72,7 +72,7 @@ export function SetupWizard({
   onClose,
   onElsewhere,
 }: {
-  messenger: Messenger;
+  messenger: Pick<TaskbagMessenger, "openTaskbag"> & WorkspaceMessenger & AgentMessenger & Pick<UpdatesMessenger, "openDownloadPage">;
   /** Start at step 2 with this folder (it has no `.allomos` yet). */
   folder?: string;
   /** Start at step 3 or 4 for the open taskbag at `root` (step 3 while no project folder is known). */

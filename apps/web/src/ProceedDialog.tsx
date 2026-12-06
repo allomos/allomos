@@ -28,7 +28,13 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n, useTaskT } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
+
+type ProceedMessenger = Pick<
+  AgentMessenger,
+  "proceedTaskbag" | "proceedWithAgent" | "proceedRunMode" | "focusLaunchedTerminal" | "proceedManualRequest" | "formerWorktree" | "runModesText" | "findAgents" | "agentAccounts"
+> &
+  Pick<WorkspaceMessenger, "copyText">;
 import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
@@ -56,7 +62,7 @@ export function ProceedDialog({
   onOpenTask,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: ProceedMessenger;
   /** The open taskbag. */
   root: string;
   task: Task;
@@ -88,7 +94,7 @@ export function ProceedDialog({
   /** The simple form: a held task whose session is asked for a handoff first. */
   const simple = held && !force && !!onHandOver;
   /** The tab belongs to this launch, independently of which session the task records later. */
-function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Messenger; tab: SessionTab; children: ReactNode }) {
+function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Pick<AgentMessenger, "focusLaunchedTerminal">; tab: SessionTab; children: ReactNode }) {
   const { t } = useI18n();
   const [unavailable, setUnavailable] = useState(false);
 

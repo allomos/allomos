@@ -4,12 +4,12 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { ProjectSettingsMessenger } from "./messengerPorts";
 import { isProblem } from "./types";
 import type { HandoffSettings } from "./types";
 
 /** When agents must write a handoff (owner, 2026-10-12: in the app and `alm`). */
-export function HandoffSection({ messenger, root }: { messenger: Messenger; root: string }) {
+export function HandoffSection({ messenger, root }: { messenger: Pick<ProjectSettingsMessenger, "handoffSettings" | "setHandoffRules">; root: string }) {
   const { t, problem } = useI18n();
   const [settings, setSettings] = useState<HandoffSettings | null>(null);
   const [quota, setQuota] = useState("");

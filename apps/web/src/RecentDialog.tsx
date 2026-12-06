@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { WorkspaceMessenger } from "./messengerPorts";
 import { recentRows, type RecentInfoMap } from "./recentFlow";
 
 /** The start page's **Open recent** dialog (Task-A01-43): the folders of File → Open Recent, newest
@@ -15,7 +15,7 @@ export function RecentDialog({
   onForget,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: Pick<WorkspaceMessenger, "inspectFolder">;
   folders: string[];
   info: RecentInfoMap;
   onOpen: (folder: string) => void;

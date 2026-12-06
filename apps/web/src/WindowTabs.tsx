@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { App } from "./App";
 import { useI18n } from "./i18n";
-import type { AppSettingsMessenger, Messenger, TabsMessenger } from "./messenger";
+import type { AppSettingsMessenger, Messenger, TabsMessenger } from "./messengerPorts";
 import { projectFolder } from "./paths";
 import { TabActive } from "./tabActive";
 import { MonitorsButton, MonitorsList, useListedRuns } from "./MonitorsList";
@@ -566,13 +566,16 @@ export function WindowTabs({ messenger, tabs: api, settings }: { messenger: Mess
       {[...tabs]
         .sort((a, b) => a.id - b.id)
         .filter((tab) => tab.loaded || tab.id === front)
-        .map((tab) => (
-          <div key={tab.id} className="tab-view" role="tabpanel" hidden={tab.id !== front}>
-            <TabActive.Provider value={tab.id === front}>
-              <App messenger={viewOf(tab.id).messenger} settings={settings} start={tab.start} />
-            </TabActive.Provider>
-          </div>
-        ))}
+        .map((tab) => {
+          const tabM = viewOf(tab.id).messenger;
+          return (
+            <div key={tab.id} className="tab-view" role="tabpanel" hidden={tab.id !== front}>
+              <TabActive.Provider value={tab.id === front}>
+                <App messenger={tabM} desktop={tabM} settings={settings} start={tab.start} />
+              </TabActive.Provider>
+            </div>
+          );
+        })}
     </div>
   );
 }

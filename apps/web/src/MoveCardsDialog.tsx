@@ -22,7 +22,10 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "./i18n";
 import { LanguageMenu } from "./LanguageMenu";
-import type { Messenger, TranslateTo } from "./messenger";
+import type { AgentMessenger, TranslateTo, WorkspaceMessenger } from "./messengerPorts";
+
+type MoveCardsMessenger = Pick<AgentMessenger, "moveTasksIn" | "moveTasksInRequest" | "lastAgent" | "agentsSetUp" | "findAgents" | "agentAccounts"> &
+  Pick<WorkspaceMessenger, "copyText">;
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
 import type { OfferFacts } from "./AgentPicker";
@@ -46,7 +49,7 @@ export function MoveCardsDialog({
   noTasks,
   onClose,
 }: {
-  messenger: Messenger;
+  messenger: MoveCardsMessenger;
   /** The format of a taskbag to upgrade to this Allomos's (Task-A05-fish286). */
   upgrade?: string | null;
   /** The open taskbag. */
@@ -91,7 +94,7 @@ export function MoveCardsPanel({
   cancelLabel,
   extra,
 }: {
-  messenger: Messenger;
+  messenger: MoveCardsMessenger;
   root: string;
   found: CardRow[];
   /** An older taskbag's handoff files: the request moves them into their tasks (Task-A03-polar770). */

@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "./i18n";
-import type { Messenger } from "./messenger";
+import type { AgentMessenger } from "./messengerPorts";
 import type { Progress, Task } from "./types";
 import { WAITING_ID, agentTask, arrange, fraction, progressState, stillWaiting } from "./progressFlow";
 import type { Job, Waiting } from "./progressFlow";
@@ -37,7 +37,7 @@ export function agentOpened(root: string, job: Job) {
 
 const LOOK_MS = 1000;
 
-export function ProgressDialog({ messenger, project, root, tasks }: { messenger: Messenger; project: string; root: string; tasks: readonly Task[] }) {
+export function ProgressDialog({ messenger, project, root, tasks }: { messenger: Pick<AgentMessenger, "openAgentSession" | "progressReports" | "dismissProgress">; project: string; root: string; tasks: readonly Task[] }) {
   const { t } = useI18n();
   /** The report whose agent's window the person asked the app to open (Task-A03-aster771). */
   const [asked, setAsked] = useState<string | null>(null);
