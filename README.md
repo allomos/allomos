@@ -112,10 +112,11 @@ Your data stays local unless you choose to share it.
 
 ## Built with Allomos
 
-Allomos is built with Allomos. Its own taskbag holds sensitive details, so it stays private. These public projects were also built with Allomos and carry their real taskbags (`.allomos/taskbag/`), so you can see how the work went. Most recently updated first:
+Allomos is built with Allomos, and so are the projects below. Allomos's own taskbag holds sensitive details, so it stays private; the other projects are public and carry their real taskbags (`.allomos/taskbag/`), so you can see how the work went. Most recently updated first:
 
 | Project | What it is | Usable |
 | :--- | :--- | :--- |
+| [Allomos](https://github.com/allomos/allomos) | This app: tasks and handoffs for AI agents, kept in your own repository (its taskbag is private) | High |
 | [Tatakikun](https://github.com/allomos/tatakikun) | A macOS input method: English, Chinese and Japanese candidates side by side from one Latin-letter input | High |
 | [Ticker](https://github.com/allomos/ticker) | A stock watchlist web app with search, several lists and ticker details | Low |
 | [Tosstoss](https://github.com/allomos/tosstoss-public) | Send files between devices from the browser, on the same network or over the internet | Very high |
