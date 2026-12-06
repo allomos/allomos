@@ -99,7 +99,6 @@ figcaption { margin-top: 8px; font-size: 14px; color: var(--muted); }
 .post .xlink { margin: 8px 0 16px; }
 .post hr { border: 0; border-top: 1px solid var(--line); margin: 40px 0 16px; }
 @media (max-width: 560px) { header { flex-wrap: wrap; gap: 6px 12px; } .brand, nav a, .lang a { white-space: nowrap; } }
-.hero .what { font-size: 18px; font-weight: 600; margin: 8px 0 12px; }
 .samples { width: 100%; max-width: 860px; border-collapse: collapse; margin-top: 12px; font-size: 15px; }
 .samples th, .samples td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); vertical-align: top; }
 .samples th { color: var(--muted); font-weight: 600; }
