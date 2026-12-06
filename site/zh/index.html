@@ -30,6 +30,7 @@
 
   <div class="hero">
     <h1><span>AI 时代的开发，</span><span>换谁来做都接得住</span></h1>
+    <p class="what">「换肩」是一个开源桌面应用，把 AI 代理的任务和交接笔记作为普通文件，保存在你自己的 Git 仓库里。</p>
     <p>AI 智能体或账号的额度用完了，不得不换一个；队友遇到棘手的问题，需要把任务转交给你。无论谁接手，都能从停下的地方接着做。整个项目全程有记录：每个任务、它的状态和交接笔记都记在同一个地方——你自己的代码仓库里，而不是散落在各个对话中。</p>
     <div class="btns">
       <a class="btn primary" href="https://github.com/allomos/allomos/releases/latest">下载 macOS 版</a>
@@ -46,7 +47,7 @@
 
   <section id="problem">
     <h2>Vibe Coding 的来龙去脉，散落在上百个对话里</h2>
-    <p class="lead">一个项目要经过很多会话：Claude Code、Codex、好几个账号、好几个人。额度可能毫无预警地让会话中断，下一个会话只能从零开始，当初的决定只留在某段旧对话里。在一个真实的多智能体项目里：</p>
+    <p class="lead">一个项目要经过很多会话：Claude Code、Codex、好几个账号、好几个人。额度可能毫无预警地让会话中断，下一个会话只能从零开始，当初的决定只留在某段旧对话里。在作者自己的一个多智能体项目里：</p>
     <ul class="facts">
       <li><strong>185 KB</strong> 的交接文档，每个新会话接手都得从头读一遍；</li>
       <li><strong>6</strong> 个地方要手工同步同一个任务的状态；</li>
@@ -109,13 +110,21 @@
     <h2>在本地就能用，需要团队协作时再加上云端</h2>
     <div class="cards">
       <div class="card"><div class="kicker k1">本地应用</div><h3>装上就能用</h3><p>不用注册账号。除非你主动分享，数据只留在你的电脑和代码仓库里。</p></div>
-      <div class="card"><div class="kicker k2">云端协作</div><h3>团队一起用</h3><p>团队实时共享、邮箱邀请和角色权限。正在开发，推出后需要时再开启。</p></div>
+      <div class="card"><div class="kicker k2">云端协作</div><h3>团队一起用</h3><p>团队实时共享、邮箱邀请和角色权限。正在开发，还不能用。</p></div>
     </div>
   </section>
 
   <section id="status">
     <h2>早期开发中</h2>
-    <p class="lead">「换肩」0.1.32 已发布，支持 macOS（Apple 芯片）和 Windows。任务既能用 <code>alm</code> 改，也能直接在应用里改；有新版本时，应用会提示你下载并重启更新。AI 技能和进度预测仍在开发中。欢迎在 <a href="https://github.com/allomos/allomos">GitHub</a> 上关注或试用。</p>
+    <p class="lead">「换肩」已发布，支持 macOS（Apple 芯片）和 Windows，最新版本随时在 GitHub 上。任务既能用 <code>alm</code>（代理使用的命令行工具）改，也能直接在应用里改；有新版本时，应用会提示你下载并重启更新。AI 技能和进度预测仍在开发中。欢迎在 <a href="https://github.com/allomos/allomos">GitHub</a> 上关注或试用。</p>
+  </section>
+
+  <section id="built">
+    <h2>完全由 AI 代理开发</h2>
+    <p class="lead">「换肩」开源（MIT），由 AI 编码代理开发：自 2026-09-27 起约 1,670 次提交、90 个版本。代码、测试、文档和这个网站由 Claude Code、Codex、Antigravity 写成，每个任务和交接都记在「换肩」自己的任务包里。一个人（批准者）定方向、回答问题、批准一切离开这台电脑的操作，并亲手检查结果。</p>
+    <h3>用「换肩」开发的项目</h3>
+    <p class="lead">「换肩」本身就是用「换肩」开发的。它自己的任务包含有敏感信息，所以不公开。下面这些公开项目也是用「换肩」开发的，仓库里带着真实的任务包（<code>.allomos/taskbag/</code>），可以看到工作是怎么一步步完成的。按最后更新时间排序，新的在前：</p>
+    <table class="samples"><thead><tr><th>项目</th><th>是什么</th><th>可用度</th></tr></thead><tbody><tr><td><a href="https://github.com/allomos/tatakikun">Tatakikun</a></td><td>macOS 输入法：一次输入拉丁字母，同时给出英文、中文和日文候选</td><td>高</td></tr><tr><td><a href="https://github.com/allomos/ticker">Ticker</a></td><td>股票自选列表网页应用：搜索、多个列表、个股详情</td><td>低</td></tr><tr><td><a href="https://github.com/allomos/tosstoss-public">投桃 Tosstoss</a></td><td>在浏览器里给其他设备传文件，同一网络或通过互联网都行</td><td>很高</td></tr></tbody></table>
   </section>
 
   <footer>

@@ -17,9 +17,13 @@ AI 智能体或账号的额度用完了，不得不换一个；队友遇到棘�
 
 > **现状：早期开发中。** v0.1（macOS 本地任务跟踪）已完成；v0.2（macOS 和 Windows、应用内编辑）正在进行。下文标有 *（计划中）* 的功能还没有做。
 
+## 完全由 AI 代理开发
+
+「换肩」开源（MIT），由 AI 编码代理开发：自 2026-09-27 起约 1,670 次提交、90 个版本。代码、测试、文档和这个网站由 Claude Code、Codex、Antigravity 写成，每个任务和交接都记在「换肩」自己的任务包里。一个人（批准者）定方向、回答问题、批准一切离开这台电脑的操作，并亲手检查结果。
+
 ## 痛点：Vibe Coding 的来龙去脉，散落在上百个对话里
 
-一个项目要经过很多会话：Claude Code、Codex、好几个账号、好几个人。额度可能毫无预警地让会话中断，下一个会话只能从零开始。当初的决定只留在旧对话里，项目进度散落在手写的 Markdown 和每个人的脑子里。在一个真实的多智能体迁移项目里（2026 年 9 月）：
+一个项目要经过很多会话：Claude Code、Codex、好几个账号、好几个人。额度可能毫无预警地让会话中断，下一个会话只能从零开始。当初的决定只留在旧对话里，项目进度散落在手写的 Markdown 和每个人的脑子里。在作者自己的一个多智能体迁移项目里（2026 年 9 月）：
 
 - **185 KB** 的交接笔记，每个新会话接手都得从头读一遍；
 - **6** 个地方要手工同步同一张任务卡的状态；
@@ -106,13 +110,21 @@ alm claim A01-03
 | 之后 | v0.8 从应用里启动智能体 · v0.9 在家用手机查看 · v0.10 出门在外也能用手机 | 切换 · 进度 · 技能 |
 | 最后 | v0.13 云端存储 · v0.14 团队协作 · v1.0 正式发布 | 切换 |
 
-「换肩」用自己来管理自己的开发。
+## 用「换肩」开发的项目
+
+「换肩」本身就是用「换肩」开发的。它自己的任务包含有敏感信息，所以不公开。下面这些公开项目也是用「换肩」开发的，仓库里带着真实的任务包（`.allomos/taskbag/`），可以看到工作是怎么一步步完成的。按最后更新时间排序，新的在前：
+
+| 项目 | 是什么 | 可用度 |
+| :--- | :--- | :--- |
+| [Tatakikun](https://github.com/allomos/tatakikun) | macOS 输入法：一次输入拉丁字母，同时给出英文、中文和日文候选 | 高 |
+| [Ticker](https://github.com/allomos/ticker) | 股票自选列表网页应用：搜索、多个列表、个股详情 | 低 |
+| [投桃 Tosstoss](https://github.com/allomos/tosstoss-public) | 在浏览器里给其他设备传文件，同一网络或通过互联网都行 | 很高 |
 
 ## 开发者
 
 - 从源代码运行应用：[docs/workflow/CODING_RULES.md § Running the app](docs/workflow/CODING_RULES.md#running-the-app)（英文）。
 - 产品计划：[docs/product/PLAN.md](docs/product/PLAN.md) · 需求：[docs/product/REQUIREMENTS.md](docs/product/REQUIREMENTS.md) · 产品定位：[决定 0024](docs/decisions/0024-positioning-switching-not-tied-to-any-agent.md)（均为英文）。
-- 当前在做什么、审批人待答的问题：[docs/TASK_BOARD.md](docs/TASK_BOARD.md)。完整的任务清单在「换肩」自己的任务包里，放在另一个仓库中，目前尚未公开。有权限的维护者把它克隆到这个仓库旁边（`../allomos-taskbag`），然后运行 `alm list --taskbag "../allomos-taskbag/.allomos/taskbag"`，或在「换肩」应用里打开这个仓库。
+- 当前在做什么、审批人待答的问题：[docs/TASK_BOARD.md](docs/TASK_BOARD.md)。完整的任务清单在「换肩」自己的任务包里，放在另一个私有仓库中（见[用「换肩」开发的项目](#用换肩开发的项目)）。有权限的维护者把它克隆到这个仓库旁边（`../allomos-taskbag`），然后运行 `alm list --taskbag "../allomos-taskbag/.allomos/taskbag"`，或在「换肩」应用里打开这个仓库。
 - 全部文档：[docs/README.md](docs/README.md)。AI 智能体从 [AGENTS.md](AGENTS.md) 开始。
 
 ## 许可证
