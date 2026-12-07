@@ -769,7 +769,12 @@ mod tests {
     #[test]
     fn antigravity_quiet_settings_preserve_existing_permission_rules() {
         let global = r#"{"permissions":{"allow":["command(git status)"],"ask":["command(*)"],"deny":["command(rm -rf)"]}}"#;
-        let tb = Path::new("/w/tb/.allomos/taskbag");
+        let taskbag = if cfg!(windows) {
+            r"C:\w\tb\.allomos\taskbag"
+        } else {
+            "/w/tb/.allomos/taskbag"
+        };
+        let tb = Path::new(taskbag);
         let settings: serde_json::Value = serde_json::from_str(
             &antigravity_quiet_settings(Some(global), None, Some(tb)).unwrap(),
         )
@@ -779,9 +784,9 @@ mod tests {
             serde_json::json!([
                 "command(git status)",
                 ANTIGRAVITY_PUSH_RULE,
-                "command(git -C /w/tb/.allomos/taskbag add)",
-                "command(git -C /w/tb/.allomos/taskbag commit)",
-                "command(git -C /w/tb/.allomos/taskbag push)",
+                format!("command(git -C {taskbag} add)"),
+                format!("command(git -C {taskbag} commit)"),
+                format!("command(git -C {taskbag} push)"),
             ])
         );
         assert_eq!(
@@ -848,53 +853,52 @@ mod tests {
     /// add/commit/push (including paths with spaces) without allowing other repos or force-pushes.
     #[test]
     fn taskbag_allow_rules_match_plain_and_spaced_paths_only() {
-        let plain_tb = Path::new("/w/allomos-taskbag/.allomos/taskbag");
-        let plain_rules = antigravity_taskbag_allow_rules(plain_tb);
-        let plain_refs: Vec<&str> = plain_rules.iter().map(String::as_str).collect();
-        for c in [
-            "git -C /w/allomos-taskbag/.allomos/taskbag add -- tasks/A03/task.json",
-            "git -C /w/allomos-taskbag/.allomos/taskbag commit -m \"alm: beat\" -- tasks/A03/task.json",
-            "git -C /w/allomos-taskbag/.allomos/taskbag push",
-        ] {
-            assert!(
-                agy_matches_any_subcommand(&plain_refs, c),
-                "not allowed: {c}"
-            );
-            assert!(
-                !agy_matches_any_subcommand(ANTIGRAVITY_DENY_RULES, c),
-                "denied: {c}"
-            );
+        let (plain, spaced, other) = if cfg!(windows) {
+            (
+                r"C:\w\allomos-taskbag\.allomos\taskbag",
+                r"C:\w\my tb (1)\.allomos\taskbag",
+                r"C:\w\other repo\.allomos\taskbag",
+            )
+        } else {
+            (
+                "/w/allomos-taskbag/.allomos/taskbag",
+                "/w/my tb (1)/.allomos/taskbag",
+                "/w/other repo/.allomos/taskbag",
+            )
+        };
+        for path in [plain, spaced] {
+            let rules = antigravity_taskbag_allow_rules(Path::new(path));
+            let refs: Vec<&str> = rules.iter().map(String::as_str).collect();
+            // Quotes preserve the Windows separators in the simulated shell tokens.
+            let arg = if cfg!(windows) || path == spaced {
+                format!("'{path}'")
+            } else {
+                path.to_string()
+            };
+            for subcommand in [
+                "add -- tasks/A03/task.json",
+                "commit -m \"alm: beat\" -- tasks/A03/task.json",
+                "push",
+            ] {
+                let cmd = format!("git -C {arg} {subcommand}");
+                assert!(
+                    agy_matches_any_subcommand(&refs, &cmd),
+                    "not allowed: {cmd}"
+                );
+                assert!(
+                    !agy_matches_any_subcommand(ANTIGRAVITY_DENY_RULES, &cmd),
+                    "denied: {cmd}"
+                );
+            }
+            assert!(!agy_matches_any_subcommand(
+                &refs,
+                &format!("git -C '{other}' push")
+            ));
+            assert!(agy_matches_any_subcommand(
+                ANTIGRAVITY_DENY_RULES,
+                &format!("git -C {arg} push --force")
+            ));
         }
-        assert!(!agy_matches_any_subcommand(
-            &plain_refs,
-            "git -C /w/other-repo push"
-        ));
-        assert!(agy_matches_any_subcommand(
-            ANTIGRAVITY_DENY_RULES,
-            "git -C /w/allomos-taskbag/.allomos/taskbag push --force"
-        ));
-
-        let spaced_tb = Path::new("/w/my tb (1)/.allomos/taskbag");
-        let spaced_rules = antigravity_taskbag_allow_rules(spaced_tb);
-        let spaced_refs: Vec<&str> = spaced_rules.iter().map(String::as_str).collect();
-        for c in [
-            "git -C \"/w/my tb (1)/.allomos/taskbag\" add -- tasks/A03/task.json",
-            "git -C \"/w/my tb (1)/.allomos/taskbag\" commit -m \"alm: beat\" -- tasks/A03/task.json",
-            "git -C \"/w/my tb (1)/.allomos/taskbag\" push",
-        ] {
-            assert!(
-                agy_matches_any_subcommand(&spaced_refs, c),
-                "not allowed: {c}"
-            );
-            assert!(
-                !agy_matches_any_subcommand(ANTIGRAVITY_DENY_RULES, c),
-                "denied: {c}"
-            );
-        }
-        assert!(!agy_matches_any_subcommand(
-            &spaced_refs,
-            "git -C \"/w/other tb/.allomos/taskbag\" push"
-        ));
     }
 
     /// Task-A03-candle790 & A03-cobalt687: using agy's real per-token prefix matcher, every deny

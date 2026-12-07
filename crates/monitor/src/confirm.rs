@@ -130,8 +130,10 @@ pub fn clear(tty: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::process::Command;
 
+    #[cfg(unix)]
     fn run_script(dir: &Path, state: &str) -> String {
         let path = script_path(dir);
         let mut child = Command::new("sh")

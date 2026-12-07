@@ -540,12 +540,17 @@ mod tests {
     fn an_old_code_runs_out() {
         let p = Pairing::load(None);
         let id = p.ask("Phone").unwrap();
-        p.answer(&id, true);
-        if let Answer::Approved { made, .. } = &mut p.lock().asking[0].answer {
-            *made = made
-                .checked_sub(CODE_LIFE)
-                .expect("the clock is past 15 minutes");
-        }
+        assert!(p.answer(&id, true));
+        let mut inner = p.lock();
+        let Answer::Approved { made, .. } = inner.asking[0].answer else {
+            panic!("approval makes a code");
+        };
+        // Advance the clock used by cleanup, even on a machine that just booted.
+        let expiry = made + CODE_LIFE;
+        Pairing::tidy(&mut inner, expiry - Duration::from_millis(1));
+        assert_eq!(inner.asking.len(), 1);
+        Pairing::tidy(&mut inner, expiry);
+        drop(inner);
         assert_eq!(p.status(&id), Status::Expired);
         assert!(p.view().asking.is_empty());
     }

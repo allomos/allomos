@@ -71,7 +71,13 @@ fn fj(dir: &Path, args: &[&str]) -> (i32, Value) {
     all.extend_from_slice(args);
     let out = alm(dir, &all);
     let stdout = String::from_utf8(out.stdout).unwrap();
-    assert_eq!(stdout.lines().count(), 1, "one line of JSON: {stdout:?}");
+    assert_eq!(
+        stdout.lines().count(),
+        1,
+        "one line of JSON for {args:?}: {stdout:?}; status: {}; stderr: {}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr),
+    );
     let v: Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(v["schema"], "alm/1");
     assert!(out.stderr.is_empty(), "nothing for people with --json");

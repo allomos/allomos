@@ -1023,7 +1023,9 @@ mod tests {
     }
 
     use super::*;
-    use crate::permissions::{ANTIGRAVITY_PUSH_RULE, CLAUDE_ALLOWED_TOOLS, ClaudeDefaultMode};
+    #[cfg(unix)]
+    use crate::permissions::CLAUDE_ALLOWED_TOOLS;
+    use crate::permissions::{ANTIGRAVITY_PUSH_RULE, ClaudeDefaultMode};
 
     /// Task-A03-emu042, A03-lava982: Claude Code permission fragments for tests (explicit
     /// `ClaudeEnv`, never relying on the host computer's `~/.claude`).
@@ -1477,7 +1479,18 @@ mod tests {
     #[test]
     fn antigravity_adds_the_taskbag_and_its_project_folders_to_its_workspace() {
         let request = REQUEST_ARG;
-        let one = [PathBuf::from("/w/my tb/.allomos/taskbag")];
+        let (folder, push_pattern) = if cfg!(windows) {
+            (
+                r"C:\w\my tb\.allomos\taskbag",
+                r"command(regex:^git -C C:\\w\\my\x20tb\\\.allomos\\taskbag push$)",
+            )
+        } else {
+            (
+                "/w/my tb/.allomos/taskbag",
+                r"command(regex:^git -C /w/my\x20tb/\.allomos/taskbag push$)",
+            )
+        };
+        let one = [PathBuf::from(folder)];
         let quiet = session_command_with_quiet(
             "antigravity_cli",
             None,
@@ -1489,9 +1502,10 @@ mod tests {
             None,
         )
         .expect("quiet Antigravity command");
-        assert!(quiet.starts_with("agy --add-dir '/w/my tb/.allomos/taskbag' --settings '"));
+        assert!(quiet.starts_with(&format!("agy --add-dir '{folder}' --settings '")));
         assert!(quiet.contains(ANTIGRAVITY_PUSH_RULE));
-        assert!(quiet.contains(r"git -C /w/my\\x20tb/\\.allomos/taskbag push$"));
+        let push_rule = serde_json::to_string(push_pattern).unwrap();
+        assert!(quiet.contains(&push_rule), "{quiet}");
         assert!(quiet.ends_with(&format!(" -i {request}")));
         let several = [
             PathBuf::from("/w/tb/.allomos/taskbag"),
@@ -2218,6 +2232,11 @@ mod tests {
         );
         // Claude Code quiet adds no folder (`claude_permission_args` reads this computer, as the
         // test above). Antigravity: quiet gets its session-only rules; normal gets only --add-dir.
+        let agy_taskbag = if cfg!(windows) {
+            r"C:\tb\.allomos\taskbag"
+        } else {
+            "/w/tb/.allomos/taskbag"
+        };
         let quiet_agy = powershell_script(
             "antigravity_cli",
             Path::new(r"C:\p"),
@@ -2225,13 +2244,12 @@ mod tests {
             None,
             &dirs,
             true,
-            Some(Path::new("/w/tb/.allomos/taskbag")),
+            Some(Path::new(agy_taskbag)),
         );
+        let push_rule =
+            serde_json::to_string(&format!("command(git -C {agy_taskbag} push)")).unwrap();
         assert!(quiet_agy.contains(" --settings '"), "{quiet_agy}");
-        assert!(
-            quiet_agy.contains("command(git -C /w/tb/.allomos/taskbag push)"),
-            "{quiet_agy}"
-        );
+        assert!(quiet_agy.contains(&push_rule), "{quiet_agy}");
         assert!(quiet_agy.contains(ANTIGRAVITY_PUSH_RULE), "{quiet_agy}");
     }
 
