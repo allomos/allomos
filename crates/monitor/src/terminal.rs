@@ -11,9 +11,14 @@ use std::time::Duration;
 pub use crate::console::new_console;
 use crate::flow::Choice;
 use crate::permissions::{
-    ClaudeEnv, add_dirs, antigravity_quiet_settings_arg, claude_permission_args,
+    ClaudeEnv, add_dirs, antigravity_quiet_settings_arg, antigravity_settings_arg,
+    claude_permission_args,
 };
 use allomos_core::Problem;
+
+mod posix_session;
+pub use posix_session::session_command_with_quiet;
+use posix_session::shell_session;
 
 /// A program started without a window. On Windows a windowed app's command-line child (`claude
 /// --version`) otherwise gets a console window that flashes on screen (task A07-05).
@@ -699,61 +704,7 @@ fn magpie_subcommand(found: &str) -> &'static str {
 const MAGPIE_AUTO_MODE_ENV: &str = "CLAUDE_CODE_AUTO_MODE_SERVER=0";
 
 #[allow(clippy::too_many_arguments)]
-pub fn session_command_with_quiet(
-    id: &str,
-    session_id: Option<&str>,
-    quiet: bool,
-    dirs: &[PathBuf],
-    taskbag: Option<&Path>,
-    choice: &Choice,
-    config: Option<(&str, &Path)>,
-    claude: Option<&ClaudeEnv>,
-) -> Option<String> {
-    let request = REQUEST_ARG;
-    let chosen = choice_args(id, choice, shell_quote);
-    match (id, session_id) {
-        ("claude_cli", Some(s)) => Some(format!(
-            "claude --session-id {} {chosen}{}{request}",
-            shell_quote(s),
-            claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
-        )),
-        ("claude_cli", None) => Some(format!(
-            "claude {chosen}{}{request}",
-            claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
-        )),
-        ("claude_magpie_cli", Some(s)) => Some(format!(
-            "{MAGPIE_AUTO_MODE_ENV} magpie claude run --session-id {} {chosen}{}{request}",
-            shell_quote(s),
-            claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
-        )),
-        ("claude_magpie_cli", None) => Some(format!(
-            "{MAGPIE_AUTO_MODE_ENV} magpie claude run {chosen}{}{request}",
-            claude_permission_args(quiet, dirs, config, claude, true, shell_quote, "--")
-        )),
-        ("codex_cli", _) => Some(format!(
-            "codex {CODEX_SANDBOX}{}{}{chosen}{request}",
-            add_dirs(dirs, shell_quote),
-            if quiet {
-                codex_quiet_policy()
-            } else {
-                String::new()
-            }
-        )),
-        ("antigravity_cli", _) => Some(format!(
-            "agy {}{}{chosen}-i {request}",
-            add_dirs(dirs, shell_quote),
-            if quiet {
-                antigravity_quiet_settings_arg(taskbag, shell_quote)
-            } else {
-                String::new()
-            }
-        )),
-        _ => None,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn powershell_session_with_quiet(
+fn powershell_monitored_session(
     id: &str,
     project: &Path,
     found: &str,
@@ -766,6 +717,7 @@ fn powershell_session_with_quiet(
     taskbag: Option<&Path>,
     choice: &Choice,
     claude: Option<&ClaudeEnv>,
+    tests: Option<&crate::test_commands::TestCommands>,
 ) -> String {
     let file = powershell_quote(&file.display().to_string());
     let chosen = choice_args(id, choice, powershell_quote);
@@ -802,11 +754,7 @@ fn powershell_session_with_quiet(
         ("antigravity_cli", _) => format!(
             "{}{}{chosen}-i ",
             add_dirs(dirs, powershell_quote),
-            if quiet {
-                antigravity_quiet_settings_arg(taskbag, powershell_quote)
-            } else {
-                String::new()
-            }
+            antigravity_settings_arg(taskbag, quiet, tests, powershell_quote)
         ),
         _ => String::new(),
     };
@@ -885,6 +833,7 @@ pub fn start_session(
     dirs: &[PathBuf],
     taskbag: Option<&Path>,
     choice: &Choice,
+    tests: Option<&crate::test_commands::TestCommands>,
 ) -> Result<Option<crate::session_tab::SessionTab>, Problem> {
     if !cfg!(any(target_os = "macos", windows)) {
         return Err(ask_failed(id, "not available on this system yet"));
@@ -892,9 +841,9 @@ pub fn start_session(
     if session_id.is_some_and(|s| !plain_session_id(s)) {
         return Err(ask_failed(id, "the session ID is not a plain ID"));
     }
-    let Some(program) =
-        session_command_with_quiet(id, session_id, quiet, dirs, taskbag, choice, config, None)
-    else {
+    let Some(program) = shell_session(
+        id, session_id, quiet, dirs, taskbag, choice, config, None, tests,
+    ) else {
         return Err(ask_failed(id, "no way to start it"));
     };
     // An extra account's folder variable and monitored marker go in front of the command, for
@@ -903,9 +852,9 @@ pub fn start_session(
     if cfg!(windows) {
         let file = private_temp_file("allomos-request", "txt", request.as_bytes())
             .map_err(|e| ask_failed(id, e))?;
-        let script = powershell_session_with_quiet(
+        let script = powershell_monitored_session(
             id, project, found, &file, session_id, alm_dir, config, quiet, dirs, taskbag, choice,
-            None,
+            None, tests,
         );
         // A console of its own, not the monitor's log (Task-A03-fig113), grouped as tabs in one
         // named Windows Terminal window per project when `wt.exe` is available (Task-A03-brine316).
@@ -996,6 +945,27 @@ pub fn find_terminal_agents() -> Vec<(String, PathBuf)> {
 
 #[cfg(test)]
 mod tests {
+    #[allow(clippy::too_many_arguments)]
+    fn powershell_session_with_quiet(
+        id: &str,
+        project: &Path,
+        found: &str,
+        file: &Path,
+        session_id: Option<&str>,
+        alm_dir: Option<&Path>,
+        config: Option<(&str, &Path)>,
+        quiet: bool,
+        dirs: &[PathBuf],
+        taskbag: Option<&Path>,
+        choice: &Choice,
+        claude: Option<&ClaudeEnv>,
+    ) -> String {
+        powershell_monitored_session(
+            id, project, found, file, session_id, alm_dir, config, quiet, dirs, taskbag, choice,
+            claude, None,
+        )
+    }
+
     /// The same on Windows: PowerShell reads the file into a variable, removes it, and passes it.
     fn powershell_session(
         id: &str,

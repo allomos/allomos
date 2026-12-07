@@ -233,6 +233,10 @@ pub enum Request {
     /// The run mode the sessions started from now on are given (A03-yolk481): quiet or normal.
     /// The sessions at work keep the mode they were started with.
     Mode { quiet: bool },
+    /// Replace the Antigravity test command settings together for future launches.
+    TestCommands {
+        settings: crate::test_commands::TestCommands,
+    },
 }
 
 /// Leave `request` for run `id` in `dir`; its process takes it within about a second.
@@ -773,6 +777,30 @@ mod tests {
         h.release();
         assert_eq!(resumable(&d, &root, &[]).len(), 1);
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn resume_keeps_test_commands_and_loads_old_runs_with_them_off() {
+        let d = temp("resume-test-commands");
+        let root = d.join("tb");
+        let mut record = a_run("m-1", &root, &d);
+        write_resume(&d, &record).unwrap();
+        let old = fs::read_to_string(resume_path(&d, "m-1")).unwrap();
+        assert!(!old.contains("test_commands"));
+        assert_eq!(read_resume(&d, "m-1").unwrap().run.test_commands, None);
+        for enabled in [true, false] {
+            let settings = crate::test_commands::TestCommands {
+                enabled,
+                commands: "cargo test\ncommand(npm test)".into(),
+            };
+            record.run.test_commands = Some(settings.clone());
+            write_resume(&d, &record).unwrap();
+            assert_eq!(
+                read_resume(&d, "m-1").unwrap().run.test_commands,
+                Some(settings)
+            );
+        }
+        fs::remove_dir_all(d).unwrap();
     }
 
     #[test]

@@ -21,7 +21,7 @@ import type { CodeChanges } from "./evidenceFlow";
 import type { AskedNow, QueueRow } from "./queueFlow";
 import type { TaskChange } from "./taskChangeFlow";
 import type { StartWith, WindowStart } from "./tabsFlow";
-import type { AgentAccount, AgentAccounts, SessionTab } from "./monitorFlow";
+import type { AgentAccount, AgentAccounts, SessionTab, TestCommands } from "./monitorFlow";
 import type { ModelsRead } from "./agentModelsFlow";
 import type {
   Agent,
@@ -76,7 +76,8 @@ export type MonitorRequest =
   /** Which tasks the run takes from the next check on (A03-yolk481). */
   | { action: "scope"; scope: { kind: "all" } | { kind: "iteration"; id: string } }
   /** The run mode new sessions are given (A03-yolk481). */
-  | { action: "mode"; quiet: boolean };
+  | { action: "mode"; quiet: boolean }
+  | { action: "test_commands"; settings: TestCommands };
 
 /** A language to translate the taskbag into: its code, and its name as the menu showed it. */
 export interface TranslateTo {
@@ -322,6 +323,7 @@ export interface MonitorMessenger {
     difficulties: Record<string, string>,
     models: Record<string, string>,
     efforts: Record<string, string>,
+    testCommands?: TestCommands,
   ): Promise<string>;
   /** The online model list (A03-alto709), read now from the web; this computer's copy when offline. Never rejects. */
   agentModels(): Promise<ModelsRead>;

@@ -164,8 +164,8 @@ export const desktopMessenger: Messenger = {
   evidenceScreenshot: (taskbag, task, file) => invoke<ArrayBuffer>("evidence_screenshot", { taskbag, task, file }),
   captureEvidenceScreen: (taskbag, task) => invoke<string>("capture_evidence_screen", { taskbag, task }),
   monitorRuns: (root) => invoke<unknown[]>("monitor_runs", { root }),
-  monitorStart: (root, agents, every, quiet, iteration, sessions, difficulties, models, efforts) =>
-    invoke<string>("monitor_start", { root, agents, every, quiet, iteration, sessions, difficulties, models, efforts }),
+  monitorStart: (root, agents, every, quiet, iteration, sessions, difficulties, models, efforts, testCommands) =>
+    invoke<string>("monitor_start", { root, agents, every, quiet, iteration, sessions, difficulties, models, efforts, testCommands }),
   agentModels: () => invoke<ModelsRead>("agent_models"),
   monitorAsk: (id, request) => invoke<void>("monitor_ask", { id, request }),
   monitorEndProcess: (pid) => invoke<void>("monitor_end_process", { pid }),

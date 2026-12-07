@@ -16,6 +16,7 @@ use allomos_monitor::flow::{
 };
 use allomos_monitor::registry::{self, Entry, Request};
 use allomos_monitor::runner;
+use allomos_monitor::test_commands::TestCommands;
 use clap::{Args, Subcommand};
 use serde_json::json;
 
@@ -124,6 +125,9 @@ pub(crate) struct StartArgs {
     /// codex=high). Repeat for several agents. Default: the agent's own setting.
     #[arg(long = "effort", value_name = "AGENT=EFFORT")]
     effort: Vec<String>,
+    /// Session permissions from the desktop monitor dialog, as JSON.
+    #[arg(long, hide = true)]
+    test_commands: Option<String>,
 }
 
 /// What `alm monitor set` changes; whatever is not given stays as it is.
@@ -352,6 +356,14 @@ fn new_run(root: &Path, args: &StartArgs, now: i64) -> Result<Run, Problem> {
         })
         .collect();
     let mut run = Run::start(scope, agents, offered, quiet, args.every, now);
+    if let Some(raw) = &args.test_commands {
+        let settings: TestCommands =
+            serde_json::from_str(raw).map_err(|error| Problem::BadUsage {
+                detail: format!("--test-commands: {error}"),
+            })?;
+        settings.validate()?;
+        run.test_commands = Some(settings);
+    }
     for (agent, count) in sessions {
         run.set_sessions(&agent, count);
     }
@@ -530,6 +542,9 @@ fn run_words(id: &str, root: &Path, args: &StartArgs, language: &str, run: &Run)
             w.push(flag.to_string());
             w.push(format!("{}={v}", agent_arg(a)));
         }
+    }
+    if let Some(settings) = &run.test_commands {
+        w.extend(["--test-commands".into(), json!(settings).to_string()]);
     }
     w
 }
@@ -1137,8 +1152,17 @@ mod tests {
             difficulty: vec![],
             model: vec![],
             effort: vec![],
+            test_commands: None,
         };
-        let w = run_words("r1", Path::new("/tb"), &args, "en", &run).join(" ");
+        let settings = TestCommands {
+            enabled: true,
+            commands: "cargo test\ncommand(npm test)".into(),
+        };
+        run.test_commands = Some(settings.clone());
+        let words = run_words("r1", Path::new("/tb"), &args, "en", &run);
+        let raw = &words[words.iter().position(|w| w == "--test-commands").unwrap() + 1];
+        assert_eq!(serde_json::from_str::<TestCommands>(raw).unwrap(), settings);
+        let w = words.join(" ");
         assert!(w.contains("--agent claude-code:work --agent codex"), "{w}");
         assert!(w.contains("--model claude-code:work=sonnet"), "{w}");
         assert!(w.contains("--effort codex=low"), "{w}");
@@ -1146,6 +1170,7 @@ mod tests {
         let plain = Run::start(Scope::All, vec!["claude_cli".into()], vec![], true, 30, 0);
         let w = run_words("r1", Path::new("/tb"), &args, "en", &plain).join(" ");
         assert!(!w.contains("--model") && !w.contains("--effort"), "{w}");
+        assert!(!w.contains("--test-commands"), "{w}");
     }
 
     #[test]

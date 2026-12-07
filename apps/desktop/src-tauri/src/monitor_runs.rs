@@ -81,6 +81,7 @@ pub async fn monitor_start(
     difficulties: BTreeMap<String, String>,
     models: Option<BTreeMap<String, String>>,
     efforts: Option<BTreeMap<String, String>>,
+    test_commands: Option<allomos_monitor::test_commands::TestCommands>,
 ) -> Result<String, Problem> {
     let alm = crate::alm_command::own().ok_or_else(|| Problem::BadUsage {
         detail: "the app's own alm was not found beside it".to_string(),
@@ -125,6 +126,13 @@ pub async fn monitor_start(
         args.push("--iteration".into());
         args.push(i);
     }
+    if let Some(settings) = test_commands {
+        settings.validate()?;
+        args.extend([
+            "--test-commands".into(),
+            serde_json::json!(settings).to_string(),
+        ]);
+    }
     let out = crate::agents::command(&alm)
         .args(&args)
         .env_remove("ALLOMOS_TASKBAG")
@@ -154,6 +162,9 @@ pub fn monitor_ask(id: String, request: Request) -> Result<(), Problem> {
         return Err(Problem::BadUsage {
             detail: format!("{id}: not a run ID"),
         });
+    }
+    if let Request::TestCommands { settings } = &request {
+        settings.validate()?;
     }
     let dir = registry::dir().ok_or_else(no_dir)?;
     registry::ask(&dir, &id, &request).map_err(|e| Problem::WriteFailed {

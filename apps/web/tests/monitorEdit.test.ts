@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_TEST_COMMANDS,
   STALL_MS,
   editRequests,
   grouped,
@@ -59,6 +60,23 @@ const task = (id: string, over: Partial<Task> = {}): Task => ({ id, title: id, a
 test("saving the dialog unchanged sends nothing", () => {
   const r = run();
   assert.deepEqual(editRequests(r, settings(r)), []);
+});
+
+test("test command edits preserve the list when turning permissions off", () => {
+  const old = run({ agents: ["antigravity_cli"], offered: ["antigravity_cli"] });
+  assert.equal(old.testCommands, undefined);
+  assert.deepEqual(editRequests(old, settings(old, { testCommands: { enabled: false, commands: DEFAULT_TEST_COMMANDS } })), []);
+  const enabled = { enabled: true, commands: "cargo test\ncommand(npm test)" };
+  assert.deepEqual(editRequests(old, settings(old, { testCommands: enabled })), [
+    { action: "test_commands", settings: enabled },
+  ]);
+  const edited = run({ test_commands: enabled });
+  assert.deepEqual(edited.testCommands, enabled);
+  const disabled = { ...enabled, enabled: false };
+  assert.deepEqual(editRequests(edited, settings(edited, { testCommands: disabled })), [
+    { action: "test_commands", settings: disabled },
+  ]);
+  assert.deepEqual(run({ test_commands: disabled }).testCommands, disabled);
 });
 
 test("each change is one request, in the order the run takes them", () => {

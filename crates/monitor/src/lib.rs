@@ -16,6 +16,7 @@ pub mod request;
 pub mod runner;
 pub mod session_tab;
 pub mod terminal;
+pub mod test_commands;
 pub mod unreadable;
 pub mod update;
 pub mod win_console;

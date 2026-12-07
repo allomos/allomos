@@ -22,8 +22,8 @@ import type { CodexRules } from "./codexRulesFlow";
 import { hookOffered } from "./heartbeatHookFlow";
 import type { HeartbeatHook } from "./heartbeatHookFlow";
 import { isProblem } from "./types";
-import { ALL_LEVELS, FIRST_FREQUENCY, FREQUENCIES, TERMINAL_AGENTS, accountKey, accountRows, agentLabel, baseAgent, firstScope, frequencyText, scopeOptions, suggestedAccountName } from "./monitorFlow";
-import type { AccountRow, AgentAccount, Frequency, Levels, MonitorSettings, OpenedFrom, Run, Scope, TerminalAgent } from "./monitorFlow";
+import { ALL_LEVELS, DEFAULT_TEST_COMMANDS, FIRST_FREQUENCY, FREQUENCIES, TERMINAL_AGENTS, accountKey, accountRows, agentLabel, baseAgent, firstScope, frequencyText, scopeOptions, suggestedAccountName } from "./monitorFlow";
+import type { AccountRow, AgentAccount, Frequency, Levels, MonitorSettings, OpenedFrom, Run, Scope, TerminalAgent, TestCommands } from "./monitorFlow";
 import { useAgentAccounts } from "./useAgentAccounts";
 import { levelsHold } from "./difficultyFlow";
 import type { Key } from "./i18n";
@@ -88,6 +88,7 @@ export function MonitorDialog({
     difficulties: Partial<Record<TerminalAgent, Levels>>,
     models: Record<string, string>,
     efforts: Record<string, string>,
+    testCommands?: TestCommands,
   ) => void;
   onClose: () => void;
 }) {
@@ -160,6 +161,10 @@ export function MonitorDialog({
   const [otherId, setOtherId] = useState<string | null>(() => (scope.kind === "iteration" && !scope.current ? scope.id : (selectable[0]?.id ?? null)));
   const [every, setEvery] = useState<Frequency>(editing?.every ?? FIRST_FREQUENCY);
   const [quiet, setQuiet] = useState(editing?.quiet ?? true);
+  const antigravityChosen = picked.some((a) => baseAgent(a) === "antigravity_cli");
+  const [allowTests, setAllowTests] = useState<boolean | undefined>(editing ? (editing.testCommands?.enabled ?? false) : undefined);
+  const [testText, setTestText] = useState(editing?.testCommands?.commands ?? DEFAULT_TEST_COMMANDS);
+  const allowTestsChecked = allowTests ?? quiet;
   const [modes, setModes] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -290,12 +295,13 @@ export function MonitorDialog({
     }
     const sessions = Object.fromEntries(picked.map((a) => [a, countOf(a)])) as Partial<Record<TerminalAgent, number>>;
     const difficulties = Object.fromEntries(picked.map((a) => [a, levelsOfAgent(a)])) as Partial<Record<TerminalAgent, Levels>>;
+    const testCommands = antigravityChosen ? { enabled: allowTestsChecked, commands: testText } : undefined;
     if (editing) {
-      onSave?.({ scope, agents: picked, quiet, every, sessions, difficulties });
+      onSave?.({ scope, agents: picked, quiet, every, sessions, difficulties, testCommands });
       return;
     }
     const chosen = chosenArgs(picked, picks, models.read);
-    onStart(scope, picked, quiet, every, offered, sessions, difficulties, chosen.models, chosen.efforts);
+    onStart(scope, picked, quiet, every, offered, sessions, difficulties, chosen.models, chosen.efforts, testCommands);
   };
 
   const isOther = scope.kind === "iteration" && !scope.current;
@@ -451,6 +457,19 @@ export function MonitorDialog({
               </li>
             ))}
           </ul>
+          {antigravityChosen && (
+            <div className="form">
+              <label>
+                <input type="checkbox" checked={allowTestsChecked} onChange={(e) => setAllowTests(e.target.checked)} />{" "}
+                <strong>{t("monitor.allow_test_commands")}</strong>
+              </label>
+              <label>
+                {t("monitor.test_command_prefixes")}
+                <textarea rows={5} value={testText} onChange={(e) => setTestText(e.target.value)} spellCheck={false} aria-describedby="monitor-test-commands-note" />
+              </label>
+              <div id="monitor-test-commands-note" className="muted small">{t("monitor.test_commands_note")}</div>
+            </div>
+          )}
           {modes && (
             <details className="run-modes">
               <summary>{t("build.mode_more")}</summary>
