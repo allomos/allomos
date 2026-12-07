@@ -7,6 +7,7 @@ sidebar:
 
 リリースごとに、新しくなったことと直したことを書いたページがここにあります。新しいものほどサイドバーの上にあります。
 
+- [0.1.90](/allomos/ja/release-notes/v0-1-90/)
 - [0.1.89](/allomos/ja/release-notes/v0-1-89/)
 - [0.1.88](/allomos/ja/release-notes/v0-1-88/)
 - [0.1.87](/allomos/ja/release-notes/v0-1-87/)
