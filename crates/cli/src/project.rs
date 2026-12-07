@@ -5,12 +5,12 @@ use std::path::Path;
 
 use allomos_core::ops;
 use allomos_core::{FORMAT, Problem};
+use allomos_guides::{GUIDE_TOPICS, LOCALIZED_TOPICS, guide, guide_topic, localized};
 use allomos_store::handoff;
 use allomos_store::{
-    Actor, GUIDE_TOPICS, LOCALIZED_TOPICS, add_agent_instructions, agent_section,
-    agent_section_for, agent_setup_request, default_root, guide, guide_topic, id_from_name,
-    init_with_labels, load, localized, pick_ui_language, picked_folder, project_folder_of,
-    read_text, saved_ui_language, task_language, taskbag_of, versions,
+    Actor, add_agent_instructions, agent_section, agent_section_for, agent_setup_request,
+    default_root, id_from_name, init_with_labels, load, pick_ui_language, picked_folder,
+    project_folder_of, read_text, saved_ui_language, task_language, taskbag_of, versions,
 };
 use serde_json::json;
 

@@ -27,17 +27,15 @@ use allomos_core::{
 };
 use serde::Serialize;
 
-mod added_task;
 mod agent_files;
 pub mod app_share_request;
 pub mod app_sharing;
 pub mod approvals;
+pub mod audit;
 pub mod cadence;
 pub mod cards;
 pub mod check_results;
-pub mod checkpoint;
 pub mod classify;
-pub mod codex_rules;
 mod confirm;
 mod convert;
 mod decisions;
@@ -45,11 +43,7 @@ pub mod effects;
 pub mod events;
 pub mod evidence;
 pub mod exceptions;
-mod file_size;
 pub mod folders;
-mod github_release;
-mod guide;
-mod guide_workflow;
 pub mod handoff;
 pub mod heartbeat_hook;
 mod holding;
@@ -58,28 +52,26 @@ pub mod links;
 mod loading;
 mod lock;
 pub mod missing;
-mod move_cards;
 pub mod progress;
 pub mod queue;
 mod quota;
 mod readme;
-pub mod redact;
 pub mod reopen;
 mod settings;
 mod setup;
-mod signing;
 mod starter;
 mod structure;
 mod tasks;
-pub mod trail;
 mod translate;
-pub mod tsa;
 mod update_taskbag;
 mod upgrade;
 pub mod versions;
 mod writing;
-pub use added_task::added_task_steps;
 pub use agent_files::*;
+pub use audit::signing::{
+    Replaced, ReplacedIn, ThisComputer, ThisKey, public_key_export, replace_key, this_computer,
+};
+pub use audit::{checkpoint, redact, trail, tsa};
 pub use confirm::{
     ConfirmRequest, Extra as ConfirmExtra, MAX_PLAN_BYTES, REQUESTS_DIR, answer_confirm,
     pending_confirms, post_confirm, read_answer, requests_dir, shown_fingerprint, was_seen,
@@ -92,12 +84,6 @@ pub use convert::{
 };
 pub use decisions::*;
 pub use events::Actor;
-pub use file_size::{claimed_task_steps, file_size_guide};
-pub use github_release::github_release;
-pub use guide::{
-    GOAL_PROMPT_VERSION, GUIDE_TOPICS, LOCALIZED_TOPICS, RUN_MODES_LANGUAGES, agent_files,
-    discuss_request_in, goal, goal_request_in, guide, guide_topic, localized, run_modes,
-};
 pub use holding::*;
 pub use loading::*;
 pub use lock::*;
@@ -117,9 +103,6 @@ pub use settings::{
 pub use setup::{
     SetupState, allomos_folder, project_folder_of, project_folder_paths, record_project_folder,
     relative_path, setup_state,
-};
-pub use signing::{
-    Replaced, ReplacedIn, ThisComputer, ThisKey, public_key_export, replace_key, this_computer,
 };
 pub use starter::*;
 pub use structure::*;

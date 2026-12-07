@@ -370,6 +370,55 @@ pub(crate) fn wanted(root: &Path, event: &Event) -> bool {
     to_format || crate::versions::format_of(root).is_some_and(|f| signed(&f))
 }
 
+/// [`crate::events::EventWriteHook`] implementation that signs events with this computer's Ed25519
+/// key chain and registers the public key in `keys/` on first use (Task-A01-gusto404,
+/// Task-A01-apron711).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct SigningEventHook;
+
+struct PendingKey {
+    key: Arc<Key>,
+    value: Value,
+}
+
+impl crate::events::EventWriteHook for SigningEventHook {
+    fn before_write(
+        &self,
+        root: &Path,
+        file: &str,
+        event: &mut Event,
+    ) -> Result<Box<dyn std::any::Any>, Problem> {
+        if !wanted(root, event) {
+            return Ok(Box::new(()));
+        }
+        let mut value = serde_json::to_value(&*event).expect("events serialize");
+        let new_key = sign_event(root, &mut value, file);
+        // Written in the event's usual field order, `sig` last; the signature is over the
+        // canonical form, so the order does not matter to it.
+        if let Some(sig) = value.get("sig") {
+            event.extra.insert("sig".into(), sig.clone());
+        }
+        match new_key {
+            Some(key) => Ok(Box::new(PendingKey { key, value })),
+            None => Ok(Box::new(())),
+        }
+    }
+
+    fn after_write(
+        &self,
+        root: &Path,
+        _file: &str,
+        event: &Event,
+        state: Box<dyn std::any::Any>,
+    ) -> Result<(), Problem> {
+        if let Ok(pending) = state.downcast::<PendingKey>() {
+            let project = crate::events::project_id(root, event);
+            add_key(root, project.as_deref(), &pending.key, &pending.value)?;
+        }
+        Ok(())
+    }
+}
+
 /// Sign `value`, the event to be written to `file` (`events/<name>.json`), with this computer's
 /// key. Returns the key when the taskbag does not have it yet: once the event is written, the
 /// caller adds it with [`add_key`]. Without a key store the event stays unsigned.

@@ -146,7 +146,7 @@ Without `install` in the command, skip this step and go on with step 8.
 /// `alm guide github-release` in `language`, or `None` when it is not written in that language
 /// (the agent then follows a faithful translation of the English text). Only English so far.
 pub fn github_release(language: &str) -> Option<&'static str> {
-    match crate::guide::written_in(language)? {
+    match crate::written_in(language)? {
         "en" => Some(GITHUB_RELEASE_EN),
         _ => None,
     }

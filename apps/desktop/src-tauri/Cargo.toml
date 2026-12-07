@@ -16,6 +16,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 allomos-core.workspace = true
+allomos-guides.workspace = true
 allomos-store.workspace = true
 # Monitor ready tasks, shared with `alm monitor` (Task-A03-cow112).
 allomos-monitor.workspace = true

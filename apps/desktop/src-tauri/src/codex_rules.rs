@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use allomos_core::Problem;
-use allomos_store::codex_rules::{self, Rule, State};
+use allomos_guides::codex_rules::{self, Rule, State};
 use serde::Serialize;
 
 use crate::LOCK_WAIT;

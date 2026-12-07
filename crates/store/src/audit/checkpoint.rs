@@ -107,7 +107,7 @@ pub struct Made {
 /// Write a checkpoint of the taskbag at `root` now, signed with this computer's key. Refused
 /// without one (`no_signing_key`). Callers hold the lock.
 pub(crate) fn make(root: &Path, git_commit: Option<&str>) -> Result<Made, Problem> {
-    let key = crate::signing::key().ok_or(Problem::NoSigningKey)?;
+    let key = super::signing::key().ok_or(Problem::NoSigningKey)?;
     let (sha256, files) = taskbag_fingerprint(root);
     let (events, _) = crate::trail::raw_events(root);
     let tips = crate::trail::tips(root);

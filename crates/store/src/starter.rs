@@ -211,18 +211,13 @@ pub fn init_with_labels(
         p => p,
     })?;
     // An `allomos/8` taskbag's history is signed from its first event (Task-A01-gusto404).
-    if signing::wanted(root, &first) {
-        let mut value = serde_json::to_value(&first).expect("events serialize");
-        let new_key = signing::sign_event(root, &mut value, &first_file);
-        let mut first = first;
-        if let Some(sig) = value.get("sig") {
-            first.extra.insert("sig".into(), sig.clone());
-        }
+    let hook = crate::audit::SigningEventHook;
+    let mut first = first;
+    let state = events::EventWriteHook::before_write(&hook, root, &first_file, &mut first)?;
+    if first.extra.contains_key("sig") {
         write_atomic(&root.join(&first_file), &json_text(&first))?;
-        if let Some(key) = new_key {
-            signing::add_key(root, Some(id), &key, &value)?;
-        }
     }
+    events::EventWriteHook::after_write(&hook, root, &first_file, &first, state)?;
     Ok(root.to_path_buf())
 }
 

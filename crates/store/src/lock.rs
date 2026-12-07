@@ -170,10 +170,21 @@ impl Lock {
         event: &Event,
         write: impl FnOnce(&Lock) -> Result<(), Problem>,
     ) -> Result<(), Problem> {
+        self.record_with_hook(event, &crate::audit::SigningEventHook, write)
+    }
+
+    /// Make one change and record it through a caller-supplied [`events::EventWriteHook`]
+    /// (Task-A01-apron711). Pass [`events::NoopEventHook`] for plain unsigned event persistence.
+    pub fn record_with_hook(
+        &self,
+        event: &Event,
+        hook: &dyn events::EventWriteHook,
+        write: impl FnOnce(&Lock) -> Result<(), Problem>,
+    ) -> Result<(), Problem> {
         if event.changes.is_empty() {
             return write(self);
         }
-        let file = events::write(&self.root, event)?;
+        let file = events::write_with_hook(&self.root, event, hook)?;
         write(self).inspect_err(|_| {
             let _ = fs::remove_file(&file);
         })
@@ -279,6 +290,52 @@ mod tests {
             .filter(|n| n.starts_with(TMP_PREFIX))
             .collect();
         assert!(hidden.is_empty(), "{hidden:?}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn record_with_noop_hook_persists_and_rolls_back_without_signing() {
+        let dir = tmp("record-noop");
+        let root = dir.join(DEFAULT_DIR);
+        init(&root, "p", "P").unwrap();
+        let lock = Lock::acquire(&root, Duration::ZERO).unwrap();
+        let before = events::list(&root).0.len();
+        let ev = Actor::APP.event(
+            "test-ok",
+            Kind::Project,
+            Some("p"),
+            vec![allomos_core::event::Change {
+                extra: Default::default(),
+                field: "name".into(),
+                from: Some(serde_json::json!("P")),
+                to: Some(serde_json::json!("P2")),
+            }],
+        );
+        lock.record_with_hook(&ev, &events::NoopEventHook, |_| Ok(()))
+            .unwrap();
+        let (after, _) = events::raw_events(&root);
+        assert_eq!(after.len(), before + 1);
+        assert!(after.last().unwrap().1.get("sig").is_none());
+
+        let fail_ev = Actor::APP.event(
+            "test-fail",
+            Kind::Project,
+            Some("p"),
+            vec![allomos_core::event::Change {
+                extra: Default::default(),
+                field: "name".into(),
+                from: None,
+                to: Some(serde_json::json!("bad")),
+            }],
+        );
+        let err = lock.record_with_hook(&fail_ev, &events::NoopEventHook, |_| {
+            Err(Problem::TaskbagBusy {
+                path: "synthetic".into(),
+            })
+        });
+        assert!(err.is_err());
+        assert_eq!(events::raw_events(&root).0.len(), before + 1);
+        drop(lock);
         fs::remove_dir_all(dir).unwrap();
     }
 }

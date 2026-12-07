@@ -212,9 +212,9 @@ pub(crate) async fn manual_request(
 
 /// The one request **Build a new app…** types in (Task-A03-25-02): the connect request the setup
 /// wizard's first agent gets ([`connect_plan`]), then the goal request with the person's
-/// description and run mode ([`allomos_store::goal_request_in`]). Manual shows the same text.
+/// description and run mode ([`allomos_guides::goal_request_in`]). Manual shows the same text.
 /// With `discuss` (the Start menu's **Discuss**, Task-A03-tundra474) the discuss request takes the
-/// goal request's place ([`allomos_store::discuss_request_in`]): the agent writes the goal task
+/// goal request's place ([`allomos_guides::discuss_request_in`]): the agent writes the goal task
 /// only, and the person talks it over before sending the line that starts the build.
 fn build_app_plan(
     agent: &str,
@@ -232,9 +232,9 @@ fn build_app_plan(
         .remove(0)
         .1;
     let goal = if discuss {
-        allomos_store::discuss_request_in(language, description, quiet)
+        allomos_guides::discuss_request_in(language, description, quiet)
     } else {
-        allomos_store::goal_request_in(language, description, quiet)
+        allomos_guides::goal_request_in(language, description, quiet)
     };
     // The whole job is building the app: one progress request, at the end.
     with_progress_in(
@@ -323,8 +323,8 @@ pub(crate) fn run_modes_text(language: String) -> String {
 }
 
 fn run_modes_person(language: &str) -> String {
-    let text = allomos_store::run_modes(language)
-        .or_else(|| allomos_store::run_modes("en"))
+    let text = allomos_guides::run_modes(language)
+        .or_else(|| allomos_guides::run_modes("en"))
         .unwrap_or_default();
     match text.find("\n## ") {
         Some(at) => text[at + 1..].trim_end().to_string(),
@@ -875,7 +875,7 @@ mod tests {
                     !quiet,
                     "{language}: a normal run asks, as connecting does"
                 );
-                let goal = allomos_store::goal_request_in(language, description, quiet);
+                let goal = allomos_guides::goal_request_in(language, description, quiet);
                 assert!(auto.contains(goal.trim_end()), "{language}");
                 // One progress request, for the whole job (Task-A05-08).
                 assert_eq!(
@@ -889,7 +889,7 @@ mod tests {
                 assert_eq!(auto.matches("alm progress --finished").count(), 1);
                 // The goal prompt in the task language, the description and the run mode.
                 assert!(
-                    auto.contains(allomos_store::goal(language).unwrap()),
+                    auto.contains(allomos_guides::goal(language).unwrap()),
                     "{language}"
                 );
                 assert!(
@@ -930,7 +930,7 @@ mod tests {
                     quiet,
                     true,
                 );
-                let discuss = allomos_store::discuss_request_in(language, description, quiet);
+                let discuss = allomos_guides::discuss_request_in(language, description, quiet);
                 assert_eq!(
                     talk,
                     with_progress_in(
@@ -940,7 +940,7 @@ mod tests {
                     )
                 );
                 assert!(
-                    !talk.contains(allomos_store::goal(language).unwrap()),
+                    !talk.contains(allomos_guides::goal(language).unwrap()),
                     "{language}"
                 );
                 assert!(talk.contains(mode), "{language}");

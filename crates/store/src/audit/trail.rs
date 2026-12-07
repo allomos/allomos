@@ -17,56 +17,12 @@ use allomos_core::canonical::fingerprint;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::events::{EVENTS_DIR, PACK_EXT};
-use crate::signing::{self, PublicKey};
+use super::signing::{self, PublicKey};
 
 /// Every event as written, oldest first, each with its file (`events/<name>.json`), and the
 /// files or lines that could not be read.
 pub fn raw_events(root: &Path) -> (Vec<(String, Value)>, Vec<String>) {
-    let mut out = Vec::new();
-    let mut unreadable = Vec::new();
-    let mut seen = BTreeSet::new();
-    for path in crate::sorted_entries(&root.join(EVENTS_DIR)) {
-        let name = path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
-        let file = format!("{EVENTS_DIR}/{name}");
-        let ext = path.extension().and_then(|e| e.to_str());
-        if ext == Some(PACK_EXT) {
-            let Ok(text) = crate::read_text(&path) else {
-                unreadable.push(file);
-                continue;
-            };
-            for (n, line) in text
-                .lines()
-                .enumerate()
-                .filter(|(_, l)| !l.trim().is_empty())
-            {
-                let parsed = serde_json::from_str::<Value>(line).ok().and_then(|v| {
-                    let f = v.get("file")?.as_str()?.to_string();
-                    Some((format!("{EVENTS_DIR}/{f}"), v.get("event")?.clone()))
-                });
-                match parsed {
-                    Some((f, e)) if seen.insert(f.clone()) => out.push((f, e)),
-                    Some(_) => {}
-                    None => unreadable.push(format!("{file}:{}", n + 1)),
-                }
-            }
-        } else if ext == Some("json") {
-            match crate::read_text(&path)
-                .ok()
-                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-            {
-                Some(v) if seen.insert(file.clone()) => out.push((file, v)),
-                Some(_) => {}
-                None => unreadable.push(file),
-            }
-        }
-    }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
-    (out, unreadable)
+    crate::events::raw_events(root)
 }
 
 fn sig(event: &Value) -> Option<(&str, Option<&str>, &str)> {

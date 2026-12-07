@@ -37,6 +37,7 @@ name = "allomos-cli"
 version = "0.1.89"
 dependencies = [
  "allomos-core",
+ "allomos-guides",
  "allomos-monitor",
  "allomos-store",
  "clap",
@@ -59,6 +60,7 @@ name = "allomos-desktop"
 version = "0.1.89"
 dependencies = [
  "allomos-core",
+ "allomos-guides",
  "allomos-monitor",
  "allomos-store",
  "notify",
@@ -76,6 +78,15 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-notification",
+]
+
+[[package]]
+name = "allomos-guides"
+version = "0.1.89"
+dependencies = [
+ "allomos-core",
+ "allomos-store",
+ "serde",
 ]
 
 [[package]]

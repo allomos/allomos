@@ -170,7 +170,7 @@ AI の判断を読みます。
 /// `alm guide file-size` in `language` (`en`, `zh-CN`, `ja`), or `None` when it is not written in
 /// that language (the agent then translates the English text faithfully).
 pub fn file_size_guide(language: &str) -> Option<&'static str> {
-    match crate::guide::written_in(language)? {
+    match crate::written_in(language)? {
         "ja" => Some(FILE_SIZE_JA),
         "zh-CN" => Some(FILE_SIZE_ZH_CN),
         _ => Some(FILE_SIZE_EN),

@@ -12,7 +12,7 @@ use allomos_core::{Issue, Problem, Task, ops};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::events::{self, Actor, EVENTS_DIR, PACK_EXT};
+use crate::events::{self, Actor, EVENTS_DIR};
 use crate::lock_for_change;
 
 /// What to remove: the task, its fields, optionally only some of its events.
@@ -38,50 +38,6 @@ pub struct Redacted {
 /// A new redaction's ID: `rd-` and six letters or digits.
 pub fn new_id() -> String {
     format!("rd-{}", events::random_suffix())
-}
-
-/// Where an event is kept: its own file, or a line of a packed month.
-enum Place {
-    Single(std::path::PathBuf),
-    Pack(std::path::PathBuf, usize),
-}
-
-/// Every event as written, with its file name (`events/<name>.json`) and where it is kept.
-fn placed(root: &Path) -> Vec<(String, Value, Place)> {
-    let mut out = Vec::new();
-    for path in crate::sorted_entries(&root.join(EVENTS_DIR)) {
-        let ext = path.extension().and_then(|e| e.to_str());
-        let Ok(text) = crate::read_text(&path) else {
-            continue;
-        };
-        if ext == Some(PACK_EXT) {
-            for (n, line) in text.lines().enumerate() {
-                let Some((file, event)) = serde_json::from_str::<Value>(line).ok().and_then(|v| {
-                    Some((
-                        v.get("file")?.as_str()?.to_string(),
-                        v.get("event")?.clone(),
-                    ))
-                }) else {
-                    continue;
-                };
-                out.push((
-                    format!("{EVENTS_DIR}/{file}"),
-                    event,
-                    Place::Pack(path.clone(), n),
-                ));
-            }
-        } else if ext == Some("json") {
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            if let Ok(v) = serde_json::from_str::<Value>(&text) {
-                out.push((
-                    format!("{EVENTS_DIR}/{name}"),
-                    v,
-                    Place::Single(path.clone()),
-                ));
-            }
-        }
-    }
-    out
 }
 
 /// Remove the chosen fields' past values from task `id`'s history: refused while a legal hold
@@ -117,7 +73,7 @@ pub fn redact(
     }
     let task = ops::find_task(&bag, id)?;
     let current = serde_json::to_value(&task).expect("a task always serializes");
-    let all = placed(root);
+    let (all, _) = events::raw_events(root);
     let mine: Vec<usize> = (0..all.len())
         .filter(|&i| retention::about_task(&all[i].1, &task.id))
         .collect();
@@ -155,9 +111,9 @@ pub fn redact(
     }
     let rid = new_id();
     let mut files = Vec::new();
-    let mut rewritten: Vec<(usize, Value)> = Vec::new();
+    let mut rewritten: BTreeMap<String, Value> = BTreeMap::new();
     for &i in &mine {
-        let (file, event, _) = &all[i];
+        let (file, event) = &all[i];
         if !in_scope(file) {
             continue;
         }
@@ -171,7 +127,7 @@ pub fn redact(
             fingerprint: fingerprint(event),
             fields: removed,
         });
-        rewritten.push((i, after));
+        rewritten.insert(file.clone(), after);
     }
     if files.is_empty() {
         return Ok(Redacted {
@@ -200,45 +156,12 @@ pub fn redact(
         ],
     );
     // The event is written first, so its own chain points to the fingerprints before.
-    lock.record(&event, |_| write_back(&all, rewritten))?;
+    lock.record(&event, |_| events::replace_raw_events(root, &rewritten))?;
     Ok(Redacted {
         task,
         redaction: Some(redaction),
         issues,
     })
-}
-
-fn write_back(
-    all: &[(String, Value, Place)],
-    rewritten: Vec<(usize, Value)>,
-) -> Result<(), Problem> {
-    let mut packs: BTreeMap<std::path::PathBuf, BTreeMap<usize, Value>> = BTreeMap::new();
-    for (i, after) in rewritten {
-        match &all[i].2 {
-            Place::Single(path) => crate::write_atomic(path, &crate::json_text(&after))?,
-            Place::Pack(path, line) => {
-                packs.entry(path.clone()).or_default().insert(*line, after);
-            }
-        }
-    }
-    for (path, lines) in packs {
-        let text = crate::read_text(&path).map_err(|e| Problem::ReadFailed {
-            detail: format!("{}: {e}", path.display()),
-        })?;
-        let mut out = String::new();
-        for (n, line) in text.lines().enumerate() {
-            match (lines.get(&n), serde_json::from_str::<Value>(line)) {
-                (Some(event), Ok(mut v)) => {
-                    v["event"] = event.clone();
-                    out.push_str(&serde_json::to_string(&v).expect("events serialize"));
-                }
-                _ => out.push_str(line),
-            }
-            out.push('\n');
-        }
-        crate::write_atomic(&path, &out)?;
-    }
-    Ok(())
 }
 
 /// How much of the history is older than the retention period.
@@ -257,7 +180,7 @@ pub fn past_retention(root: &Path, years: u32, today: &str) -> Option<PastRetent
     let cutoff = retention::cutoff(years, today)?;
     let mut events = 0;
     let mut oldest: Option<String> = None;
-    for (file, _) in crate::trail::raw_events(root).0 {
+    for (file, _) in events::raw_events(root).0 {
         // Event files are named by their UTC time: `events/2026-11-08-…`.
         let Some(day) = file
             .strip_prefix(&format!("{EVENTS_DIR}/"))

@@ -5,6 +5,8 @@
 //! merges them without a conflict. Events are written under the taskbag's lock, together with the
 //! change they describe; they are read without a lock, like everything else.
 
+use std::any::Any;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -12,6 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use allomos_core::event::{Change, Event, Kind};
 use allomos_core::{Issue, Problem, event_notes, parse_event};
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::{json_text, sorted_entries, write_atomic, write_failed};
 
@@ -397,12 +400,60 @@ pub(crate) fn as_written(root: &Path, event: &Event) -> Event {
     event
 }
 
-/// Write one event. Returns its file, so a change that then fails can take it back.
+/// Pluggable hook around persisting one event to disk (Task-A01-apron711).
+///
+/// Base event persistence ([`write_with_hook`]) prepares metadata, picks a unique file name, and
+/// atomically writes the JSON file. Cross-cutting concerns such as Ed25519 signing and key
+/// registration plug in through this trait without coupling `events.rs` to cryptography or key
+/// stores.
+pub trait EventWriteHook {
+    /// Called right before `event` is serialized and written to `file` (`events/<name>.json`).
+    /// May enrich `event` (for example, attaching a `sig` object in `event.extra`) and return
+    /// opaque state for [`after_write`](Self::after_write).
+    fn before_write(
+        &self,
+        root: &Path,
+        file: &str,
+        event: &mut Event,
+    ) -> Result<Box<dyn Any>, Problem> {
+        let _ = (root, file, event);
+        Ok(Box::new(()))
+    }
+
+    /// Called right after `event` has been atomically persisted to `file`.
+    fn after_write(
+        &self,
+        root: &Path,
+        file: &str,
+        event: &Event,
+        state: Box<dyn Any>,
+    ) -> Result<(), Problem> {
+        let _ = (root, file, event, state);
+        Ok(())
+    }
+}
+
+/// No-op hook for plain, unsigned event persistence.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoopEventHook;
+
+impl EventWriteHook for NoopEventHook {}
+
+/// Write one event through `hook`. Returns its file, so a change that then fails can take it back.
 /// Callers hold the taskbag's lock.
-pub(crate) fn write(root: &Path, event: &Event) -> Result<PathBuf, Problem> {
+pub fn write_with_hook(
+    root: &Path,
+    event: &Event,
+    hook: &dyn EventWriteHook,
+) -> Result<PathBuf, Problem> {
     let dir = root.join(EVENTS_DIR);
     fs::create_dir_all(&dir).map_err(|e| write_failed(&dir, e))?;
     let path = root.join(new_file(root));
+    let file = path
+        .strip_prefix(root)
+        .unwrap_or(&path)
+        .to_string_lossy()
+        .replace('\\', "/");
     let mut event = event.clone();
     fill_who(root, &mut event);
     fill_checker(&mut event);
@@ -411,29 +462,105 @@ pub(crate) fn write(root: &Path, event: &Event) -> Result<PathBuf, Problem> {
     if let Some(change) = REQUEST.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         event.changes.push(change.clone());
     }
-    // Signed in an `allomos/8` taskbag (Task-A01-gusto404, decision 0021 § 3.1).
-    if crate::signing::wanted(root, &event) {
-        let mut value = serde_json::to_value(&event).expect("events serialize");
-        let file = path
-            .strip_prefix(root)
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .replace('\\', "/");
-        let new_key = crate::signing::sign_event(root, &mut value, &file);
-        // Written in the event's usual field order, `sig` last; the signature is over the
-        // canonical form, so the order does not matter to it.
-        if let Some(sig) = value.get("sig") {
-            event.extra.insert("sig".into(), sig.clone());
-        }
-        write_atomic(&path, &json_text(&event))?;
-        if let Some(key) = new_key {
-            let project = project_id(root, &event);
-            crate::signing::add_key(root, project.as_deref(), &key, &value)?;
-        }
-        return Ok(path);
-    }
+    let state = hook.before_write(root, &file, &mut event)?;
     write_atomic(&path, &json_text(&event))?;
+    hook.after_write(root, &file, &event, state)?;
     Ok(path)
+}
+
+/// Every event as written, oldest first, each with its file (`events/<name>.json`), and the
+/// files or lines that could not be read. Reads both single `.json` files and packed `.events`
+/// months without stripping unknown fields.
+pub fn raw_events(root: &Path) -> (Vec<(String, Value)>, Vec<String>) {
+    let mut out = Vec::new();
+    let mut unreadable = Vec::new();
+    let mut seen = BTreeSet::new();
+    for path in sorted_entries(&root.join(EVENTS_DIR)) {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let file = format!("{EVENTS_DIR}/{name}");
+        let ext = path.extension().and_then(|e| e.to_str());
+        if ext == Some(PACK_EXT) {
+            let Ok(text) = crate::read_text(&path) else {
+                unreadable.push(file);
+                continue;
+            };
+            for (n, line) in text
+                .lines()
+                .enumerate()
+                .filter(|(_, l)| !l.trim().is_empty())
+            {
+                let parsed = serde_json::from_str::<Value>(line).ok().and_then(|v| {
+                    let f = v.get("file")?.as_str()?.to_string();
+                    Some((format!("{EVENTS_DIR}/{f}"), v.get("event")?.clone()))
+                });
+                match parsed {
+                    Some((f, e)) if seen.insert(f.clone()) => out.push((f, e)),
+                    Some(_) => {}
+                    None => unreadable.push(format!("{file}:{}", n + 1)),
+                }
+            }
+        } else if ext == Some("json") {
+            match crate::read_text(&path)
+                .ok()
+                .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            {
+                Some(v) if seen.insert(file.clone()) => out.push((file, v)),
+                Some(_) => {}
+                None => unreadable.push(file),
+            }
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    (out, unreadable)
+}
+
+/// Replace specific raw events in place across both single `.json` files and packed `.events`
+/// months. `updates` maps `events/<name>.json` to its replacement JSON value. Callers hold the
+/// taskbag's lock.
+pub fn replace_raw_events(root: &Path, updates: &BTreeMap<String, Value>) -> Result<(), Problem> {
+    if updates.is_empty() {
+        return Ok(());
+    }
+    for path in sorted_entries(&root.join(EVENTS_DIR)) {
+        let ext = path.extension().and_then(|e| e.to_str());
+        if ext == Some("json") {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            let file = format!("{EVENTS_DIR}/{name}");
+            if let Some(after) = updates.get(&file) {
+                write_atomic(&path, &json_text(after))?;
+            }
+        } else if ext == Some(PACK_EXT) {
+            let text = crate::read_text(&path).map_err(|e| Problem::ReadFailed {
+                detail: format!("{}: {e}", path.display()),
+            })?;
+            let mut changed = false;
+            let mut out = String::new();
+            for line in text.lines() {
+                if let Ok(mut v) = serde_json::from_str::<Value>(line) {
+                    if let Some(name) = v.get("file").and_then(Value::as_str) {
+                        let file = format!("{EVENTS_DIR}/{name}");
+                        if let Some(after) = updates.get(&file) {
+                            v["event"] = after.clone();
+                            out.push_str(&serde_json::to_string(&v).expect("events serialize"));
+                            out.push('\n');
+                            changed = true;
+                            continue;
+                        }
+                    }
+                }
+                out.push_str(line);
+                out.push('\n');
+            }
+            if changed {
+                write_atomic(&path, &out)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Every event in the taskbag, oldest first, plus the files that could not be read.
@@ -963,5 +1090,172 @@ mod tests {
             s.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
         );
+    }
+
+    #[test]
+    fn write_with_hook_runs_before_and_after_without_signing_dependency() {
+        use std::sync::Mutex;
+
+        struct RecordingHook {
+            seen: Mutex<Vec<String>>,
+        }
+
+        impl EventWriteHook for RecordingHook {
+            fn before_write(
+                &self,
+                _root: &Path,
+                file: &str,
+                event: &mut Event,
+            ) -> Result<Box<dyn Any>, Problem> {
+                event
+                    .extra
+                    .insert("hook_tag".into(), serde_json::json!(file));
+                Ok(Box::new(format!("after:{file}")))
+            }
+
+            fn after_write(
+                &self,
+                root: &Path,
+                file: &str,
+                _event: &Event,
+                state: Box<dyn Any>,
+            ) -> Result<(), Problem> {
+                // File is already on disk when after_write runs.
+                assert!(root.join(file).is_file());
+                let token = *state.downcast::<String>().unwrap();
+                self.seen.lock().unwrap().push(token);
+                Ok(())
+            }
+        }
+
+        let dir = std::env::temp_dir().join(format!(
+            "allomos-test-event-hook-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let ev = Actor::APP.event(
+            "custom",
+            Kind::Project,
+            Some("p"),
+            vec![Change {
+                extra: Default::default(),
+                field: "name".into(),
+                from: None,
+                to: Some(serde_json::json!("Demo")),
+            }],
+        );
+        let hook = RecordingHook {
+            seen: Mutex::new(Vec::new()),
+        };
+        let written = write_with_hook(&dir, &ev, &hook).unwrap();
+        let rel = written
+            .strip_prefix(&dir)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        assert_eq!(*hook.seen.lock().unwrap(), vec![format!("after:{rel}")]);
+        let (raw, unreadable) = raw_events(&dir);
+        assert!(unreadable.is_empty());
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].1["hook_tag"], serde_json::json!(rel));
+        assert!(raw[0].1.get("sig").is_none());
+
+        // Plain NoopEventHook writes unsigned events with no extra fields.
+        let plain = write_with_hook(&dir, &ev, &NoopEventHook).unwrap();
+        let plain_rel = plain
+            .strip_prefix(&dir)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
+        let (raw, _) = raw_events(&dir);
+        assert_eq!(raw.len(), 2);
+        let plain_val = &raw.iter().find(|(f, _)| f == &plain_rel).unwrap().1;
+        assert!(plain_val.get("hook_tag").is_none());
+        assert!(plain_val.get("sig").is_none());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn replace_raw_events_updates_both_single_and_packed_events() {
+        let dir = std::env::temp_dir().join(format!(
+            "allomos-test-raw-replace-{}",
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let ev_dir = dir.join(EVENTS_DIR);
+        fs::create_dir_all(&ev_dir).unwrap();
+
+        let single_name = "2026-10-02-100000-000-aaaaaa.json";
+        let packed_name = "2026-09-01-100000-000-bbbbbb.json";
+        let untouched_name = "2026-09-02-100000-000-cccccc.json";
+        fs::write(
+            ev_dir.join(single_name),
+            serde_json::to_string(&serde_json::json!({
+                "at": "2026-10-02T10:00:00Z", "via": "app", "command": "edit",
+                "kind": "task", "id": "A01-01", "changes": [], "secret": "old-single"
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        let pack_content = format!(
+            "{}\n{}\n",
+            serde_json::to_string(&serde_json::json!({
+                "file": packed_name,
+                "event": {
+                    "at": "2026-09-01T10:00:00Z", "via": "app", "command": "edit",
+                    "kind": "task", "id": "A01-01", "changes": [], "secret": "old-pack"
+                }
+            }))
+            .unwrap(),
+            serde_json::to_string(&serde_json::json!({
+                "file": untouched_name,
+                "event": {
+                    "at": "2026-09-02T10:00:00Z", "via": "app", "command": "edit",
+                    "kind": "task", "id": "A01-01", "changes": [], "secret": "keep"
+                }
+            }))
+            .unwrap(),
+        );
+        fs::write(ev_dir.join(format!("2026-09.{PACK_EXT}")), pack_content).unwrap();
+
+        let mut updates = BTreeMap::new();
+        updates.insert(
+            format!("{EVENTS_DIR}/{single_name}"),
+            serde_json::json!({
+                "at": "2026-10-02T10:00:00Z", "via": "app", "command": "edit",
+                "kind": "task", "id": "A01-01", "changes": [], "secret": "redacted-single"
+            }),
+        );
+        updates.insert(
+            format!("{EVENTS_DIR}/{packed_name}"),
+            serde_json::json!({
+                "at": "2026-09-01T10:00:00Z", "via": "app", "command": "edit",
+                "kind": "task", "id": "A01-01", "changes": [], "secret": "redacted-pack"
+            }),
+        );
+        replace_raw_events(&dir, &updates).unwrap();
+
+        let (raw, unreadable) = raw_events(&dir);
+        assert!(unreadable.is_empty());
+        assert_eq!(raw.len(), 3);
+        let by_file: BTreeMap<_, _> = raw.into_iter().collect();
+        assert_eq!(
+            by_file[&format!("{EVENTS_DIR}/{single_name}")]["secret"],
+            serde_json::json!("redacted-single")
+        );
+        assert_eq!(
+            by_file[&format!("{EVENTS_DIR}/{packed_name}")]["secret"],
+            serde_json::json!("redacted-pack")
+        );
+        assert_eq!(
+            by_file[&format!("{EVENTS_DIR}/{untouched_name}")]["secret"],
+            serde_json::json!("keep")
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 }

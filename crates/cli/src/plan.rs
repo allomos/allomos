@@ -117,7 +117,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                         };
                         text.push_str(&format!("  iteration: {i} ({why})\n"));
                     }
-                    let steps = allomos_store::added_task_steps(
+                    let steps = allomos_guides::added_task_steps(
                         &language,
                         &task.id,
                         &iterations,

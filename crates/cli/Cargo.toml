@@ -19,6 +19,7 @@ path = "src/bin/alm.rs"
 [dependencies]
 clap = { version = "=4.6.7", features = ["derive", "env"] }
 allomos-core.workspace = true
+allomos-guides.workspace = true
 allomos-store.workspace = true
 # `alm monitor` (Task-A03-cow112).
 allomos-monitor.workspace = true
