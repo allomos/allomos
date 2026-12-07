@@ -63,7 +63,9 @@ fn apply(root: &Path, project: &Path, action: &str) -> Result<HeartbeatHook, Pro
             });
         }
     };
-    let taskbag = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let taskbag = allomos_store::plain_path(
+        &std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf()),
+    );
     let name = allomos_store::saved_owner_name();
     let actor =
         crate::task_commands::app_actor(name.as_deref()).unwrap_or(allomos_store::Actor::APP);

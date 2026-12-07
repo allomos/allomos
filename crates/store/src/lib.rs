@@ -160,7 +160,7 @@ pub fn plain_path(path: &Path) -> PathBuf {
 
 /// [`plain_path`]'s text rule, kept apart so it is tested on every system: `/` becomes `\`,
 /// `\\?\C:\x` becomes `C:\x` and `\\?\UNC\server\share` becomes `\\server\share`.
-fn plain_windows(path: &str) -> String {
+pub(crate) fn plain_windows(path: &str) -> String {
     let path = path.replace('/', "\\");
     if let Some(rest) = path.strip_prefix(r"\\?\UNC\") {
         format!(r"\\{rest}")
