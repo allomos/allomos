@@ -18,3 +18,4 @@ pub mod session_tab;
 pub mod terminal;
 pub mod unreadable;
 pub mod update;
+pub mod win_console;

@@ -912,11 +912,11 @@ pub fn start_session(
         let window = crate::console::wt_window_name(project);
         let opened =
             private_temp_file("allomos-session", "ps1", script.as_bytes()).and_then(|start| {
-                crate::console::open_powershell_window_in(&start, &window).inspect_err(|_| {
+                crate::console::open_powershell_window_tab_in(&start, &window).inspect_err(|_| {
                     let _ = std::fs::remove_file(&start);
                 })
             });
-        return opened.map(|()| None).map_err(|e| {
+        return opened.map_err(|e| {
             let _ = std::fs::remove_file(&file);
             ask_failed(id, e)
         });

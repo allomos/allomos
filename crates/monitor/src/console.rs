@@ -43,14 +43,65 @@ pub fn open_powershell_window_in(script_file: &Path, window: &str) -> std::io::R
     open_powershell_window_with(script_file, window, find_wt().as_deref())
 }
 
+/// Like [`open_powershell_window_in`], also recording the opened PowerShell process's PID and
+/// creation time as a [`crate::session_tab::SessionTab`] so Allomos can close only this tab/window
+/// once its task is done (Task-A03-book159). Returns `Ok(None)` if the window opened but the shell
+/// exited or did not report its PID in time.
+pub fn open_powershell_window_tab_in(
+    script_file: &Path,
+    window: &str,
+) -> std::io::Result<Option<crate::session_tab::SessionTab>> {
+    open_powershell_window_tab_with(script_file, window, find_wt().as_deref())
+}
+
+pub(crate) fn open_powershell_window_tab_with(
+    script_file: &Path,
+    window: &str,
+    wt: Option<&Path>,
+) -> std::io::Result<Option<crate::session_tab::SessionTab>> {
+    let pid_file = crate::terminal::private_temp_file("allomos-pid", "txt", b"")?;
+    let encoded = encoded_command(&bootstrap_with_pid(script_file, &pid_file));
+    if let Err(e) = open_powershell_encoded_with(&encoded, window, wt) {
+        let _ = std::fs::remove_file(&pid_file);
+        return Err(e);
+    }
+    let pid = wait_for_pid_file(&pid_file, std::time::Duration::from_secs(5));
+    let _ = std::fs::remove_file(&pid_file);
+    Ok(pid.and_then(|pid| {
+        crate::win_console::process_creation_time(pid)
+            .map(|ct| crate::session_tab::win_tab(pid, ct))
+    }))
+}
+
+fn wait_for_pid_file(pid_file: &Path, timeout: std::time::Duration) -> Option<u32> {
+    let deadline = std::time::Instant::now() + timeout;
+    while std::time::Instant::now() < deadline {
+        if let Ok(contents) = std::fs::read_to_string(pid_file) {
+            if let Some(pid) = crate::win_console::parse_pid_file(&contents) {
+                return Some(pid);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    None
+}
+
 fn open_powershell_window_with(
     script_file: &Path,
     window: &str,
     wt: Option<&Path>,
 ) -> std::io::Result<()> {
     let encoded = encoded_command(&bootstrap(script_file));
-    let wt_cmd = wt_args(window, &encoded);
-    let line = start_line(&encoded);
+    open_powershell_encoded_with(&encoded, window, wt)
+}
+
+fn open_powershell_encoded_with(
+    encoded: &str,
+    window: &str,
+    wt: Option<&Path>,
+) -> std::io::Result<()> {
+    let wt_cmd = wt_args(window, encoded);
+    let line = start_line(encoded);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -203,6 +254,16 @@ pub fn bootstrap(script_file: &Path) -> String {
     )
 }
 
+/// Like [`bootstrap`], writing PowerShell's `$PID` to `pid_file` first so Allomos can track this
+/// specific PowerShell tab/window (Task-A03-book159).
+pub fn bootstrap_with_pid(script_file: &Path, pid_file: &Path) -> String {
+    let pid = crate::terminal::powershell_quote(&pid_file.display().to_string());
+    format!(
+        "[IO.File]::WriteAllText({pid}, \"$PID`n\"); {}",
+        bootstrap(script_file)
+    )
+}
+
 /// `cmd`'s arguments: `start` with an empty title, then PowerShell with the encoded bootstrap.
 /// Base64 holds no character `cmd` treats specially.
 pub fn start_line(encoded: &str) -> String {
@@ -257,6 +318,12 @@ mod tests {
             boot,
             "$allomosScript = Get-Content -Raw -Encoding UTF8 -LiteralPath 'C:\\Users\\O''Brien & Co\\AppData\\Local\\Temp\\allomos-session-1.ps1'; Remove-Item -LiteralPath 'C:\\Users\\O''Brien & Co\\AppData\\Local\\Temp\\allomos-session-1.ps1'; Invoke-Expression $allomosScript"
         );
+        let pid_file = Path::new(r"C:\Users\O'Brien & Co\AppData\Local\Temp\allomos-pid-1.txt");
+        let boot_pid = bootstrap_with_pid(file, pid_file);
+        assert!(boot_pid.starts_with(
+            "[IO.File]::WriteAllText('C:\\Users\\O''Brien & Co\\AppData\\Local\\Temp\\allomos-pid-1.txt', \"$PID`n\"); "
+        ));
+        assert!(boot_pid.ends_with(&boot));
         let line = start_line(&encoded_command(&boot));
         // `start` opens the window (a fresh console, not the monitor's log file), PowerShell
         // stays open, and nothing `cmd` would interpret (quotes, &, |, ^, %) reaches it.

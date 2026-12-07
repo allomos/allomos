@@ -5,11 +5,12 @@
 //! way a person would (types its exit command) and closes that tab. Every other ending (waiting,
 //! blocked, released, dropped, the agent quitting on its own) leaves the tab as it is.
 //!
-//! macOS Terminal only so far. A key press is seen as the tab's terminal device being read: its
-//! access time moves only when input arrives (output moves the modification time), so the agent
-//! keeps every key and Allomos needs no permission beyond the Terminal scripting it already uses.
+//! macOS Terminal uses the tab's terminal device access/modification times and AppleScript.
+//! Windows (Task-A03-book159) identifies the PowerShell process by PID and creation time, attaches
+//! to its console via `AttachConsole` (`crate::win_console`), watches screen/input changes, sends
+//! `/exit` and Return separately via `WriteConsoleInputW`, and exits only that PowerShell process.
 
-#![cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#![cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
 
 use crate::request;
 use serde::{Deserialize, Serialize};
@@ -198,7 +199,30 @@ fn plain_tty(tty: &str) -> bool {
         .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
+/// Builds a [`SessionTab`] for a Windows PowerShell console identified by its process ID and
+/// Win32 `FILETIME` creation time (100ns ticks since 1601-01-01 UTC).
+pub fn win_tab(pid: u32, creation_time: u64) -> SessionTab {
+    SessionTab {
+        window: i64::from(pid),
+        tty: format!("win-pid:{pid}:{creation_time}"),
+    }
+}
+
+/// Parses a Windows [`SessionTab`] created by [`win_tab`]. Both `window` and `tty` must agree,
+/// so a macOS tab or malformed value is rejected.
+pub fn parse_win_tab(tab: &SessionTab) -> Option<(u32, u64)> {
+    let pid = u32::try_from(tab.window).ok().filter(|&p| p > 0)?;
+    let rest = tab.tty.strip_prefix("win-pid:")?;
+    let (tty_pid, ct) = rest.split_once(':')?;
+    if tty_pid.parse::<u32>().ok()? != pid {
+        return None;
+    }
+    let creation_time = ct.parse::<u64>().ok().filter(|&c| c > 0)?;
+    Some((pid, creation_time))
+}
+
 /// The AppleScript reference to the tab, when it is still the one Allomos opened.
+#[cfg(any(target_os = "macos", test))]
 fn tab_ref(tab: &SessionTab) -> String {
     format!(
         "(first tab of window id {} whose tty is \"{}\")",
@@ -325,7 +349,107 @@ impl TabIo for MacTab<'_> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn run(agent: &str, tab: &SessionTab, texts: &CloseTexts) -> Outcome {
+    let Some(exit) = exit_command(crate::accounts::base_agent(agent)) else {
+        return Outcome::NotAvailable;
+    };
+    let Some((pid, creation_time)) = parse_win_tab(tab) else {
+        return Outcome::NotFound;
+    };
+    countdown_on(
+        &mut WinTab::new(pid, creation_time),
+        exit,
+        texts,
+        &Timing::default(),
+    )
+}
+
+/// The Windows PowerShell tab: verified by `(pid, creation_time)` and inspected via `AttachConsole`.
+#[cfg(windows)]
+struct WinTab {
+    pid: u32,
+    creation_time: u64,
+    last_screen: Option<u64>,
+    last_output_at: SystemTime,
+    input_seq: u64,
+    watching_input: bool,
+}
+
+#[cfg(windows)]
+impl WinTab {
+    fn new(pid: u32, creation_time: u64) -> Self {
+        let last_screen = crate::win_console::screen_fingerprint(pid, creation_time);
+        Self {
+            pid,
+            creation_time,
+            last_screen,
+            last_output_at: SystemTime::now(),
+            input_seq: 0,
+            watching_input: false,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl TabIo for WinTab {
+    fn busy(&mut self) -> Option<bool> {
+        crate::win_console::tab_busy(self.pid, self.creation_time)
+    }
+
+    fn output_at(&mut self) -> Option<SystemTime> {
+        let fp = crate::win_console::screen_fingerprint(self.pid, self.creation_time)?;
+        if self.last_screen != Some(fp) {
+            self.last_screen = Some(fp);
+            self.last_output_at = SystemTime::now();
+        }
+        Some(self.last_output_at)
+    }
+
+    fn input_at(&mut self) -> Option<SystemTime> {
+        if self.watching_input {
+            let (active, next_screen) = crate::win_console::poll_input_activity(
+                self.pid,
+                self.creation_time,
+                self.last_screen,
+            );
+            self.last_screen = next_screen;
+            if active {
+                self.input_seq += 1;
+            }
+        }
+        Some(SystemTime::UNIX_EPOCH + Duration::from_secs(self.input_seq))
+    }
+
+    fn write_raw(&mut self, text: &str) -> bool {
+        let Some(post_screen) =
+            crate::win_console::write_banner_and_snapshot(self.pid, self.creation_time, text)
+        else {
+            return false;
+        };
+        if post_screen.is_some() {
+            self.last_screen = post_screen;
+        }
+        self.watching_input = true;
+        true
+    }
+
+    fn type_text(&mut self, text: &str) {
+        self.watching_input = false;
+        if text.is_empty() {
+            let _ = crate::win_console::send_return(self.pid, self.creation_time);
+        } else {
+            let _ = crate::win_console::send_text(self.pid, self.creation_time, text);
+        }
+    }
+
+    fn close_tab(&mut self) -> Outcome {
+        self.watching_input = false;
+        crate::win_console::close_shell(self.pid, self.creation_time)
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn run(_agent: &str, _tab: &SessionTab, _texts: &CloseTexts) -> Outcome {
     Outcome::NotAvailable
 }
@@ -377,7 +501,12 @@ pub fn is_open(tab: &SessionTab) -> bool {
     {
         busy(tab).is_some()
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        parse_win_tab(tab)
+            .is_some_and(|(pid, ct)| crate::win_console::is_same_process_alive(pid, ct))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = tab;
         true
@@ -446,6 +575,7 @@ fn close(tab: &SessionTab) -> Outcome {
 }
 
 /// When the terminal device was last read: it moves when input arrives.
+#[cfg(target_os = "macos")]
 fn read_at(tty: &str) -> Option<SystemTime> {
     std::fs::metadata(tty).and_then(|m| m.accessed()).ok()
 }
@@ -456,6 +586,7 @@ fn modified_at(tty: &str) -> Option<SystemTime> {
     std::fs::metadata(tty).and_then(|m| m.modified()).ok()
 }
 
+#[cfg(target_os = "macos")]
 fn write_tty(tty: &str, text: &str) -> std::io::Result<()> {
     use std::io::Write;
     std::fs::OpenOptions::new()
@@ -703,6 +834,204 @@ mod tests {
         assert_eq!(settled(Some(true), None, now, quiet), Settled::Working);
         let ahead = Some(now + Duration::from_secs(5));
         assert_eq!(settled(Some(true), ahead, now, quiet), Settled::Working);
+    }
+
+    #[test]
+    fn win_tab_round_trips_and_rejects_mismatched_values() {
+        let tab = win_tab(4216, 133_700_000_000_000_000);
+        assert_eq!(tab.window, 4216);
+        assert_eq!(tab.tty, "win-pid:4216:133700000000000000");
+        assert_eq!(parse_win_tab(&tab), Some((4216, 133_700_000_000_000_000)));
+        assert_eq!(
+            close_args("claude_cli", &tab, "zh-CN"),
+            [
+                "monitor",
+                "close-tab",
+                "--agent",
+                "claude_cli",
+                "--window",
+                "4216",
+                "--tty",
+                "win-pid:4216:133700000000000000",
+                "--language",
+                "zh-CN",
+            ]
+        );
+        // macOS tab or mismatched PIDs/zero values are rejected.
+        assert_eq!(
+            parse_win_tab(&SessionTab {
+                window: 30229,
+                tty: "/dev/ttys032".into(),
+            }),
+            None
+        );
+        assert_eq!(
+            parse_win_tab(&SessionTab {
+                window: 4216,
+                tty: "win-pid:9999:133700000000000000".into(),
+            }),
+            None
+        );
+        assert_eq!(
+            parse_win_tab(&SessionTab {
+                window: 0,
+                tty: "win-pid:0:133700000000000000".into(),
+            }),
+            None
+        );
+        assert_eq!(
+            parse_win_tab(&SessionTab {
+                window: 4216,
+                tty: "win-pid:4216:0".into(),
+            }),
+            None
+        );
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn win_countdown_exits_agent_and_closes_only_target_powershell() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "allomos-win-close-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        // Fake interactive agent (child powershell.exe) that waits for a line on stdin, logs it,
+        // and exits when it receives `/exit`.
+        let agent_log = root.join("agent-input.txt");
+        let child_ps1 = root.join("fake-agent.ps1");
+        std::fs::write(
+            &child_ps1,
+            format!(
+                "$line = [Console]::In.ReadLine()\n\
+                 [IO.File]::WriteAllText('{}', \"received:$line\")\n\
+                 if ($line -eq '/exit') {{ exit 0 }}\n\
+                 Start-Sleep -Seconds 30\n",
+                agent_log.display()
+            ),
+        )
+        .unwrap();
+
+        let outer_ps1 = root.join("outer-session.ps1");
+        std::fs::write(
+            &outer_ps1,
+            format!(
+                "& powershell.exe -ExecutionPolicy Bypass -NoProfile -NoLogo -File '{}'\n",
+                child_ps1.display()
+            ),
+        )
+        .unwrap();
+
+        // Sibling PowerShell session that must stay untouched when target closes.
+        let sibling_ps1 = root.join("sibling-session.ps1");
+        std::fs::write(&sibling_ps1, "Write-Host 'sibling-ready'\n").unwrap();
+
+        struct Cleanup(u32, u64);
+        impl Drop for Cleanup {
+            fn drop(&mut self) {
+                if crate::win_console::is_same_process_alive(self.0, self.1) {
+                    let _ = crate::win_console::close_shell(self.0, self.1);
+                }
+            }
+        }
+
+        let target =
+            crate::console::open_powershell_window_tab_with(&outer_ps1, "allomos-test", None)
+                .unwrap()
+                .expect("expected target SessionTab with PID and creation time");
+        let sibling =
+            crate::console::open_powershell_window_tab_with(&sibling_ps1, "allomos-test", None)
+                .unwrap()
+                .expect("expected sibling SessionTab with PID and creation time");
+
+        let (pid, ct) = parse_win_tab(&target).unwrap();
+        let (sib_pid, sib_ct) = parse_win_tab(&sibling).unwrap();
+        let _guard_target = Cleanup(pid, ct);
+        let _guard_sibling = Cleanup(sib_pid, sib_ct);
+        assert_ne!(pid, sib_pid);
+
+        // Wait until the child fake-agent process is attached to the target console.
+        let mut child_attached = false;
+        for _ in 0..80 {
+            if crate::win_console::tab_busy(pid, ct) == Some(true) {
+                child_attached = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(child_attached, "child fake agent did not attach to console");
+
+        let fast = Timing {
+            wait: Duration::from_millis(800),
+            end_wait: Duration::from_secs(10),
+            quiet: Duration::from_millis(600),
+            poll: Duration::from_millis(100),
+            typing: Duration::from_millis(200),
+        };
+        let outcome = countdown_on(&mut WinTab::new(pid, ct), "/exit", &texts(), &fast);
+        assert_eq!(outcome, Outcome::Closed);
+        assert!(!is_open(&target), "target PowerShell should have closed");
+        assert!(is_open(&sibling), "sibling PowerShell must remain open");
+        assert_eq!(
+            std::fs::read_to_string(&agent_log).unwrap().trim(),
+            "received:/exit"
+        );
+
+        // Clean up sibling PowerShell.
+        assert_eq!(
+            crate::win_console::close_shell(sib_pid, sib_ct),
+            Outcome::Closed
+        );
+        assert!(!is_open(&sibling));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn win_countdown_keeps_tab_when_key_arrives_during_countdown() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let root = std::env::temp_dir().join(format!(
+            "allomos-win-keep-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        // Outer PowerShell stays idle (no child agent), then after 1.2s prints a simulated
+        // echoed keystroke (same visible effect as pressing a key at the prompt during countdown).
+        let ps1 = root.join("keep-session.ps1");
+        std::fs::write(
+            &ps1,
+            "Start-Sleep -Milliseconds 1200; [Console]::Write('k')\n",
+        )
+        .unwrap();
+
+        let tab = crate::console::open_powershell_window_tab_with(&ps1, "allomos-test", None)
+            .unwrap()
+            .expect("expected SessionTab");
+        let (pid, ct) = parse_win_tab(&tab).unwrap();
+
+        let fast = Timing {
+            wait: Duration::from_secs(4),
+            end_wait: Duration::from_secs(5),
+            quiet: Duration::from_millis(400),
+            poll: Duration::from_millis(100),
+            typing: Duration::from_millis(100),
+        };
+        let outcome = countdown_on(&mut WinTab::new(pid, ct), "/exit", &texts(), &fast);
+        assert_eq!(outcome, Outcome::Kept);
+        assert!(is_open(&tab), "kept PowerShell tab must remain open");
+
+        assert_eq!(crate::win_console::close_shell(pid, ct), Outcome::Closed);
+        assert!(!is_open(&tab));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Runs the whole countdown on a real tab: `ALLOMOS_PROBE_TAB="<window>, <tty>"` and
