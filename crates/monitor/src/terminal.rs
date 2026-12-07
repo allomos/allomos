@@ -907,10 +907,12 @@ pub fn start_session(
             id, project, found, &file, session_id, alm_dir, config, quiet, dirs, taskbag, choice,
             None,
         );
-        // A console of its own, not the monitor's log (Task-A03-fig113).
+        // A console of its own, not the monitor's log (Task-A03-fig113), grouped as tabs in one
+        // named Windows Terminal window per project when `wt.exe` is available (Task-A03-brine316).
+        let window = crate::console::wt_window_name(project);
         let opened =
             private_temp_file("allomos-session", "ps1", script.as_bytes()).and_then(|start| {
-                crate::console::open_powershell_window(&start).inspect_err(|_| {
+                crate::console::open_powershell_window_in(&start, &window).inspect_err(|_| {
                     let _ = std::fs::remove_file(&start);
                 })
             });
