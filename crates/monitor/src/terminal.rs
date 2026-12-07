@@ -925,15 +925,48 @@ pub fn start_session(
     open_terminal(id, project, request, &program, alm_dir, false)
 }
 
-/// Magpie Claude (terminal): `claude-magpie` launcher if present, otherwise `magpie` when
-/// `claude` is also installed.
-pub fn find_magpie_claude(dirs: &[PathBuf]) -> Option<PathBuf> {
+/// Magpie's configuration directory: `$XDG_CONFIG_HOME/magpie` when `XDG_CONFIG_HOME` is set and
+/// non-empty, otherwise `<home>/.config/magpie` (same layout on macOS and Windows).
+pub fn magpie_config_dir(home: &Path, xdg_config_home: Option<&OsStr>) -> Option<PathBuf> {
+    if let Some(xdg) = xdg_config_home.filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(xdg).join("magpie"));
+    }
+    (!home.as_os_str().is_empty()).then(|| home.join(".config").join("magpie"))
+}
+
+/// Whether Magpie Claude has its own settings (`<config_dir>/claude-launch/settings.json` with a
+/// non-empty JSON object). Having `magpie` and `claude` installed alone does not mean Magpie
+/// Claude is configured (Task-A03-swing128).
+pub fn has_magpie_claude_settings(config_dir: &Path) -> bool {
+    let settings = config_dir.join("claude-launch").join("settings.json");
+    let Ok(raw) = std::fs::read_to_string(&settings) else {
+        return false;
+    };
+    matches!(
+        serde_json::from_str::<serde_json::Value>(&raw),
+        Ok(serde_json::Value::Object(map)) if !map.is_empty()
+    )
+}
+
+/// Magpie Claude (terminal) in `dirs`, only when Magpie's Claude launch settings exist in
+/// `config_dir`: `claude-magpie` launcher if present, otherwise `magpie` when `claude` is also
+/// installed.
+pub fn find_magpie_claude_in(dirs: &[PathBuf], config_dir: &Path) -> Option<PathBuf> {
+    if !has_magpie_claude_settings(config_dir) {
+        return None;
+    }
     if let Some(launcher) = find_tool("claude-magpie", dirs) {
         return Some(launcher);
     }
     let magpie = find_tool("magpie", dirs)?;
     find_tool("claude", dirs)?;
     Some(magpie)
+}
+
+/// Magpie Claude (terminal): [`find_magpie_claude_in`] using this user's Magpie config folder.
+pub fn find_magpie_claude(dirs: &[PathBuf]) -> Option<PathBuf> {
+    let config_dir = magpie_config_dir(&home(), std::env::var_os("XDG_CONFIG_HOME").as_deref())?;
+    find_magpie_claude_in(dirs, &config_dir)
 }
 
 /// The terminal agents found on this computer that a monitor can start: `(id, command path)`
@@ -1154,27 +1187,91 @@ mod tests {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    #[test]
+    fn magpie_config_dir_prefers_xdg_over_home() {
+        let home = Path::new("/users/alice");
+        assert_eq!(
+            magpie_config_dir(home, None),
+            Some(PathBuf::from("/users/alice/.config/magpie"))
+        );
+        assert_eq!(
+            magpie_config_dir(home, Some(OsStr::new(""))),
+            Some(PathBuf::from("/users/alice/.config/magpie"))
+        );
+        assert_eq!(
+            magpie_config_dir(home, Some(OsStr::new("/custom/xdg"))),
+            Some(PathBuf::from("/custom/xdg/magpie"))
+        );
+        assert_eq!(magpie_config_dir(Path::new(""), None), None);
+    }
+
+    #[test]
+    fn has_magpie_claude_settings_requires_non_empty_json_object() {
+        let dir =
+            std::env::temp_dir().join(format!("allomos-magpie-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let settings = dir.join("claude-launch").join("settings.json");
+
+        assert!(!has_magpie_claude_settings(&dir));
+
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        for bad in ["", "not json", "{}", "[]", "null"] {
+            std::fs::write(&settings, bad).unwrap();
+            assert!(!has_magpie_claude_settings(&dir), "should reject {bad:?}");
+        }
+
+        std::fs::write(&settings, r#"{"model":"provider/model"}"#).unwrap();
+        assert!(has_magpie_claude_settings(&dir));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[cfg(unix)]
     #[test]
-    fn find_magpie_claude_matches_launcher_or_magpie_with_claude() {
+    fn find_magpie_claude_requires_settings_and_matches_launcher_or_magpie_with_claude() {
         let dir = TempDir::new("magpie-detect");
         let bin = dir.0.join("bin");
+        let config = dir.0.join("magpie-config");
         std::fs::create_dir_all(&bin).unwrap();
         let dirs = [bin.clone()];
-        assert_eq!(find_magpie_claude(&dirs), None);
+
+        // Even with magpie + claude + claude-magpie present, missing settings returns None.
+        executable(&bin.join("magpie"), "#!/bin/sh\necho magpie 0.1\n");
+        executable(&bin.join("claude"), "#!/bin/sh\necho 2.0\n");
+        executable(&bin.join("claude-magpie"), "#!/bin/sh\necho 2.0\n");
+        assert_eq!(find_magpie_claude_in(&dirs, &config), None);
+
+        // An empty settings object is still not configured.
+        let settings = config.join("claude-launch").join("settings.json");
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        std::fs::write(&settings, "{}").unwrap();
+        assert_eq!(find_magpie_claude_in(&dirs, &config), None);
+
+        // Once valid Magpie Claude settings exist, detection works.
+        std::fs::write(&settings, r#"{"model":"local/model"}"#).unwrap();
+        // `claude-magpie` launcher takes precedence.
+        assert_eq!(
+            find_magpie_claude_in(&dirs, &config),
+            Some(bin.join("claude-magpie"))
+        );
+
+        // Without `claude-magpie`, `magpie` + `claude` finds `magpie`.
+        std::fs::remove_file(bin.join("claude-magpie")).unwrap();
+        assert_eq!(
+            find_magpie_claude_in(&dirs, &config),
+            Some(bin.join("magpie"))
+        );
 
         // `magpie` alone without `claude` is not enough.
-        executable(&bin.join("magpie"), "#!/bin/sh\necho magpie 0.1\n");
-        assert_eq!(find_magpie_claude(&dirs), None);
-
-        // `magpie` + `claude` finds `magpie`.
-        executable(&bin.join("claude"), "#!/bin/sh\necho 2.0\n");
-        assert_eq!(find_magpie_claude(&dirs), Some(bin.join("magpie")));
-
-        // `claude-magpie` launcher takes precedence (and works even without `claude`).
         std::fs::remove_file(bin.join("claude")).unwrap();
+        assert_eq!(find_magpie_claude_in(&dirs, &config), None);
+
+        // `claude-magpie` launcher works even without `claude`.
         executable(&bin.join("claude-magpie"), "#!/bin/sh\necho 2.0\n");
-        assert_eq!(find_magpie_claude(&dirs), Some(bin.join("claude-magpie")));
+        assert_eq!(
+            find_magpie_claude_in(&dirs, &config),
+            Some(bin.join("claude-magpie"))
+        );
     }
 
     #[test]
