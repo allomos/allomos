@@ -37,7 +37,7 @@ type ProceedMessenger = Pick<
   Pick<WorkspaceMessenger, "copyText">;
 import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { copyWithFeedback } from "./manualFlow";
 import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode } from "./proceedFlow";
 import { Markdown } from "./Markdown";
@@ -192,13 +192,14 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Pick<Ag
   /** Manual (Task-A03-flood547): the request shown under its choice, asked again whenever what it
    * holds changes — the save box, an edited request — so it keeps up with the dialog. */
   const manual = primaryDoes(agent) === "done";
+  const showManual = showsManualCopy(agent);
   const requestReady = !quiet || ask || modeText !== undefined;
   const [manualText, setManualText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
   useEffect(() => {
-    if (!manual || request === null || !requestReady) {
+    if (!showManual || request === null || !requestReady) {
       setManualText(null);
       return;
     }
@@ -212,7 +213,7 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Pick<Ag
     return () => {
       live = false;
     };
-  }, [messenger, manual, request, requestReady]);
+  }, [messenger, showManual, request, requestReady]);
 
   const fail = (e: unknown) => setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
 

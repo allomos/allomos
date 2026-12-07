@@ -12,7 +12,7 @@ import type { AgentMessenger } from "./messengerPorts";
 import type { Agent } from "./types";
 import { baseAgent } from "./monitorFlow";
 import { labelOf } from "./agentAccounts";
-import { MANUAL, chooseGroup, firstChoice, foundGroups, groupOf, requestWay } from "./agentPickerFlow";
+import { MANUAL, chooseGroup, firstChoice, foundGroups, groupOf, requestWay, showsManualCopy } from "./agentPickerFlow";
 import type { Choice } from "./agentPickerFlow";
 import { offer as offerFor, offered } from "./updateTaskbagFlow";
 import type { LastUsed, Offer } from "./updateTaskbagFlow";
@@ -188,13 +188,14 @@ export function AgentPicker({
                       {why && <span className="muted small hint">{why}</span>}
                       {/* The Claude app asks once per folder; cancelling it starts the session in no folder. */}
                       {a.id === "claude_app" && !why && <span className="muted small hint">{t("agents.claude_app_trust")}</span>}
-                      {/* The chosen tool takes the request from the clipboard: say how, right here (Antigravity's agy sends it itself). */}
-                      {picked && requestWay(a) === "paste" && !how?.[a.id] && (
+                      {/* The chosen tool takes the request from the clipboard: say how, right here (Antigravity's agy sends it itself; Magpie Claude app reuses the manual copy UI below). */}
+                      {picked && requestWay(a) === "paste" && !showsManualCopy(a.id) && !how?.[a.id] && (
                         <span className="small hint paste-tip">
-                          {t(a.id === "claude_magpie_app" ? "agents.app_paste_tip" : "agents.paste_tip", { keys: PASTE_KEYS })}
+                          {t("agents.paste_tip", { keys: PASTE_KEYS })}
                         </span>
                       )}
                     </label>
+                    {picked && showsManualCopy(a.id) && manual}
                   </li>
                 );
               })}

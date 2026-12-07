@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
 import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { primaryDoes, requestWay } from "./agentPickerFlow";
+import { primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { Markdown } from "./Markdown";
 import { agentOpened } from "./ProgressDialog";
 import { saveOpened } from "./updateTaskbagFlow";
@@ -60,6 +60,7 @@ export function BuildAppDialog({
   const [created, setCreated] = useState<Opened | null>(null);
   const [configured, setConfigured] = useState(false);
   const manual = primaryDoes(agent) === "done";
+  const showManual = showsManualCopy(agent);
   const [request, setRequest] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
@@ -112,7 +113,7 @@ export function BuildAppDialog({
   useEffect(() => {
     setRequest(null);
     setCopied(false);
-    if (!manual || folder?.kind !== "ok" || !root || description.trim() === "") return;
+    if (!showManual || folder?.kind !== "ok" || !root || description.trim() === "") return;
 
     let live = true;
     setError(null);
@@ -123,7 +124,7 @@ export function BuildAppDialog({
     return () => {
       live = false;
     };
-  }, [messenger, manual, folder, root, description, language, quiet, discuss]);
+  }, [messenger, showManual, folder, root, description, language, quiet, discuss]);
 
   const prepareTaskbag = async (project: string, taskbag: string) => {
     let opened = created;

@@ -3,7 +3,7 @@ import { groupAppChanges } from "./appSharingFlow";
 import { fieldName } from "./historyFlow";
 import { useI18n } from "./i18n";
 import { AgentPicker, AGENT_KEY, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 
 type SharingMessenger = Pick<WorkspaceMessenger, "appChanges" | "shareAppChanges" | "shareAppChangesRequest" | "copyText"> &
@@ -57,6 +57,7 @@ function SharingDialog({ messenger, root, onClose }: { messenger: SharingMesseng
   const [busy, setBusy] = useState(false);
   /** Manual (Task-A03-flood547): the request shown under its choice, asked when it is chosen. */
   const manual = primaryDoes(choice) === "done";
+  const showManual = showsManualCopy(choice);
   const [request, setRequest] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -69,7 +70,7 @@ function SharingDialog({ messenger, root, onClose }: { messenger: SharingMesseng
     return () => window.removeEventListener("keydown", onKey, true);
   }, [busy, onClose]);
   useEffect(() => {
-    if (!manual) {
+    if (!showManual) {
       setRequest(null);
       return;
     }
@@ -82,7 +83,7 @@ function SharingDialog({ messenger, root, onClose }: { messenger: SharingMesseng
     return () => {
       live = false;
     };
-  }, [messenger, manual, root, language]);
+  }, [messenger, showManual, root, language]);
   const fail = (e: unknown) => setError(isProblem(e) ? problem(e) : t("error.unexpected", { detail: String(e) }));
   const open = async () => {
     // Manual is never opened (its button is Done); the check also leaves `choice` a real id below.

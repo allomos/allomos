@@ -29,8 +29,8 @@ pub struct Agent {
     pub found: String,
     /// How it will be asked: `link` (the request arrives typed in), `sent` (a terminal opens in
     /// the project folder and the agent is given the request at once: the terminal agents on
-    /// macOS, Task-A03-marina834) or `paste` (a terminal or app opens and the request is on the
-    /// clipboard: Windows terminal agents, or Magpie Claude desktop app).
+    /// macOS, Task-A03-marina834) or `paste` (a terminal opens with the request on the clipboard,
+    /// or Magpie Claude desktop app opens while the picker shows the manual copy box).
     pub how: String,
 }
 
@@ -398,8 +398,6 @@ pub fn ask_with_terminal(
     if id == "claude_magpie_app" {
         let app = find_magpie_app(&home())
             .ok_or_else(|| ask_failed(id, "Claude Magpie.app was not found"))?;
-        let request = link_request(request, own_alm.as_deref());
-        copy_to_clipboard(&request).map_err(|e| ask_failed(id, e))?;
         return open_app(&app).map(|()| None).map_err(|e| ask_failed(id, e));
     }
     if agent.how == "link" && !(macos && is_terminal_agent(id)) {

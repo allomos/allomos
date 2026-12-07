@@ -27,7 +27,7 @@ import type { AgentMessenger, TranslateTo, WorkspaceMessenger } from "./messenge
 type MoveCardsMessenger = Pick<AgentMessenger, "moveTasksIn" | "moveTasksInRequest" | "lastAgent" | "agentsSetUp" | "findAgents" | "agentAccounts"> &
   Pick<WorkspaceMessenger, "copyText">;
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import type { OfferFacts } from "./AgentPicker";
 import { lastUsed, readOpened, saveOpened } from "./updateTaskbagFlow";
 import { agentOpened } from "./ProgressDialog";
@@ -142,6 +142,7 @@ export function MoveCardsPanel({
   /** Manual (Task-A03-flood547): the request shown under its choice, asked again whenever what it
    * holds changes — here the language to translate into. */
   const manual = primaryDoes(agent) === "done";
+  const showManual = showsManualCopy(agent);
   const [request, setRequest] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   /** The list of what Allomos found, in a popup of its own (approver, 2026-10-17). */
@@ -149,7 +150,7 @@ export function MoveCardsPanel({
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
   useEffect(() => {
-    if (!manual) {
+    if (!showManual) {
       setRequest(null);
       return;
     }
@@ -162,7 +163,7 @@ export function MoveCardsPanel({
     return () => {
       live = false;
     };
-  }, [messenger, manual, root, language, translate]);
+  }, [messenger, showManual, root, language, translate]);
 
   /** Whether card files are part of it: some were found, or nothing else is to be done (then the
    * agent looks for card files no link names, as before). */

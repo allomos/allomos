@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
 import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { MANUAL, primaryDoes, requestWay } from "./agentPickerFlow";
+import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { LanguageMenu } from "./LanguageMenu";
 import { agentOpened } from "./ProgressDialog";
 import { COPIED_MS, copyWithFeedback } from "./manualFlow";
@@ -32,12 +32,13 @@ export function TranslateDialog({
   /** Manual (Task-A03-flood547): the request shown under its choice, asked again when the
    * language chosen changes what it holds. */
   const manual = primaryDoes(agent) === "done";
+  const showManual = showsManualCopy(agent);
   const [request, setRequest] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
   useEffect(() => {
-    if (!manual || !target) {
+    if (!showManual || !target) {
       setRequest(null);
       return;
     }
@@ -50,7 +51,7 @@ export function TranslateDialog({
     return () => {
       live = false;
     };
-  }, [messenger, manual, root, language, target]);
+  }, [messenger, showManual, root, language, target]);
   // Esc cancels, unless the language menu is open (it closes first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

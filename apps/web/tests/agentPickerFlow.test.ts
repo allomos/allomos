@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MANUAL, chooseGroup, firstChoice, foundGroups, groupOf, primaryDoes, requestWay } from "../src/agentPickerFlow.ts";
+import { MANUAL, chooseGroup, firstChoice, foundGroups, groupOf, primaryDoes, requestWay, showsManualCopy } from "../src/agentPickerFlow.ts";
 import type { Agent } from "../src/types.ts";
 
 const agent = (id: Agent["id"]): Agent => ({ id, found: id, how: id.endsWith("app") ? "link" : "paste" });
@@ -75,7 +75,20 @@ test("the request follows the app's way: sent, pasted for terminals, typed in fo
 test("Manual closes the dialog with Done; a chosen agent is opened (Task-A03-flood547)", () => {
   assert.equal(primaryDoes(MANUAL), "done");
   assert.equal(primaryDoes("claude_app"), "open");
+  assert.equal(primaryDoes("claude_magpie_app"), "open");
   assert.equal(primaryDoes("antigravity_cli"), "open");
   // While looking for agents: nothing to do yet, the button is not a Done.
   assert.equal(primaryDoes(null), "open");
+});
+
+test("Manual and Magpie Claude app reuse the manual copy UI (Task-A03-folk304)", () => {
+  assert.equal(showsManualCopy(MANUAL), true);
+  assert.equal(showsManualCopy("claude_magpie_app"), true);
+  assert.equal(showsManualCopy("claude_magpie_cli"), false);
+  assert.equal(showsManualCopy("claude_app"), false);
+  assert.equal(showsManualCopy("claude_cli"), false);
+  assert.equal(showsManualCopy("codex_app"), false);
+  assert.equal(showsManualCopy("codex_cli"), false);
+  assert.equal(showsManualCopy("antigravity_cli"), false);
+  assert.equal(showsManualCopy(null), false);
 });

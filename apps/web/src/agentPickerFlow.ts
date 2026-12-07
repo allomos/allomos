@@ -57,6 +57,12 @@ export function primaryDoes(choice: Choice | null): "open" | "done" {
   return choice === MANUAL ? "done" : "open";
 }
 
+/** Whether choosing this option shows the manual request box with its Copy button under it,
+ * rather than copying the request to the clipboard automatically (Manual, and Magpie Claude app). */
+export function showsManualCopy(choice: Choice | null): boolean {
+  return choice === MANUAL || choice === "claude_magpie_app";
+}
+
 /** How the request reaches the tool chosen: `sent` (a terminal opens and the agent is given it at
  * once, so nothing is pasted: Magpie Claude on macOS, and Antigravity's `agy` on Windows, approver
  * 2026-11-09), `paste` (a terminal opens and the person pastes it: every other terminal agent,

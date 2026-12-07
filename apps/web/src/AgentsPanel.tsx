@@ -15,7 +15,7 @@ import type { InstructionFiles } from "./types";
 import { updateNotice } from "./versionFlow";
 import { COPIED_MS, MANUAL, MANUAL_LOOK_MS, connectActions, copyWithFeedback, manualWritten } from "./manualFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
-import { requestWay } from "./agentPickerFlow";
+import { requestWay, showsManualCopy } from "./agentPickerFlow";
 import { agentOpened } from "./ProgressDialog";
 import { saveOpened } from "./updateTaskbagFlow";
 import type { Seen } from "./manualFlow";
@@ -77,7 +77,7 @@ export function AgentsPanel({
 
   // One agent (owner, 2026-10-12).
   const chosen = choice && choice !== MANUAL ? [choice] : [];
-  const manual = choice === MANUAL;
+  const showManual = showsManualCopy(choice);
   const buttons = connectActions(agents === null ? null : choice, agents?.length ?? 0, updating);
 
   // Manual: the request (the same automatic sending types in), what the project looked like when
@@ -90,7 +90,7 @@ export function AgentsPanel({
   useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
 
   useEffect(() => {
-    if (!manual) return;
+    if (!showManual) return;
     let live = true;
     setRequest(null);
     setCopied(false);
@@ -109,12 +109,12 @@ export function AgentsPanel({
       live = false;
     };
     // `seenNow` and `fail` read the same props; ask again only when the request would change.
-  }, [messenger, manual, project, taskbag, language, updating]);
+  }, [messenger, showManual, project, taskbag, language, updating]);
 
   // Watch for what the automatic path watches for: a new instruction file, or one that now tells
   // about Allomos. Done stays available either way (Task-A05-06).
   useEffect(() => {
-    if (!manual || !before) return;
+    if (!showManual || !before) return;
     let live = true;
     const look = async () => {
       const now = await seenNow().catch(() => null);
@@ -125,7 +125,7 @@ export function AgentsPanel({
       live = false;
       window.clearInterval(timer);
     };
-  }, [messenger, manual, before, project, taskbag]);
+  }, [messenger, showManual, before, project, taskbag]);
 
   const copy = () => {
     setError(null);
