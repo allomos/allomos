@@ -420,14 +420,16 @@ mod tests {
 
     #[test]
     fn unix_command_keeps_bash_and_sh_script() {
-        let cmd = command_for(
-            Path::new("/work/proj"),
-            Path::new("/tb/.allomos/taskbag"),
-            Target::Unix,
-        );
+        let project = Path::new("/work/proj");
+        let taskbag = Path::new("/tb/.allomos/taskbag");
+        let expected_script = script_path_for(project, Target::Unix);
+        let cmd = command_for(project, taskbag, Target::Unix);
         assert_eq!(
             cmd,
-            "bash '/work/proj/.claude/allomos-heartbeat.sh' '/tb/.allomos/taskbag'"
+            format!(
+                "bash '{}' '/tb/.allomos/taskbag'",
+                expected_script.display()
+            )
         );
     }
 
