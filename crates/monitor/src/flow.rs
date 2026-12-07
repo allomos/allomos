@@ -153,6 +153,9 @@ pub struct Run {
     /// The agents that could be chosen when the run started (the app offers them again).
     pub offered: Vec<String>,
     pub quiet: bool,
+    /// Optional Antigravity permissions for sessions started by this run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_commands: Option<crate::test_commands::TestCommands>,
     /// Minutes between checks when no task is ready.
     pub every: u32,
     /// When it started (ms).
@@ -287,6 +290,7 @@ impl Run {
             agents,
             offered,
             quiet,
+            test_commands: None,
             every,
             started: now,
             sessions: BTreeMap::new(),

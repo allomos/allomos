@@ -242,6 +242,9 @@ impl Loop {
             }
             Request::Scope { scope } => run.set_scope(scope),
             Request::Mode { quiet } => run.quiet = quiet,
+            Request::TestCommands { settings } => {
+                run.test_commands = Some(settings);
+            }
         }
         true
     }
@@ -549,6 +552,7 @@ impl Loop {
                     Some(&self.record.taskbag),
                     // The model and effort chosen for this agent, if any (A03-alto709).
                     &self.record.run.choice_of(&agent),
+                    self.record.run.test_commands.as_ref(),
                 ),
                 (None, _) => Err(terminal::ask_failed(&agent, "not found on this computer")),
                 (_, Err(why)) => Err(terminal::ask_failed(&agent, why)),

@@ -416,15 +416,17 @@ pub(crate) fn antigravity_taskbag_allow_rules(taskbag: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Session-only Antigravity settings for quiet monitoring. Preserve the user's current fine-grained
+/// Session-only Antigravity settings for monitoring. Preserve the user's current fine-grained
 /// rules because `--settings` overrides them for this session; if they cannot be read safely, omit
 /// the override so the CLI keeps its usual permission behavior. `title`: the command that tells
 /// the run when a confirmation still shows ([`crate::confirm`]), when there is one. `taskbag`:
 /// this project's taskbag folder, allowed only for `git -C <taskbag> add/commit/push`.
-pub(crate) fn antigravity_quiet_settings(
+fn antigravity_settings(
     existing: Option<&str>,
     title: Option<&str>,
     taskbag: Option<&Path>,
+    quiet: bool,
+    test_rules: Vec<String>,
 ) -> Option<String> {
     let mut settings = match existing {
         Some(text) => serde_json::from_str::<serde_json::Value>(text).ok()?,
@@ -439,9 +441,12 @@ pub(crate) fn antigravity_quiet_settings(
         .entry("allow")
         .or_insert_with(|| serde_json::json!([]))
         .as_array_mut()?;
-    let mut needed_allow = vec![ANTIGRAVITY_PUSH_RULE.to_string()];
-    if let Some(tb) = taskbag {
-        needed_allow.extend(antigravity_taskbag_allow_rules(tb));
+    let mut needed_allow = test_rules;
+    if quiet {
+        needed_allow.push(ANTIGRAVITY_PUSH_RULE.to_string());
+        if let Some(tb) = taskbag {
+            needed_allow.extend(antigravity_taskbag_allow_rules(tb));
+        }
     }
     for rule in needed_allow {
         if !allow
@@ -451,13 +456,23 @@ pub(crate) fn antigravity_quiet_settings(
             allow.push(serde_json::json!(rule));
         }
     }
-    let deny = permissions
-        .entry("deny")
-        .or_insert_with(|| serde_json::json!([]))
-        .as_array_mut()?;
-    for rule in ANTIGRAVITY_DENY_RULES {
-        if !deny.iter().any(|existing| existing.as_str() == Some(rule)) {
-            deny.push(serde_json::json!(rule));
+    if quiet {
+        let deny = permissions
+            .entry("deny")
+            .or_insert_with(|| serde_json::json!([]))
+            .as_array_mut()?;
+        for rule in ANTIGRAVITY_DENY_RULES {
+            if !deny.iter().any(|existing| existing.as_str() == Some(rule)) {
+                deny.push(serde_json::json!(rule));
+            }
+        }
+    }
+    // If the existing permission lists cannot be preserved as rules, leave them to agy.
+    for key in ["allow", "ask", "deny"] {
+        if let Some(value) = permissions.get(key) {
+            if !value.as_array()?.iter().all(serde_json::Value::is_string) {
+                return None;
+            }
         }
     }
     let mut out = serde_json::json!({ "permissions": permissions });
@@ -471,26 +486,49 @@ pub(crate) fn antigravity_quiet_settings_arg(
     taskbag: Option<&Path>,
     quote: fn(&str) -> String,
 ) -> String {
-    antigravity_quiet_settings_from_read(
+    antigravity_settings_arg(taskbag, true, None, quote)
+}
+
+pub(crate) fn antigravity_settings_arg(
+    taskbag: Option<&Path>,
+    quiet: bool,
+    tests: Option<&crate::test_commands::TestCommands>,
+    quote: fn(&str) -> String,
+) -> String {
+    let test_rules = tests
+        .filter(|settings| settings.enabled)
+        .and_then(|settings| settings.rules().ok())
+        .unwrap_or_default();
+    if !quiet && test_rules.is_empty() {
+        return String::new();
+    }
+    antigravity_settings_from_read(
         std::fs::read_to_string(
             crate::terminal::home().join(".gemini/antigravity-cli/settings.json"),
         ),
-        crate::confirm::title_command().as_deref(),
+        quiet
+            .then(crate::confirm::title_command)
+            .flatten()
+            .as_deref(),
         taskbag,
+        quiet,
+        test_rules,
     )
     .map(|settings| format!("--settings {} ", quote(&settings)))
     .unwrap_or_default()
 }
 
-pub(crate) fn antigravity_quiet_settings_from_read(
+fn antigravity_settings_from_read(
     existing: std::io::Result<String>,
     title: Option<&str>,
     taskbag: Option<&Path>,
+    quiet: bool,
+    test_rules: Vec<String>,
 ) -> Option<String> {
     match existing {
-        Ok(settings) => antigravity_quiet_settings(Some(&settings), title, taskbag),
+        Ok(settings) => antigravity_settings(Some(&settings), title, taskbag, quiet, test_rules),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            antigravity_quiet_settings(None, title, taskbag)
+            antigravity_settings(None, title, taskbag, quiet, test_rules)
         }
         Err(_) => None,
     }
@@ -776,7 +814,7 @@ mod tests {
         };
         let tb = Path::new(taskbag);
         let settings: serde_json::Value = serde_json::from_str(
-            &antigravity_quiet_settings(Some(global), None, Some(tb)).unwrap(),
+            &antigravity_settings(Some(global), None, Some(tb), true, Vec::new()).unwrap(),
         )
         .unwrap();
         assert_eq!(
@@ -808,8 +846,14 @@ mod tests {
         let already_allowed =
             format!(r#"{{"permissions":{{"allow":["{ANTIGRAVITY_PUSH_RULE}"]}}}}"#);
         let settings: serde_json::Value = serde_json::from_str(
-            &antigravity_quiet_settings(Some(&already_allowed), Some("sh '/x/title.sh'"), None)
-                .unwrap(),
+            &antigravity_settings(
+                Some(&already_allowed),
+                Some("sh '/x/title.sh'"),
+                None,
+                true,
+                Vec::new(),
+            )
+            .unwrap(),
         )
         .unwrap();
         assert_eq!(
@@ -824,28 +868,77 @@ mod tests {
             settings["title"],
             serde_json::json!({"type": "command", "command": "sh '/x/title.sh'"})
         );
-        assert!(antigravity_quiet_settings(Some("not json"), None, None).is_none());
+        assert!(antigravity_settings(Some("not json"), None, None, true, Vec::new()).is_none());
         assert!(
-            antigravity_quiet_settings_from_read(
+            antigravity_settings_from_read(
                 Err(std::io::Error::new(
                     std::io::ErrorKind::PermissionDenied,
                     "not readable",
                 )),
                 None,
                 None,
+                true,
+                Vec::new(),
             )
             .is_none()
         );
         assert!(
-            antigravity_quiet_settings_from_read(
+            antigravity_settings_from_read(
                 Err(std::io::Error::new(
                     std::io::ErrorKind::NotFound,
                     "not present",
                 )),
                 None,
                 None,
+                true,
+                Vec::new(),
             )
             .is_some()
+        );
+    }
+
+    #[test]
+    fn antigravity_test_rules_preserve_denies_and_asks_in_both_modes() {
+        let global = r#"{"permissions":{"allow":["command(cargo test)"],"ask":["command(npm test)"],"deny":["command(cargo test --release)"]}}"#;
+        let settings = crate::test_commands::TestCommands {
+            enabled: true,
+            commands: "cargo test\ncommand(npm test)".into(),
+        };
+        for quiet in [false, true] {
+            let merged =
+                antigravity_settings(Some(global), None, None, quiet, settings.rules().unwrap())
+                    .unwrap();
+            let merged: serde_json::Value = serde_json::from_str(&merged).unwrap();
+            let permissions = &merged["permissions"];
+            assert_eq!(permissions["ask"], serde_json::json!(["command(npm test)"]));
+            assert_eq!(permissions["deny"][0], "command(cargo test --release)");
+            let allow = permissions["allow"].as_array().unwrap();
+            assert_eq!(&allow[..2], &["command(cargo test)", "command(npm test)"]);
+            assert_eq!(allow.len(), if quiet { 3 } else { 2 });
+            assert_eq!(
+                permissions["deny"].as_array().unwrap().len(),
+                if quiet {
+                    ANTIGRAVITY_DENY_RULES.len() + 1
+                } else {
+                    1
+                }
+            );
+        }
+        assert!(
+            antigravity_settings(
+                Some(r#"{"permissions":{"deny":"invalid"}}"#),
+                None,
+                None,
+                false,
+                settings.rules().unwrap()
+            )
+            .is_none()
+        );
+        let mut disabled = settings;
+        disabled.enabled = false;
+        assert_eq!(
+            antigravity_settings_arg(None, false, Some(&disabled), shell_quote),
+            ""
         );
     }
 

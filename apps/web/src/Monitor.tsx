@@ -42,7 +42,7 @@ import {
   letGoShown,
   lostDismissable,
 } from "./monitorFlow";
-import type { Current, Frequency, Pause, LastRun, LostRun, Levels, MonitorFolds, MonitorSettings, Run, RunState, Scope, TerminalAgent } from "./monitorFlow";
+import type { Current, Frequency, Pause, LastRun, LostRun, Levels, MonitorFolds, MonitorSettings, Run, RunState, Scope, TerminalAgent, TestCommands } from "./monitorFlow";
 import { RequeueLines, useRequeue } from "./MonitorRequeue";
 import { MonitorTaskId, MonitorTaskPhrase, TASK_IDS_PLACEHOLDER } from "./MonitorTaskId";
 import { useAgentAccounts } from "./useAgentAccounts";
@@ -218,6 +218,7 @@ export function useMonitor({
       difficulties: Partial<Record<TerminalAgent, Levels>>,
       models: Record<string, string> = {},
       efforts: Record<string, string> = {},
+      testCommands?: TestCommands,
     ) => {
       if (!messenger) return;
       messenger
@@ -231,6 +232,7 @@ export function useMonitor({
           Object.fromEntries(Object.entries(difficulties).map(([a, l]) => [a, levelsText(l as Levels)])),
           models,
           efforts,
+          testCommands,
         )
         .then(() => read())
         .catch((e) => onError(isProblem(e) ? problem(e) : String(e)));

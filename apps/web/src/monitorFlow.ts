@@ -257,6 +257,7 @@ export interface Run {
   /** The agents the person could choose when the run started, offered again in the status bar. */
   offered: TerminalAgent[];
   quiet: boolean;
+  testCommands?: TestCommands;
   every: Frequency;
   started: number;
   /** The tasks it has started a session for, in order. */
@@ -416,6 +417,9 @@ export function readEntry(e: any, active: string | null | undefined): Run | Lost
       .filter((l: LetGo | null): l is LetGo => l !== null),
     offered: agents(r.offered),
     quiet: Boolean(r.quiet),
+    ...(typeof r.test_commands?.enabled === "boolean" && typeof r.test_commands.commands === "string"
+      ? { testCommands: { enabled: r.test_commands.enabled, commands: r.test_commands.commands } }
+      : {}),
     every,
     started: num(r.started),
     taken: Array.isArray(r.taken) ? r.taken.filter((t: unknown) => typeof t === "string") : [],
@@ -840,11 +844,19 @@ export function grouped(run: Run): boolean {
   return groups.length > 1 || groups.some((g) => g.sessions > 1);
 }
 
+export interface TestCommands {
+  enabled: boolean;
+  commands: string;
+}
+
+export const DEFAULT_TEST_COMMANDS = ["cargo test", "npm test", "pnpm test", "yarn test", "pytest", "go test", "mvn test", "./gradlew test"].join("\n");
+
 /** What the Edit monitor… dialog saves: the settings as the person left them. */
 export interface MonitorSettings {
   scope: Scope;
   agents: TerminalAgent[];
   quiet: boolean;
+  testCommands?: TestCommands;
   every: Frequency;
   sessions: Partial<Record<TerminalAgent, number>>;
   difficulties: Partial<Record<TerminalAgent, Levels>>;
@@ -853,10 +865,15 @@ export interface MonitorSettings {
 const sameScope = (a: Scope, b: Scope) => a.kind === b.kind && (a.kind === "all" || (b.kind === "iteration" && a.id === b.id));
 
 /** The requests that turn `run` into `next`, only for what changed, in the order the run takes
- * them: which tasks, the mode, the frequency, the agents, then each agent's sessions and levels.
+ * them. Save test permissions first so they are ready before enabling an agent.
  * No agent left leaves the agents as they are (Stop ends a run). */
 export function editRequests(run: Run, next: MonitorSettings): MonitorRequestOf[] {
   const out: MonitorRequestOf[] = [];
+  const tests = next.testCommands;
+  if (tests && (tests.enabled !== (run.testCommands?.enabled ?? false)
+    || tests.commands !== (run.testCommands?.commands ?? DEFAULT_TEST_COMMANDS))) {
+    out.push({ action: "test_commands", settings: tests });
+  }
   if (!sameScope(run.scope, next.scope)) {
     out.push({ action: "scope", scope: next.scope.kind === "all" ? { kind: "all" } : { kind: "iteration", id: next.scope.id } });
   }
@@ -879,6 +896,7 @@ export function editRequests(run: Run, next: MonitorSettings): MonitorRequestOf[
 export type MonitorRequestOf =
   | { action: "scope"; scope: { kind: "all" } | { kind: "iteration"; id: string } }
   | { action: "mode"; quiet: boolean }
+  | { action: "test_commands"; settings: TestCommands }
   | { action: "every"; minutes: number }
   | { action: "agents"; agents: string[] }
   | { action: "sessions"; agent: string; count: number }
