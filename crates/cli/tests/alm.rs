@@ -718,7 +718,7 @@ fn a_beat_saved_as_printed_leaves_unshared_changes_alone() {
             "git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -C",
             1,
         );
-        let out = Command::new("sh").args(["-c", &c]).output().unwrap();
+        let out = shell(&repo, &c).output().unwrap();
         assert!(out.status.success(), "{c}: {out:?}");
     }
     let out = git(&["show", "--name-only", "--format=", "HEAD"]).unwrap();
@@ -10360,8 +10360,13 @@ fn codex_gets_git_commands_without_dash_c_and_the_folder_named_first() {
         let v = ok(&repo, &["add", "task", id, "--area", "A01", "--title", "T"]);
         run_printed(&repo, &v);
     }
+    let printed_folder = if cfg!(windows) {
+        format!("\"{folder}\"")
+    } else {
+        folder.clone()
+    };
     let plain_heading = format!(
-        "\nFor Git, in {folder} (run each command on its own, with that folder as its working folder):\n  git add -- events/"
+        "\nFor Git, in {printed_folder} (run each command on its own, with that folder as its working folder):\n  git add -- events/"
     );
 
     // The claim that says the agent is Codex already prints the plain form.
@@ -10462,8 +10467,9 @@ fn codex_gets_git_commands_without_dash_c_and_the_folder_named_first() {
     );
     let text = String::from_utf8(out.stdout).unwrap();
     assert!(
-        text.contains(&format!("\nFor Git:\n  git -C {folder} add -- events/"))
-            && text.contains(&format!("\n  git -C {folder} push\n"))
+        text.contains(&format!(
+            "\nFor Git:\n  git -C {printed_folder} add -- events/"
+        )) && text.contains(&format!("\n  git -C {printed_folder} push\n"))
             && !text.contains("For Git, in ")
             && !text.contains("Codex: run every"),
         "{text}"
@@ -10483,7 +10489,7 @@ fn codex_gets_git_commands_without_dash_c_and_the_folder_named_first() {
         assert!(
             c.as_str()
                 .unwrap()
-                .starts_with(&format!("git -C {folder} ")),
+                .starts_with(&format!("git -C {printed_folder} ")),
             "{v}"
         );
     }
@@ -10581,9 +10587,10 @@ fn codex_gets_app_changes_and_folder_changes_without_dash_c() {
     fs::create_dir(&site).unwrap();
     let out = alm(&repo, &["--as", "loop-1", "folder", "add", "site"]);
     let text = String::from_utf8(out.stdout).unwrap();
+    let printed_site_end = if cfg!(windows) { "site\"" } else { "site" };
     assert!(
         text.contains("Save and share them in that folder's version control. For Git, in ")
-            && text.contains("site (run each command on its own, with that folder as its working folder):\n  git add -- AGENTS.md CLAUDE.md\n  git commit -m \"alm: folder add\" -- AGENTS.md CLAUDE.md\n  git push\n"),
+            && text.contains(&format!("{printed_site_end} (run each command on its own, with that folder as its working folder):\n  git add -- AGENTS.md CLAUDE.md\n  git commit -m \"alm: folder add\" -- AGENTS.md CLAUDE.md\n  git push\n")),
         "{text}"
     );
     assert!(!text.contains("git -C"), "{text}");
