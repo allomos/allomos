@@ -194,7 +194,7 @@ fn read_copy(dir: &Path, url: &str) -> Option<Vec<ListedAgent>> {
 }
 
 /// One GET of `url`, with no cookies and nothing about the person but the app's version.
-fn curl(url: &str) -> Option<String> {
+pub(crate) fn curl(url: &str) -> Option<String> {
     let out = crate::agents::command("curl")
         .args([
             "--silent",

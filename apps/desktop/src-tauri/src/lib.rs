@@ -33,6 +33,7 @@ mod project_settings;
 mod risk_settings;
 mod screen_capture;
 mod sessions;
+mod skills;
 mod tab_drag;
 mod task_change;
 mod task_commands;
@@ -338,6 +339,7 @@ pub fn run() {
             agent_models::agent_models,
             agent_models::models_url,
             agent_models::set_models_url,
+            skills::skills_list,
             monitor_runs::monitor_resume,
             monitor_runs::monitor_last,
             monitor_runs::agent_accounts,

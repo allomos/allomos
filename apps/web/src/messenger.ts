@@ -23,6 +23,7 @@ import type { TaskChange } from "./taskChangeFlow";
 import type { StartWith, WindowStart } from "./tabsFlow";
 import type { AgentAccount, AgentAccounts, SessionTab } from "./monitorFlow";
 import type { ModelsRead } from "./agentModelsFlow";
+import type { SkillsRead } from "./skillsFlow";
 import type {
   Agent,
   AgentStatus,
@@ -167,6 +168,7 @@ export const desktopMessenger: Messenger = {
   monitorStart: (root, agents, every, quiet, iteration, sessions, difficulties, models, efforts, testCommands) =>
     invoke<string>("monitor_start", { root, agents, every, quiet, iteration, sessions, difficulties, models, efforts, testCommands }),
   agentModels: () => invoke<ModelsRead>("agent_models"),
+  skillsList: () => invoke<SkillsRead>("skills_list"),
   monitorAsk: (id, request) => invoke<void>("monitor_ask", { id, request }),
   monitorEndProcess: (pid) => invoke<void>("monitor_end_process", { pid }),
   monitorResume: (root) => invoke<string[]>("monitor_resume", { root }),

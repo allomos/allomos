@@ -23,6 +23,7 @@ import type { TaskChange } from "./taskChangeFlow";
 import type { StartWith, WindowStart } from "./tabsFlow";
 import type { AgentAccount, AgentAccounts, SessionTab, TestCommands } from "./monitorFlow";
 import type { ModelsRead } from "./agentModelsFlow";
+import type { SkillsRead } from "./skillsFlow";
 import type {
   Agent,
   AgentStatus,
@@ -395,6 +396,8 @@ export interface AgentMessenger {
   proceedTaskbag(taskbag: string): Promise<string>;
   /** Work on it…: opens `agent` in the project folder with `request` typed in. */
   proceedWithAgent(agent: string, taskbag: string, request: string, quiet: boolean): Promise<SessionTab | null>;
+  /** The online skills list (A03-donkey561), read now from the web; this computer's copy when offline or when the format is newer. Never rejects. */
+  skillsList(): Promise<SkillsRead>;
   /** Work on it… / Take over… (Task-A03-elixir571): the quiet-mode paragraph worded as the monitor words it. */
   proceedRunMode(id: string, agent: string, language: string): Promise<string>;
   /** Focus the Terminal tab returned by Work on it…; false when no longer available. */

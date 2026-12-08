@@ -1248,8 +1248,16 @@ button.tree-fold:focus-visible { outline: 2px solid var(--accent); outline-offse
 
 /* The For You window (Task-A01-oak609, decision 0028): the queue on the left, the chosen task's pane
    on the right, each scrolling on its own. */
+.top .skills-button,
 .top .for-you-button { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 13px; }
-.top .for-you-button + .language { margin-left: 0; }
+.top .skills-button + .for-you-button,
+.top .for-you-button + .language,
+.top .skills-button + .language { margin-left: 0; }
+.skills-prompt { margin: 0; white-space: pre-wrap; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; line-height: 1.45; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.skills-row { display: grid; gap: 2px; text-align: left; width: 100%; }
+.skills-row span { color: var(--muted); font-weight: 400; }
+.skills-list { display: grid; gap: 8px; }
+.skills-back { margin-right: auto; }
 .for-you-badge { min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--surface); font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; }
 .for-you { height: 100vh; box-sizing: border-box; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
 .for-you-none { margin: 24px 8px; }

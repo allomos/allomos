@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "updated": "2026-12-08",
+  "skills": [
+    {
+      "id": "axiomatic-design",
+      "title": {
+        "en": "MIT axiomatic design analysis",
+        "zh-CN": "MIT 公理设计分析",
+        "ja": "MIT 公理的設計の分析"
+      },
+      "summary": {
+        "en": "Look at whether this project's functional requirements are independent of each other, and where the design is coupled.",
+        "zh-CN": "用公理设计看当前项目的功能要求是否互相独立，以及设计是否耦合。",
+        "ja": "公理的設計で、このプロジェクトの機能要求が互いに独立しているか、設計が連成しているかを見る。"
+      },
+      "prompt": {
+        "en": "You are working in the project directory that is open. Only read and report. Do not change files, do not run alm claim, and do not commit.\n\nAnalyse this project's architecture with MIT axiomatic design (Nam P. Suh):\n\n1. List the main functional requirements (FRs). For each, say what it has to achieve, and keep them as independent as you can.\n2. List the design parameters (DPs) that correspond: modules, interfaces, data or processes.\n3. Give the design matrix, and say whether the whole is uncoupled, decoupled or coupled. For each coupling, say which two functional requirements one design parameter affects, and which file or module is the evidence.\n4. Use the information axiom to point out places with too many choices, tacit conventions, or where a correct change depends on knowing many internal details at once.\n5. Order the findings by how much they break independence, and suggest how they could be split apart. Suggestions only. Do not change code.\n\nIf the project is large, start with the boundaries between the entry point, the task data, the desktop app and the interface, and say what you did not cover.",
+        "zh-CN": "你在当前打开的项目目录里工作。只阅读和报告，不要修改文件，不要执行 alm claim，也不要提交。\n\n用 MIT 公理设计（Nam P. Suh）分析这个项目现在的架构：\n\n1. 列出主要的功能要求（FR）。每条写清它要达成的事，尽量互相独立。\n2. 列出对应的设计参数（DP）：模块、接口、数据或进程。\n3. 给出设计矩阵，并判断整体是无耦合、可解耦，还是耦合。对每一处耦合写明：哪两条功能要求被同一个设计参数影响，证据在哪个文件或模块。\n4. 用信息公理点出选择过多、约定隐晦、或必须同时知道很多内部细节才能改对的地方。\n5. 按对独立性的破坏程度排序，给出可以怎么拆开的建议。只建议，不改代码。\n\n若项目太大，先分析入口、任务数据、桌面端与界面之间的边界，并说明没覆盖的部分。",
+        "ja": "開いているプロジェクトのディレクトリで作業する。読んで報告するだけにする。ファイルを変更せず、alm claim を実行せず、コミットもしない。\n\nMIT の公理的設計（Nam P. Suh）で、このプロジェクトの今の構造を分析する。\n\n1. 主な機能要求（FR）を列挙する。それぞれが達成することを書き、できるだけ互いに独立させる。\n2. 対応する設計パラメータ（DP）を列挙する。モジュール、インターフェース、データ、またはプロセス。\n3. 設計マトリックスを示し、全体が非連成、準連成、連成のどれかを判断する。連成ごとに、一つの設計パラメータがどの二つの機能要求に影響するか、根拠がどのファイルまたはモジュールにあるかを書く。\n4. 情報公理で、選択肢が多すぎるところ、暗黙の取り決め、正しい変更に内部の細部を一度に多く知る必要があるところを指摘する。\n5. 独立性をどれだけ壊しているかで並べ、どう分割できるかの提案を書く。提案だけにして、コードは変えない。\n\nプロジェクトが大きいときは、まず入口、タスクデータ、デスクトップ側とインターフェースの境界を分析し、見ていない部分を書く。"
+      }
+    },
+    {
+      "id": "privacy-leak",
+      "title": {
+        "en": "Security and privacy leak check",
+        "zh-CN": "安全和隐私泄漏检查",
+        "ja": "セキュリティとプライバシーの漏洩チェック"
+      },
+      "summary": {
+        "en": "Look through this project for leaked secrets, private data and personal information, and list them by severity. Do not show real secrets while checking.",
+        "zh-CN": "在当前项目里查找密钥、隐私和个人信息泄漏，并按严重程度列出。检查时不展示真实机密。",
+        "ja": "このプロジェクトから鍵、プライバシー、個人情報の漏洩を探し、重大度で並べる。確認中は本物の秘密を出さない。"
+      },
+      "prompt": {
+        "en": "You are working in the project directory that is open. Only read and report. Do not change files, do not run alm claim, and do not commit.\n\nCheck whether this project leaks secrets or personal information. Look at:\n\n- Hard-coded keys, tokens, passwords, private keys and certificates\n- Tracked .env files, local configuration and credential files\n- Personal information: email addresses, account names, phone numbers, home addresses, private network addresses (name the kind only; do not copy the value)\n- Common code hazards: secrets written into logs, error messages, the interface or commit messages\n- Clearly unsafe use of dependencies, and permissions that are too wide\n- Secrets left in documents, examples, logs and commit history\n\nRules:\n\n- Do not print, repeat or send any real secret or personal value. Evidence is a file path, an approximate line number, and the kind of secret (for example \"API token\").\n- When you are not sure, list it as something to check. Do not write a guess as a confirmed leak.\n- Group the output by severity: high, medium, low. Each item has a location, a kind, why it is serious, and a suggested fix.\n- When you find nothing, say so, and say what you looked through.",
+        "zh-CN": "你在当前打开的项目目录里工作。只阅读和报告，不要修改文件，不要执行 alm claim，也不要提交。\n\n检查这个项目是否泄漏秘密或个人隐私。范围：\n\n- 硬编码的密钥、令牌、密码、私钥、证书\n- 被跟踪的 .env、本地配置和凭据文件\n- 个人隐私：邮箱、账号名、电话、住址、内网地址（只说明种类，不要抄录原值）\n- 常见代码隐患：把秘密写进日志、错误信息、界面或提交说明\n- 明显不安全的依赖用法和过宽的权限\n- 文档、示例、日志和提交历史里残留的秘密\n\n规则：\n\n- 不要打印、复述或外发任何真实秘密或隐私原文。证据只写文件路径、大致行号和秘密的种类（例如「API 令牌」）。\n- 拿不准时列为待查，不要把猜测写成已泄漏。\n- 输出按严重程度：高、中、低。每条包含位置、种类、为什么严重、建议的改法。\n- 没有发现时直接说没有发现，并写明你查看过的范围。",
+        "ja": "開いているプロジェクトのディレクトリで作業する。読んで報告するだけにする。ファイルを変更せず、alm claim を実行せず、コミットもしない。\n\nこのプロジェクトが秘密や個人情報を漏らしていないか確認する。範囲：\n\n- ハードコードされた鍵、トークン、パスワード、秘密鍵、証明書\n- 追跡されている .env、ローカル設定、資格情報ファイル\n- 個人情報：メール、アカウント名、電話、住所、内部ネットワークのアドレス（種類だけを書き、値は写さない）\n- よくある危険：秘密をログ、エラーメッセージ、画面、コミットメッセージに書くこと\n- 明らかに安全でない依存関係の使い方と、広すぎる権限\n- 文書、例、ログ、コミット履歴に残った秘密\n\n規則：\n\n- 本物の秘密や個人情報の原文を表示、繰り返し、送信しない。根拠はファイルのパス、おおよその行番号、秘密の種類だけにする（例：「API トークン」）。\n- 確信が持てないものは要確認とし、推測を漏洩と書かない。\n- 重大度で分ける：高、中、低。各項目に場所、種類、なぜ重大か、直し方の提案を書く。\n- 見つからなければ、見つからなかったと書き、見た範囲を書く。"
+      }
+    }
+  ]
+}
