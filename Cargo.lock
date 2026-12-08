@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "allomos-cli"
-version = "0.1.90"
+version = "0.1.91"
 dependencies = [
  "allomos-core",
  "allomos-guides",
@@ -48,7 +48,7 @@ dependencies = [
 
 [[package]]
 name = "allomos-core"
-version = "0.1.90"
+version = "0.1.91"
 dependencies = [
  "serde",
  "serde_json",
@@ -57,7 +57,7 @@ dependencies = [
 
 [[package]]
 name = "allomos-desktop"
-version = "0.1.90"
+version = "0.1.91"
 dependencies = [
  "allomos-core",
  "allomos-guides",
@@ -82,7 +82,7 @@ dependencies = [
 
 [[package]]
 name = "allomos-guides"
-version = "0.1.90"
+version = "0.1.91"
 dependencies = [
  "allomos-core",
  "allomos-store",
@@ -91,7 +91,7 @@ dependencies = [
 
 [[package]]
 name = "allomos-monitor"
-version = "0.1.90"
+version = "0.1.91"
 dependencies = [
  "allomos-core",
  "allomos-store",
@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "allomos-store"
-version = "0.1.90"
+version = "0.1.91"
 dependencies = [
  "allomos-core",
  "allomos-store",
