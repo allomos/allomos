@@ -21,6 +21,14 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    Git: `git branch --show-current`; alm reads no version control), and save and share the claim
    right away with your version control tool (it prints the Git commands as the example): until
    your claim is shared, other sessions do not see it and may take the task too. A task someone else holds is not yours to change.
+   **Taskbag in the code's repository** (Task-A01-axe456, approver 2026-12-14). Then each
+   worktree has a copy of the taskbag on its working branch, which the Allomos app and other
+   sessions do not read. Run `alm` in your worktree as usual: it works on the main checkout's
+   taskbag (`<project>/.allomos/taskbag`, found from `<project>/.worktrees/<name>/`), and the
+   commands it prints save and share every task change (claim, label, handoff, done) on the
+   branch the main checkout is on, the base, so they show at once; it says so after them. Never
+   commit taskbag files in your worktree, and never merge a working branch early to make a
+   claim show.
    **Two sessions claiming one task at once** (Task-A01-lawn320). Each claims in its own copy;
    only the claim shared first counts. When your version control tool refuses to share yours (in
    Git: the push is rejected), get the latest changes before anything else (in Git:

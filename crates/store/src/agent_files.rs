@@ -37,7 +37,10 @@ the project notes (below).
   --branch <the branch you are on>` (as your version control tool shows it; in Git:
   `git branch --show-current`), and save and share the claim right away with your version
   control tool (it prints the Git commands as the example): until your claim is shared, other
-  sessions do not see it. Every task has a base branch, by its real name: it starts from it and
+  sessions do not see it. When the taskbag is in the code's repository, `alm` run in a task's
+  worktree works on the main checkout's taskbag, and its commands save and share each task change
+  on the base branch, where the Allomos app and other sessions see it at once; never commit
+  taskbag files in the worktree. Every task has a base branch, by its real name: it starts from it and
   merges back into it; the claim records your working branch and prints the base to start from
   and merge into, with the Git commands as the example. When you claim, pass what the Allomos
   app needs to reopen your session: `--session-agent <your agent's id>`, `--session-id <your

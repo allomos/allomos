@@ -141,7 +141,10 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// 47: the section opens by telling an agent to ignore it where `alm` is not installed: go on
 /// with the rest of AGENTS.md and what the person asks, never stopping over it, editing the
 /// taskbag files by hand, or installing or building `alm` (Task-A00-jasper229).
-pub const SECTION_VERSION: u32 = 47;
+/// 48: with the taskbag in the code's repository, `alm` in a task's worktree works on the main
+/// checkout's taskbag and shares task changes on the base branch; never commit taskbag files in
+/// the worktree (Task-A01-axe456).
+pub const SECTION_VERSION: u32 = 48;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
