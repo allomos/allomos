@@ -85,6 +85,22 @@ pub(crate) fn for_codex(cli: &Cli, cwd: &Path) -> bool {
 /// command the rules do not name runs in the sandbox as a whole, where Git cannot write.
 pub(crate) const CODEX_ON_ITS_OWN: &str = "Codex: run every Git command on a line of its own, your own Git commands too (commit, push, merge, worktree): no `&&`, `;` or pipes, and nothing else on the line. Joined with a command that Allomos's rules for Codex do not name (`git status`, a test, `chmod`), the whole line runs in the sandbox, where Git cannot write.\n";
 
+/// The taskbag copy in the task's worktree that `alm` passed over for `root`, the main checkout's
+/// (Task-A01-axe456): run from a worktree, the change is in the main checkout, not here.
+pub(crate) fn worktree_copy(cwd: &Path, root: &Path) -> Option<PathBuf> {
+    let copy = allomos_store::nearest_taskbag(cwd)?;
+    (allomos_store::main_checkout_taskbag(&copy).as_deref() == Some(root)).then_some(copy)
+}
+
+/// Said after the commands of a change made from a task's worktree (Task-A01-axe456).
+pub(crate) fn main_checkout_note(copy: &Path, root: &Path) -> String {
+    format!(
+        "This change is in the main checkout's taskbag ({}), not in your worktree's copy ({}): the commands above save and share it on the branch the main checkout is on (the base), so the Allomos app and other sessions see it at once. Never commit taskbag files in your worktree, and leave its copy as it is.\n",
+        plain_path(root).display(),
+        plain_path(copy).display()
+    )
+}
+
 /// The line above printed Git commands: `For Git:`, or for Codex (`plain`) the folder to run
 /// them in, since they do not name it themselves.
 pub(crate) fn git_heading(folder: &Path, plain: bool) -> String {
@@ -220,6 +236,10 @@ pub(crate) fn share(cli: &Cli, cwd: &Path, before: &Before, written: &[PathBuf],
             text.push_str(SAVE_AS_PRINTED);
             if plain {
                 text.push_str(CODEX_ON_ITS_OWN);
+            }
+            if let Some(copy) = worktree_copy(cwd, &root) {
+                text.push_str(&main_checkout_note(&copy, &root));
+                done.fields["worktree_taskbag"] = json!(plain_path(&copy).display().to_string());
             }
         }
         done.fields["changed_files"] = json!(files);

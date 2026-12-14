@@ -1260,6 +1260,71 @@ fn run_printed(dir: &Path, v: &Value) {
     }
 }
 
+/// Task-A01-axe456: with the taskbag in the code's repository, a claim made from the task's
+/// worktree goes to the main checkout's taskbag, and the printed commands share it on the base
+/// branch, where the app and other sessions see it at once; the working branch gets no taskbag
+/// commit.
+#[test]
+fn a_claim_from_a_worktree_is_shared_on_the_base_branch() {
+    let (repo, remote) = real_repo();
+    ok(&repo, &["init"]);
+    ok(&repo, &["add", "area", "A01", "Tracking"]);
+    ok(
+        &repo,
+        &["add", "task", "A01-01", "--area", "A01", "--title", "T"],
+    );
+    ok(&repo, &["ready", "A01-01"]);
+    git(&repo, &["add", "--", ".allomos"]);
+    git(&repo, &["commit", "--quiet", "-m", "Add Allomos taskbag"]);
+    git(&repo, &["push", "--quiet"]);
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            ".worktrees/t",
+            "-b",
+            "claude/t",
+            "main",
+        ],
+    );
+    let tree = repo.join(".worktrees/t");
+    let v = ok(
+        &tree,
+        &[
+            "--as", "claude/t", "claim", "A01-01", "--branch", "claude/t",
+        ],
+    );
+    let main_bag = repo.join(".allomos/taskbag");
+    assert_eq!(
+        Path::new(v["taskbag"].as_str().unwrap())
+            .canonicalize()
+            .unwrap(),
+        main_bag.canonicalize().unwrap(),
+        "{v}"
+    );
+    assert!(v["worktree_taskbag"].is_string(), "{v}");
+    // The worktree's copy is left as it was; the main checkout's holds the claim.
+    assert_eq!(task_file(&tree, "A01-01")["state"], "ready");
+    assert_eq!(task_file(&repo, "A01-01")["state"], "in_progress");
+    run_printed(&tree, &v);
+    let remote_main = git(&remote, &["log", "-1", "--format=%s", "main"]);
+    assert_eq!(remote_main, "alm: claim A01-01");
+    assert_eq!(
+        git(&tree, &["log", "-1", "--format=%s"]),
+        "Add Allomos taskbag"
+    );
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
+    // Without --json, the note says where the change went.
+    let out = alm(&tree, &["--as", "claude/t", "label", "A01-01", "coded"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("This change is in the main checkout's taskbag"),
+        "{text}"
+    );
+}
+
 /// Decision 0017: `alm` runs no Git. After a change it prints the commands that share exactly
 /// that change's files; the agent runs them, and other changes stay as they are.
 #[test]

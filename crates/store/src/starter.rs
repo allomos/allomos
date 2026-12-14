@@ -101,12 +101,34 @@ pub fn create_starter(root: &Path, name: &str) -> io::Result<PathBuf> {
 }
 
 /// Find the taskbag for `start`: the nearest `.allomos/taskbag/` at or above it,
-/// the way Git finds its repository.
+/// the way Git finds its repository. In a task's worktree (`<project>/.worktrees/<name>/`), whose
+/// copy of the taskbag sits on the working branch, it is the main checkout's taskbag instead
+/// (Task-A01-axe456, approver 2026-12-14): changes to tasks are saved and shared on the base
+/// branch, where the app and other sessions see them at once.
 pub fn find_taskbag(start: &Path) -> Option<PathBuf> {
+    let nearest = nearest_taskbag(start)?;
+    Some(main_checkout_taskbag(&nearest).unwrap_or(nearest))
+}
+
+/// The nearest `.allomos/taskbag/` at or above `start`, worktree or not.
+pub fn nearest_taskbag(start: &Path) -> Option<PathBuf> {
     start
         .ancestors()
         .map(default_root)
         .find(|p| p.join(PROJECT_FILE).is_file())
+}
+
+/// When `taskbag` is the copy in a task's worktree, `<project>/.worktrees/<name>/.allomos/taskbag`,
+/// and `<project>` has a taskbag of its own: that one. Found by the folders alone; alm reads no
+/// version control (decision 0017).
+pub fn main_checkout_taskbag(taskbag: &Path) -> Option<PathBuf> {
+    let checkout = taskbag.parent()?.parent()?;
+    let worktrees = checkout.parent()?;
+    if worktrees.file_name()? != ".worktrees" {
+        return None;
+    }
+    let main = default_root(worktrees.parent()?);
+    main.join(PROJECT_FILE).is_file().then_some(main)
 }
 
 /// A project ID made from a folder name: letters, digits, `-` and `_` kept, anything else
@@ -257,6 +279,30 @@ mod tests {
             Err(Problem::InvalidId { .. })
         ));
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// Task-A01-axe456: in a task's worktree, alm works on the main checkout's taskbag.
+    #[test]
+    fn a_worktree_uses_the_main_checkouts_taskbag() {
+        let dir = tmp("worktree-bag");
+        let main = default_root(&dir);
+        init(&main, "p", "P").unwrap();
+        let tree = dir.join(".worktrees/a01-x");
+        let copy = default_root(&tree);
+        init(&copy, "p", "P").unwrap();
+        assert_eq!(find_taskbag(&tree.join("src")), Some(main.clone()));
+        assert_eq!(nearest_taskbag(&tree.join("src")), Some(copy.clone()));
+        assert_eq!(find_taskbag(&dir.join("src")), Some(main.clone()));
+        // Another folder name is not a task's worktree: its own taskbag counts.
+        let other = dir.join("elsewhere/a01-x");
+        init(&default_root(&other), "p", "P").unwrap();
+        assert_eq!(find_taskbag(&other), Some(default_root(&other)));
+        // A worktree folder whose project has no taskbag keeps its own.
+        let lone = tmp("worktree-lone").join(".worktrees/t");
+        init(&default_root(&lone), "p", "P").unwrap();
+        assert_eq!(find_taskbag(&lone), Some(default_root(&lone)));
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(lone.parent().unwrap().parent().unwrap()).unwrap();
     }
 
     #[test]
