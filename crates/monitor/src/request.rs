@@ -23,26 +23,6 @@ pub fn session_agent(agent: &str) -> &'static str {
     }
 }
 
-/// How a terminal Claude Code session reads its quota (Task-A03-folk351): `claude -p /usage`.
-/// Empty for the other agents. The paragraph ends with a blank line.
-fn usage_paragraph(agent: &str, language: &str) -> String {
-    if crate::accounts::base_agent(agent) != "claude_cli" {
-        return String::new();
-    }
-    let text = match lang(language) {
-        "zh-CN" => {
-            r#"配额：这个终端会话没有 get_usage。AGENTS.md 或 alm 要你报告配额时，运行 claude -p /usage（Claude Code 自己回答，不问模型），按它的两行报告：“Current session” 用 alm quota --agent claude-code --left <100 减已用的百分数> --resets <它的重置时间，本地时间，例如 2026-11-09T11:20> --window 5h；“Current week” 一样，用 --window week。"#
-        }
-        "ja" => {
-            r#"クォータ：このターミナルのセッションには get_usage がありません。AGENTS.md や alm がクォータの報告を求めたら、claude -p /usage を実行し（Claude Code が自分で答え、モデルには聞きません）、その 2 行を報告してください：「Current session」は alm quota --agent claude-code --left <100 から使用済みの割合を引いた数> --resets <そのリセット時刻、ローカル時刻、例 2026-11-09T11:20> --window 5h、「Current week」は同じように --window week で。"#
-        }
-        _ => {
-            r#"Quota: this terminal session has no get_usage. When AGENTS.md or alm asks for your quota, run claude -p /usage (Claude Code answers it itself, without the model) and report its two lines: "Current session" with alm quota --agent claude-code --left <100 minus the percent used> --resets <its reset time, local, e.g. 2026-11-09T11:20> --window 5h, and "Current week" the same way with --window week."#
-        }
-    };
-    format!("{text}\n\n")
-}
-
 /// Keep the user's usual quiet-mode instructions, while teaching only monitored Antigravity
 /// sessions the exact standalone push form accepted by their temporary allow rule.
 fn with_antigravity_push_rule(mode: String, agent: &str, quiet: bool, language: &str) -> String {
@@ -205,8 +185,8 @@ pub fn monitor_request(
 ) -> String {
     let tb = format!("--taskbag \"{taskbag}\"");
     let sa = session_agent(agent);
-    let usage = format!(
-        "{}{}{}",
+    let task_context = format!(
+        "{}{}",
         if reopened {
             reopened_paragraph(id, language)
         } else {
@@ -214,8 +194,7 @@ pub fn monitor_request(
         },
         takeover
             .map(|t| takeover_paragraph(t, language))
-            .unwrap_or_default(),
-        usage_paragraph(agent, language)
+            .unwrap_or_default()
     );
     let branch = takeover.and_then(|t| t.branch.as_deref());
     match lang(language) {
@@ -227,7 +206,7 @@ pub fn monitor_request(
 
 {mode}
 
-{usage}1. 阅读：alm show {id}（它的说明和最新的交接）。
+{task_context}1. 阅读：alm show {id}（它的说明和最新的交接）。
 2. 按 AGENTS.md 的说法认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。
 3. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
 4. 做事期间按项目的心跳间隔（默认每 10 分钟，见 alm heartbeat-settings）发一次心跳：alm beat {id} --as <你的会话名> --doing "<正在做什么>"，把心跳提交推送到任务袋，并按提示把进行中的工作（WIP）提交推送到工作分支（推送用 git push origin refs/heads/<分支名>）；长时间步骤开始前用 alm beat {id} --as <你的会话名> --busy <时长> 声明。
@@ -239,8 +218,7 @@ pub fn monitor_request(
                 sa = sa,
                 sid = sid,
                 tb = tb,
-                title = title,
-                usage = usage
+                title = title
             )
         }
         "ja" => {
@@ -251,7 +229,7 @@ pub fn monitor_request(
 
 {mode}
 
-{usage}1. 読む：alm show {id}（説明と最新の引き継ぎ）。
+{task_context}1. 読む：alm show {id}（説明と最新の引き継ぎ）。
 2. AGENTS.md のとおりに、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。
 3. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
 4. 作業中はプロジェクトのハートビート間隔（既定は 10 分ごと、alm heartbeat-settings を参照）で alm beat {id} --as <あなたのセッション名> --doing "<作業内容>" を送り、タスクバッグにコミット・プッシュして、案内に従い進行中の作業（WIP）も作業ブランチへプッシュしてください（push は git push origin refs/heads/<ブランチ名> で）。長い手順の前には alm beat {id} --as <あなたのセッション名> --busy <時間> で知らせてください。
@@ -263,8 +241,7 @@ pub fn monitor_request(
                 sa = sa,
                 sid = sid,
                 tb = tb,
-                title = title,
-                usage = usage
+                title = title
             )
         }
         _ => {
@@ -283,7 +260,7 @@ pub fn monitor_request(
 
 {mode}
 
-{usage}1. Read it: alm show {id} (its description and latest handoff note).
+{task_context}1. Read it: alm show {id} (its description and latest handoff note).
 2. Claim it as AGENTS.md says, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim.
 3. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 4. While working, send a heartbeat at least every project heartbeat interval (10 min by default; see alm heartbeat-settings): run alm beat {id} --as <your session name> --doing "<what you are doing>", commit and push the heartbeat to the taskbag, and push work in progress (WIP) to the working branch as prompted (push with git push origin refs/heads/<branch>); declare long steps ahead of time with alm beat {id} --as <your session name> --busy <length>.
@@ -295,8 +272,7 @@ pub fn monitor_request(
                 sa = sa,
                 sid = sid,
                 tb = tb,
-                title = title,
-                usage = usage
+                title = title
             )
         }
     }
@@ -513,7 +489,8 @@ mod tests {
             en.contains("--session-agent claude-code --session-id ab-12 --session-kind terminal")
         );
         assert!(en.contains("Run mode: quiet"));
-        assert!(en.contains("Quota: this terminal session has no get_usage."));
+        assert!(!en.contains("get_usage"));
+        assert!(!en.contains("alm quota"));
         let zh = monitor_request(
             "A01-1",
             "做",

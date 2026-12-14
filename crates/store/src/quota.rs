@@ -1,6 +1,5 @@
 //! How much of each AI agent's account quota is left, as the agents report it (`alm quota`,
-//! Task-A03-02). The agent reads its own usage (for example Claude Code's `get_usage`) at the
-//! handoff gate's quota check and passes the figure on; Allomos never reads a provider's quota.
+//! Task-A03-02). The agent reads its own usage (for example Claude Code's `get_usage`) and can report the figure; Allomos never reads a provider's quota.
 //!
 //! The reports are kept on this computer, in `quota.json` beside the app's settings
 //! ([`crate::settings_dir`]), not in the taskbag: a quota changes every step, so keeping it in
@@ -190,41 +189,6 @@ fn replaced(mut reports: Vec<QuotaReport>, report: QuotaReport) -> Vec<QuotaRepo
     reports
 }
 
-/// How old an agent's newest 5-hour report may be before a command that moves a task on asks for
-/// a new one (Task-A03-flour054, approver 2026-10-22), in minutes.
-pub const ASK_AFTER_MINUTES: i64 = 30;
-
-/// The ask a command that moves a task on prints when the agent's quota report is missing or old.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct QuotaAsk {
-    /// The agent's id, from the task's session agent or the session name (`claude/…` is
-    /// `claude-code`); `None` when neither names one.
-    pub agent: Option<String>,
-    /// How old the agent's newest 5-hour report is, in minutes; `None` when there is none.
-    pub minutes: Option<i64>,
-    /// The command to run, with the figure left for the agent to fill in.
-    pub command: String,
-}
-
-impl QuotaAsk {
-    /// The ask in plain words, with the command on a line of its own.
-    pub fn text(&self) -> String {
-        let who = match &self.agent {
-            Some(a) => format!("Your agent ({a})"),
-            None => "Your agent".to_string(),
-        };
-        let when = match self.minutes {
-            Some(m) => format!("last reported its quota {m} min ago"),
-            None => "has not reported its quota on this computer".to_string(),
-        };
-        format!(
-            "Quota: {who} {when}. Read your usage now (in Claude Code: get_usage) and report it, so the \
-             Allomos app shows a current figure; nothing to save or share:\n  {}\n",
-            self.command
-        )
-    }
-}
-
 /// Seconds since 1970 for a UTC time `YYYY-MM-DDTHH:MM:SSZ`, or `None` for another shape.
 pub(crate) fn utc_seconds(text: &str) -> Option<i64> {
     let b = text.as_bytes();
@@ -270,7 +234,7 @@ fn sure_agent(session_agent: Option<&str>, holder: Option<&str>) -> Option<Strin
 
 /// Whether the agent is Codex for certain (Task-A01-flame635): then alm prints its Git commands
 /// without `git -C <folder>`, which matches none of Allomos's rules for Codex, and names the
-/// folder to run them in. Asked like [`quota_ask`] asks who the agent is; unsure is not Codex.
+/// folder to run them in. An unknown agent is treated as non-Codex.
 pub fn is_codex(session_agent: Option<&str>, holder: Option<&str>) -> bool {
     let base = |id: &str| {
         id.split_once(':')
@@ -279,44 +243,6 @@ pub fn is_codex(session_agent: Option<&str>, holder: Option<&str>) -> bool {
     };
     let agent = session_agent.map(base);
     sure_agent(agent.as_deref(), holder).as_deref() == Some("codex")
-}
-
-/// What a command that moves a task on asks of the agent, given every report and the time now
-/// (UTC): `None` when the agent's newest 5-hour report is younger than [`ASK_AFTER_MINUTES`],
-/// otherwise the ask. The agent is the task's session agent (`--session-agent`), else what the
-/// session name `holder` (`--as`) names for certain ([`known_agent`]); without either, the
-/// command shows a placeholder. `alm` only tells; the command it asks after has already
-/// succeeded (AGENTS.md: "alm tells; the agent checks").
-pub fn quota_ask(
-    session_agent: Option<&str>,
-    holder: Option<&str>,
-    reports: &[QuotaReport],
-    now: &str,
-) -> Option<QuotaAsk> {
-    let agent = sure_agent(session_agent, holder);
-    let newest = reports
-        .iter()
-        .filter(|r| r.window == "5h")
-        .filter(|r| agent.as_deref().is_none_or(|a| agent_id(&r.agent) == a))
-        .filter_map(|r| utc_seconds(&r.at))
-        .max();
-    let minutes = match (newest, utc_seconds(now)) {
-        (Some(at), Some(now)) => Some(((now - at) / 60).max(0)),
-        _ => None,
-    };
-    if minutes.is_some_and(|m| m < ASK_AFTER_MINUTES) {
-        return None;
-    }
-    let id = agent
-        .clone()
-        .unwrap_or_else(|| "<your agent's id, e.g. claude-code or codex>".to_string());
-    Some(QuotaAsk {
-        command: format!(
-            "alm quota --agent {id} --left <percent> [--resets <local date and time>]"
-        ),
-        agent,
-        minutes,
-    })
 }
 
 #[cfg(test)]
@@ -351,90 +277,6 @@ mod tests {
             resets: None,
             at: at.into(),
         }
-    }
-
-    #[test]
-    fn a_missing_or_old_report_is_asked_for_and_a_recent_one_is_not() {
-        let now = "2026-10-21T16:00:00Z";
-        // Never reported: asked, with the agent's id from the session name.
-        let ask = quota_ask(None, Some("claude/a03-flour054"), &[], now).unwrap();
-        assert_eq!(ask.agent.as_deref(), Some("claude-code"));
-        assert_eq!(ask.minutes, None);
-        assert!(
-            ask.command
-                .starts_with("alm quota --agent claude-code --left <percent>")
-        );
-        assert!(
-            ask.text()
-                .contains("has not reported its quota on this computer")
-        );
-        // An old report, saved under a session name before Task-A03-39: still this agent's.
-        let old = [report("claude/i03-loop", "5h", "2026-10-21T05:23:45Z")];
-        let ask = quota_ask(None, Some("claude/x"), &old, now).unwrap();
-        assert_eq!(ask.minutes, Some(636));
-        assert!(ask.text().contains("last reported its quota 636 min ago"));
-        // Recent enough: nothing asked. 29 minutes is recent; 30 is not.
-        let recent = [report("claude-code", "5h", "2026-10-21T15:31:00Z")];
-        assert_eq!(quota_ask(None, Some("claude/x"), &recent, now), None);
-        let edge = [report("claude-code", "5h", "2026-10-21T15:30:00Z")];
-        assert_eq!(
-            quota_ask(None, Some("claude/x"), &edge, now)
-                .unwrap()
-                .minutes,
-            Some(30)
-        );
-        // Another agent's or another window's report does not count.
-        let others = [
-            report("codex", "5h", "2026-10-21T15:59:00Z"),
-            report("claude-code", "week", "2026-10-21T15:59:00Z"),
-        ];
-        assert_eq!(
-            quota_ask(None, Some("claude/x"), &others, now)
-                .unwrap()
-                .minutes,
-            None
-        );
-        assert_eq!(quota_ask(None, Some("codex/run"), &others, now), None);
-        // Without a session name: any agent's recent report will do; otherwise a placeholder.
-        assert_eq!(quota_ask(None, None, &others, now), None);
-        let ask = quota_ask(None, None, &[], now).unwrap();
-        assert_eq!(ask.agent, None);
-        assert!(
-            ask.command
-                .contains("--agent <your agent's id, e.g. claude-code or codex>")
-        );
-    }
-
-    /// Task-A03-possum352: a session name that names no agent (`loop-hourly`) is never printed as
-    /// the agent's id; the task's session agent is, when recorded.
-    #[test]
-    fn the_ask_names_the_session_agent_never_a_plain_session_name() {
-        let now = "2026-10-21T16:00:00Z";
-        let ask = quota_ask(None, Some("loop-hourly"), &[], now).unwrap();
-        assert_eq!(ask.agent, None);
-        assert!(
-            ask.command.starts_with(
-                "alm quota --agent <your agent's id, e.g. claude-code or codex> --left"
-            ),
-            "{}",
-            ask.command
-        );
-        assert!(!ask.text().contains("loop-hourly"));
-        let ask = quota_ask(Some("claude-code"), Some("loop-hourly"), &[], now).unwrap();
-        assert_eq!(ask.agent.as_deref(), Some("claude-code"));
-        assert!(
-            ask.command
-                .starts_with("alm quota --agent claude-code --left")
-        );
-        // The session agent wins over the session name, and its recent report silences the ask.
-        let recent = [report("codex", "5h", "2026-10-21T15:59:00Z")];
-        assert_eq!(
-            quota_ask(Some("codex"), Some("claude/x"), &recent, now),
-            None
-        );
-        // Another agent's id given as the session agent is kept as given.
-        let ask = quota_ask(Some("gemini"), Some("run-3"), &[], now).unwrap();
-        assert_eq!(ask.agent.as_deref(), Some("gemini"));
     }
 
     /// Task-A03-beetle605: a `claude-code` report replaces the agent's old reports saved under a

@@ -54,8 +54,7 @@ pub(crate) enum Command {
         #[arg(long)]
         through: String,
     },
-    /// Report how much of your account's quota is left, at the handoff gate's quota check, from
-    /// the figure you just read (for example Claude Code's get_usage). The Allomos app shows it
+    /// Manually report how much of your account's quota is left. The Allomos app shows it
     /// beside the agent. Kept on this computer, not in the taskbag: nothing to save or share.
     /// Without --agent, it lists the reports.
     Quota {

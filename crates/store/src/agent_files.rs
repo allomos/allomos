@@ -216,13 +216,6 @@ the project notes (below).
   and which step matters most. Last, the technical detail: commit IDs, commands, task IDs, file
   names. Never open with a commit ID, a command or a file name. Details: `alm guide workflow`,
   step 5.
-- Quota: each time you read your usage (in Claude Code: `get_usage`), at the handoff gate's check
-  and whenever `alm` asks, report the figure with `alm quota --agent <your agent's id, e.g.
-  claude-code or codex> --left <percent> [--resets <local date and time>] [--account <name, only
-  if you can tell one; never an email>]`; the Allomos app shows it beside the agent. `alm claim`,
-  `alm label`, `alm release`, `alm done` and `alm handoff` ask for it when your last report is
-  missing or 30 minutes old or more: read your usage then and report it. It stays on this
-  computer: nothing to share.
 
 Shared rules: every AI agent on this project follows one set of shared rules, in AGENTS.md.
 - Shared rules live only in AGENTS.md; never add a shared rule to one agent's own file (such as
