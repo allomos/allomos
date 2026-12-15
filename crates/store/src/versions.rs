@@ -144,7 +144,8 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// 48: with the taskbag in the code's repository, `alm` in a task's worktree works on the main
 /// checkout's taskbag and shares task changes on the base branch; never commit taskbag files in
 /// the worktree (Task-A01-axe456).
-pub const SECTION_VERSION: u32 = 48;
+/// 49: remove the instructions and prompts to report quota (Task-A03-body803).
+pub const SECTION_VERSION: u32 = 49;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

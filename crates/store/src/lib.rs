@@ -88,9 +88,8 @@ pub use holding::*;
 pub use loading::*;
 pub use lock::*;
 pub use quota::{
-    ASK_AFTER_MINUTES as QUOTA_ASK_AFTER_MINUTES, QuotaAsk, QuotaReport, WINDOWS as QUOTA_WINDOWS,
-    agent_id as quota_agent_id, is_codex as quota_is_codex, new_report as new_quota_report,
-    quota_ask, quota_reports, save_quota,
+    QuotaReport, WINDOWS as QUOTA_WINDOWS, agent_id as quota_agent_id, is_codex as quota_is_codex,
+    new_report as new_quota_report, quota_reports, save_quota,
 };
 pub use readme::*;
 pub use settings::{

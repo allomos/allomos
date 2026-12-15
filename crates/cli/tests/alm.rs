@@ -1470,128 +1470,59 @@ fn printed_git_commands_share_only_that_change() {
     );
 }
 
-/// A command that moves a task on asks for a quota report when the agent's is missing or 30
-/// minutes old (Task-A03-flour054); a fresh report silences it; other commands never ask.
+/// Task-A03-body803: task progress never asks for a quota report.
 #[test]
-fn moving_a_task_on_asks_for_a_missing_or_old_quota_report() {
-    let repo = filled();
-    let settings = tmp("quota-ask-settings");
-    let run = |args: &[&str], now: Option<&str>| {
-        let mut c = alm_command();
-        c.current_dir(&repo)
-            .args(args)
-            .env("ALLOMOS_SETTINGS_DIR", &settings)
-            .env_remove("ALLOMOS_HOLDER");
-        if let Some(now) = now {
-            c.env("ALLOMOS_NOW", now);
-        }
-        let out = c.output().unwrap();
-        assert_eq!(out.status.code(), Some(0), "{args:?}: {out:?}");
-        String::from_utf8(out.stdout).unwrap()
-    };
-    let text = run(
-        &[
-            "--as",
-            "claude/a03",
-            "label",
-            "A01-01",
-            "locally verified by agent",
-        ],
+fn moving_a_task_on_never_asks_for_a_quota_report() {
+    for reported_at in [
         None,
-    );
-    assert!(
-        text.contains(
-            "Quota: Your agent (claude-code) has not reported its quota on this computer."
-        ) && text.ends_with(
-            "\n  alm quota --agent claude-code --left <percent> [--resets <local date and time>]\n"
-        ),
-        "{text}"
-    );
-    run(
-        &["quota", "--agent", "claude-code", "--left", "80"],
-        Some("2026-10-21T10:00:00Z"),
-    );
-    let text = run(
-        &[
-            "--as",
-            "claude/a03",
-            "label",
-            "A01-01",
-            "locally verified by agent",
-        ],
-        Some("2026-10-21T10:29:00Z"),
-    );
-    assert!(!text.contains("Quota:"), "{text}");
-    let v: Value = serde_json::from_str(&run(
-        &[
-            "--json",
-            "--as",
-            "claude/a03",
-            "label",
-            "A01-01",
-            "locally verified by agent",
-        ],
-        Some("2026-10-21T10:45:00Z"),
-    ))
-    .unwrap();
-    assert_eq!(v["quota_ask"]["agent"], json!("claude-code"));
-    assert_eq!(v["quota_ask"]["minutes"], json!(45));
-    // Reading commands never ask.
-    assert!(!run(&["list"], Some("2026-10-22T10:00:00Z")).contains("Quota:"));
-    assert!(
-        !run(
-            &["--as", "claude/a03", "show", "A01-01"],
-            Some("2026-10-22T10:00:00Z")
-        )
-        .contains("Quota:")
-    );
-}
+        Some("2026-10-22T09:55:00Z"),
+        Some("2026-10-22T09:00:00Z"),
+    ] {
+        for json in [false, true] {
+            let repo = filled();
+            let settings = tmp("quota-report-settings");
+            let run = |args: &[&str], now: &str| {
+                let mut command = alm_command();
+                command
+                    .current_dir(&repo)
+                    .env("ALLOMOS_SETTINGS_DIR", &settings)
+                    .env("ALLOMOS_NOW", now)
+                    .env_remove("ALLOMOS_MONITORED")
+                    .args(["--taskbag", ".allomos/taskbag", "--as", "claude/test"]);
+                if json {
+                    command.arg("--json");
+                }
+                let out = command.args(args).output().unwrap();
+                assert!(out.status.success(), "{args:?}: {out:?}");
+                String::from_utf8(out.stdout).unwrap()
+            };
+            if let Some(reported_at) = reported_at {
+                run(
+                    &["quota", "--agent", "claude-code", "--left", "80"],
+                    reported_at,
+                );
+            }
 
-/// Task-A03-possum352: a loop session claims under a name that names no agent (`loop-hourly`).
-/// The quota ask names the agent the claim recorded (`--session-agent`), or else shows a
-/// placeholder; it never prints the session name as the agent's id.
-#[test]
-fn the_quota_ask_never_names_a_plain_session_name_as_the_agent() {
-    let repo = filled();
-    let settings = tmp("quota-ask-session-settings");
-    let run = |args: &[&str]| {
-        let out = alm_command()
-            .current_dir(&repo)
-            .args(args)
-            .env("ALLOMOS_SETTINGS_DIR", &settings)
-            .env_remove("ALLOMOS_HOLDER")
-            .output()
-            .unwrap();
-        assert_eq!(out.status.code(), Some(0), "{args:?}: {out:?}");
-        String::from_utf8(out.stdout).unwrap()
-    };
-    let text = run(&["--as", "loop-hourly", "claim", "A01-01", "--branch", "main"]);
-    assert!(
-        text.contains("\n  alm quota --agent <your agent's id, e.g. claude-code or codex> --left")
-            && !text.contains("--agent loop-hourly"),
-        "{text}"
-    );
-    let text = run(&[
-        "--as",
-        "loop-hourly",
-        "session",
-        "A01-01",
-        "--session-agent",
-        "claude-code",
-    ]);
-    assert!(!text.contains("Quota:"), "{text}");
-    let text = run(&[
-        "--as",
-        "loop-hourly",
-        "label",
-        "A01-01",
-        "locally verified by agent",
-    ]);
-    assert!(
-        text.contains("Quota: Your agent (claude-code) has not reported its quota")
-            && text.contains("\n  alm quota --agent claude-code --left <percent>"),
-        "{text}"
-    );
+            for args in [
+                &["claim", "A01-01", "--branch", "main"][..],
+                &["label", "A01-01", "locally verified by agent"],
+                &["handoff", "A01-01", "--text", "Ready to continue"],
+                &["release", "A01-01"],
+                &["claim", "A01-01", "--branch", "main"],
+                &["label", "A01-01", "locally verified by human"],
+                &["done", "A01-01"],
+            ] {
+                let output = run(args, "2026-10-22T10:00:00Z");
+                if json {
+                    let value: Value = serde_json::from_str(&output).unwrap();
+                    assert!(value.get("quota_ask").is_none(), "{args:?}: {value}");
+                } else {
+                    assert!(!output.contains("Quota:"), "{args:?}: {output}");
+                    assert!(!output.contains("alm quota"), "{args:?}: {output}");
+                }
+            }
+        }
+    }
 }
 
 /// `alm` never runs Git: every command works with no `git` program at all, in a folder outside
@@ -3081,7 +3012,8 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v48)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v49)"), "{brief}");
+    assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
     assert!(
@@ -3097,7 +3029,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v48)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v49)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
@@ -4315,6 +4247,13 @@ fn handoff_rules_have_defaults_overrides_and_refusals() {
     assert_eq!(v["handoff_rules"]["context_gate"], 70);
     let out = alm(&repo, &["next", "--as", "codex/a01-01"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("at 70% context used"));
+    for command in ["handoff-rules", "next"] {
+        let out = alm(&repo, &[command, "--as", "codex/a01-01"]);
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(!text.contains("alm quota"), "{command}: {text}");
+        assert!(!text.contains("Report your quota"), "{command}: {text}");
+    }
 
     refused(
         &repo,
