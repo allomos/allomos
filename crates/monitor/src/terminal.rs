@@ -11,8 +11,8 @@ use std::time::Duration;
 pub use crate::console::new_console;
 use crate::flow::Choice;
 use crate::permissions::{
-    ClaudeEnv, add_dirs, antigravity_quiet_settings_arg, antigravity_settings_arg,
-    claude_permission_args,
+    ClaudeEnv, ClaudeLaunchMode, add_dirs, antigravity_quiet_settings_arg,
+    antigravity_settings_arg, claude_permission_args,
 };
 use allomos_core::Problem;
 
@@ -519,14 +519,15 @@ pub fn powershell_script(
     quiet: bool,
     taskbag: Option<&Path>,
 ) -> String {
+    let mode = ClaudeLaunchMode::for_agent(id, quiet);
     let args = match id {
         "claude_cli" => {
-            claude_permission_args(quiet, dirs, None, None, false, powershell_quote, "'--'")
+            claude_permission_args(mode, dirs, None, None, false, powershell_quote, "'--'")
         }
         "claude_magpie_cli" => format!(
             "{}{}",
             magpie_subcommand(found),
-            claude_permission_args(quiet, dirs, None, None, false, powershell_quote, "'--'")
+            claude_permission_args(mode, dirs, None, None, false, powershell_quote, "'--'")
         ),
         // Quiet matches the monitor's quiet Windows session (`powershell_session_with_quiet`);
         // normal keeps the app's existing Windows behavior: the person's own Codex settings.
@@ -636,7 +637,8 @@ pub fn workspace_dirs(taskbag: &Path, project: &Path) -> Vec<PathBuf> {
 /// ([`workspace_dirs`], Task-A03-latch882), and Codex makes them writable in its sandbox
 /// (`--add-dir`, Task-A03-bag625), so a quiet session's writes to the taskbag do not fail
 /// silently; Claude Code separates quiet monitoring (`--permission-mode auto`, no `--add-dir`)
-/// from normal/desktop launches (trusted `--add-dir` only, keeping `auto` when configured;
+/// from normal/desktop launches (trusted `--add-dir` only, keeping `auto` when configured) and
+/// from quiet Magpie Claude (`acceptEdits`, with trusted `--add-dir` only;
 /// [`claude_permission_args_for`](crate::permissions::claude_permission_args_for),
 /// Task-A03-emu042, Task-A03-lava982).
 pub fn session_command(id: &str, session_id: Option<&str>, dirs: &[PathBuf]) -> Option<String> {
@@ -721,26 +723,27 @@ fn powershell_monitored_session(
 ) -> String {
     let file = powershell_quote(&file.display().to_string());
     let chosen = choice_args(id, choice, powershell_quote);
+    let mode = ClaudeLaunchMode::for_agent(id, quiet);
     let session = match (id, session_id) {
         ("claude_cli", Some(s)) => format!(
             "--session-id {} {chosen}{}",
             powershell_quote(s),
-            claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
         ),
         ("claude_cli", None) => format!(
             "{chosen}{}",
-            claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
         ),
         ("claude_magpie_cli", Some(s)) => format!(
             "{}--session-id {} {chosen}{}",
             magpie_subcommand(found),
             powershell_quote(s),
-            claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
         ),
         ("claude_magpie_cli", None) => format!(
             "{}{chosen}{}",
             magpie_subcommand(found),
-            claude_permission_args(quiet, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
         ),
         ("codex_cli", _) => format!(
             "{CODEX_SANDBOX}{}{}{chosen}",
@@ -1101,8 +1104,15 @@ mod tests {
         );
 
         // Manual app launch on Windows (`powershell_script`, pasted request): matches local env.
-        let expected_script_args =
-            claude_permission_args(false, &dirs, None, None, false, powershell_quote, "'--'");
+        let expected_script_args = claude_permission_args(
+            ClaudeLaunchMode::Normal,
+            &dirs,
+            None,
+            None,
+            false,
+            powershell_quote,
+            "'--'",
+        );
         assert_eq!(
             powershell_script(
                 "claude_cli",
@@ -1249,6 +1259,59 @@ mod tests {
     }
 
     #[test]
+    fn quiet_magpie_adds_only_trusted_dirs_and_overrides_every_default_on_both_platforms() {
+        let project = Path::new("project");
+        let file = Path::new("prompt.txt");
+        let trusted = PathBuf::from("trusted folder");
+        let untrusted = PathBuf::from("untrusted folder");
+        let dirs = [trusted.clone(), untrusted];
+        for default in [
+            ClaudeDefaultMode::Other,
+            ClaudeDefaultMode::Auto,
+            ClaudeDefaultMode::BypassPermissions,
+        ] {
+            let env = claude_with_trusted(default, &["trusted folder"]);
+            let expected = format!(
+                "--allowedTools '{CLAUDE_ALLOWED_TOOLS}' --add-dir 'trusted folder' --permission-mode acceptEdits "
+            );
+            let posix = session_command_with_quiet(
+                "claude_magpie_cli",
+                Some("abc"),
+                true,
+                &dirs,
+                None,
+                &Choice::default(),
+                None,
+                Some(&env),
+            );
+            assert_eq!(
+                posix.unwrap(),
+                format!(
+                    "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 'abc' {expected}{REQUEST_ARG}"
+                )
+            );
+            let windows = powershell_session_with_quiet(
+                "claude_magpie_cli",
+                project,
+                r"C:\bin\magpie.exe",
+                file,
+                Some("abc"),
+                None,
+                None,
+                true,
+                &dirs,
+                None,
+                &Choice::default(),
+                Some(&env),
+            );
+            assert!(windows.contains("$env:CLAUDE_CODE_AUTO_MODE_SERVER = '0';"));
+            assert!(windows.ends_with(&format!(
+                "& 'C:\\bin\\magpie.exe' claude run --session-id 'abc' {expected}$request"
+            )));
+        }
+    }
+
+    #[test]
     fn a_chosen_model_and_effort_are_added_and_the_default_changes_nothing() {
         let request = REQUEST_ARG;
         let pick = |m: Option<&str>, e: Option<&str>| Choice {
@@ -1294,7 +1357,7 @@ mod tests {
             )
             .unwrap(),
             format!(
-                "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 's-2' {CLAUDE_AUTO}{request}"
+                "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 's-2' {CLAUDE_EDITS}{request}"
             )
         );
         assert_eq!(magpie_subcommand("/usr/local/bin/magpie"), "claude run ");

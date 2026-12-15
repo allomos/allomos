@@ -62,6 +62,21 @@ pub fn monitor_open(app: AppHandle, root: PathBuf) -> Result<(), Problem> {
     })
 }
 
+/// The working directory and workspace folders that Magpie Claude does not permanently trust.
+#[tauri::command(async)]
+pub fn monitor_magpie_untrusted_dirs(root: PathBuf) -> Vec<PathBuf> {
+    use allomos_monitor::{permissions, runner, terminal};
+
+    let project = runner::project_of(&root);
+    let mut dirs = terminal::workspace_dirs(&root, &project);
+    dirs.insert(0, project);
+    let (_, state) = permissions::claude_config_files(&terminal::home(), None);
+    let state = std::fs::read_to_string(state).ok();
+    let trusted = permissions::claude_trusted_dirs(&dirs, state.as_deref());
+    dirs.retain(|dir| !trusted.contains(dir));
+    dirs
+}
+
 /// Start a run with the app's own `alm` (`monitor start`); resolves with its ID. `sessions`: how
 /// many sessions each chosen agent may have at work at once (Task-A03-weasel276); one not listed
 /// has one. `difficulties`: the difficulty range each chosen agent takes tasks from, as `1-3`

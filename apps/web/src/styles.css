@@ -1191,6 +1191,8 @@ button.tree-fold:focus-visible { outline: 2px solid var(--accent); outline-offse
 .monitor-scopes select.idle { opacity: 0.6; }
 .monitor-scopes .scope-note { flex-basis: 100%; padding-left: 22px; }
 .monitor-dialog .mode-effect { margin: 4px 0 0 22px; }
+.monitor-dialog .claude-trust-notice { display: grid; gap: 6px; overflow-wrap: anywhere; }
+.monitor-dialog .claude-trust-notice :is(p, ul) { margin: 0; }
 .monitor-dialog select { width: auto; max-width: 100%; justify-self: start; }
 .agent-list .hint.own-line { display: block; margin-top: 2px; }
 /* A03-yolk481 (approver 2026-11-12): an iteration card's count and Edit iteration sit at the right

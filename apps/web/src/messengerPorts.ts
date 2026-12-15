@@ -312,6 +312,7 @@ export interface LanMessenger {
 export interface MonitorMessenger {
   /** Monitor ready tasks (Task-A03-cow112): the runs of the taskbag at `root`, as `alm monitor status --json` lists them. */
   monitorRuns(root: string): Promise<unknown[]>;
+  monitorMagpieUntrustedDirs(root: string): Promise<string[]>;
   /** Starts a run with the app's own `alm monitor start`; resolves with its ID. Rejects with a Problem. */
   monitorStart(
     root: string,

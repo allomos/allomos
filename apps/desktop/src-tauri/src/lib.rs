@@ -335,6 +335,7 @@ pub fn run() {
             screen_capture::capture_evidence_screen,
             monitor_runs::monitor_runs,
             monitor_runs::monitor_start,
+            monitor_runs::monitor_magpie_untrusted_dirs,
             agent_models::agent_models,
             agent_models::models_url,
             agent_models::set_models_url,

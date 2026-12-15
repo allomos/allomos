@@ -418,6 +418,7 @@ export function MonitorDialog({
             codexRules={codexRules}
             models={editing ? undefined : { read: models.read, picks, onPicks: (a, p) => setPicks((s) => ({ ...s, [a]: p })) }}
           />
+          {!editing && picked.includes("claude_magpie_cli") && <MagpieTrustNotice messenger={messenger} root={root} />}
           {!editing && <ModelListLine read={models.read} reading={models.reading} onRefresh={() => void models.refresh()} />}
           {adding && (
             <AddAccount
@@ -493,6 +494,39 @@ export function MonitorDialog({
           </button>
         </div>
       </section>
+    </div>
+  );
+}
+
+function MagpieTrustNotice({ messenger, root }: { messenger: MonitorDialogMessenger; root: string }) {
+  const { t } = useI18n();
+  const [dirs, setDirs] = useState<string[]>([]);
+  useEffect(() => {
+    let request = 0;
+    const read = () => {
+      const current = ++request;
+      void messenger.monitorMagpieUntrustedDirs(root).then((paths) => {
+        if (current === request) setDirs(paths);
+      }).catch(() => undefined);
+    };
+    read();
+    window.addEventListener("focus", read);
+    return () => {
+      request++;
+      window.removeEventListener("focus", read);
+    };
+  }, [messenger, root]);
+
+  return (
+    <div role="status">
+      {dirs.length > 0 && (
+        <div className="banner update claude-trust-notice">
+          <p>{t("monitor.magpie_untrusted_dirs")}</p>
+          <ul>
+            {dirs.map((dir) => <li key={dir}><code>{dir}</code></li>)}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
