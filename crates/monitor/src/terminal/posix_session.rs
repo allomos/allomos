@@ -47,20 +47,20 @@ pub(super) fn shell_session(
         ("claude_cli", Some(s)) => Some(format!(
             "claude --session-id {} {chosen}{}{request}",
             shell_quote(s),
-            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
         )),
         ("claude_cli", None) => Some(format!(
             "claude {chosen}{}{request}",
-            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
         )),
         ("claude_magpie_cli", Some(s)) => Some(format!(
             "{MAGPIE_AUTO_MODE_ENV} magpie claude run --session-id {} {chosen}{}{request}",
             shell_quote(s),
-            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
         )),
         ("claude_magpie_cli", None) => Some(format!(
             "{MAGPIE_AUTO_MODE_ENV} magpie claude run {chosen}{}{request}",
-            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
         )),
         ("codex_cli", _) => Some(format!(
             "codex {CODEX_SANDBOX}{}{}{chosen}{request}",

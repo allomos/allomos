@@ -521,13 +521,29 @@ pub fn powershell_script(
 ) -> String {
     let mode = ClaudeLaunchMode::for_agent(id, quiet);
     let args = match id {
-        "claude_cli" => {
-            claude_permission_args(mode, dirs, None, None, false, powershell_quote, "'--'")
-        }
+        "claude_cli" => claude_permission_args(
+            mode,
+            dirs,
+            taskbag,
+            None,
+            None,
+            false,
+            powershell_quote,
+            "'--'",
+        ),
         "claude_magpie_cli" => format!(
             "{}{}",
             magpie_subcommand(found),
-            claude_permission_args(mode, dirs, None, None, false, powershell_quote, "'--'")
+            claude_permission_args(
+                mode,
+                dirs,
+                taskbag,
+                None,
+                None,
+                false,
+                powershell_quote,
+                "'--'"
+            )
         ),
         // Quiet matches the monitor's quiet Windows session (`powershell_session_with_quiet`);
         // normal keeps the app's existing Windows behavior: the person's own Codex settings.
@@ -728,22 +744,58 @@ fn powershell_monitored_session(
         ("claude_cli", Some(s)) => format!(
             "--session-id {} {chosen}{}",
             powershell_quote(s),
-            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(
+                mode,
+                dirs,
+                taskbag,
+                config,
+                claude,
+                true,
+                powershell_quote,
+                "'--'"
+            )
         ),
         ("claude_cli", None) => format!(
             "{chosen}{}",
-            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(
+                mode,
+                dirs,
+                taskbag,
+                config,
+                claude,
+                true,
+                powershell_quote,
+                "'--'"
+            )
         ),
         ("claude_magpie_cli", Some(s)) => format!(
             "{}--session-id {} {chosen}{}",
             magpie_subcommand(found),
             powershell_quote(s),
-            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(
+                mode,
+                dirs,
+                taskbag,
+                config,
+                claude,
+                true,
+                powershell_quote,
+                "'--'"
+            )
         ),
         ("claude_magpie_cli", None) => format!(
             "{}{chosen}{}",
             magpie_subcommand(found),
-            claude_permission_args(mode, dirs, config, claude, true, powershell_quote, "'--'")
+            claude_permission_args(
+                mode,
+                dirs,
+                taskbag,
+                config,
+                claude,
+                true,
+                powershell_quote,
+                "'--'"
+            )
         ),
         ("codex_cli", _) => format!(
             "{CODEX_SANDBOX}{}{}{chosen}",
@@ -998,13 +1050,23 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use crate::permissions::CLAUDE_ALLOWED_TOOLS;
-    use crate::permissions::{ANTIGRAVITY_PUSH_RULE, ClaudeDefaultMode};
+    use crate::permissions::{
+        ANTIGRAVITY_PUSH_RULE, CLAUDE_MAGPIE_GIT_DENIES, CLAUDE_MAGPIE_GIT_TOOLS, ClaudeDefaultMode,
+    };
 
     /// Task-A03-emu042, A03-lava982: Claude Code permission fragments for tests (explicit
     /// `ClaudeEnv`, never relying on the host computer's `~/.claude`).
     const CLAUDE_TOOLS: &str = "--allowedTools 'Bash(alm:*),Bash(cargo test:*),Bash(cargo check:*),Bash(npm test:*),Bash(npm run test:*),Bash(pnpm test:*),Bash(yarn test:*),Bash(pytest:*),Bash(go test:*)' ";
     const CLAUDE_EDITS: &str = "--allowedTools 'Bash(alm:*),Bash(cargo test:*),Bash(cargo check:*),Bash(npm test:*),Bash(npm run test:*),Bash(pnpm test:*),Bash(yarn test:*),Bash(pytest:*),Bash(go test:*)' --permission-mode acceptEdits ";
     const CLAUDE_AUTO: &str = "--allowedTools 'Bash(alm:*),Bash(cargo test:*),Bash(cargo check:*),Bash(npm test:*),Bash(npm run test:*),Bash(pnpm test:*),Bash(yarn test:*),Bash(pytest:*),Bash(go test:*)' --permission-mode auto ";
+    /// The permission args every quiet Magpie Claude session gets without a taskbag (Task-A03-lumber031):
+    /// routine git allowed, dangerous pushes denied; the mode and trusted `--add-dir` follow.
+    fn claude_magpie_head() -> String {
+        format!(
+            "--allowedTools '{CLAUDE_ALLOWED_TOOLS},{CLAUDE_MAGPIE_GIT_TOOLS}' \
+--disallowedTools '{CLAUDE_MAGPIE_GIT_DENIES}' "
+        )
+    }
 
     fn claude_other() -> ClaudeEnv {
         ClaudeEnv::default()
@@ -1107,6 +1169,7 @@ mod tests {
         let expected_script_args = claude_permission_args(
             ClaudeLaunchMode::Normal,
             &dirs,
+            None,
             None,
             None,
             false,
@@ -1272,7 +1335,8 @@ mod tests {
         ] {
             let env = claude_with_trusted(default, &["trusted folder"]);
             let expected = format!(
-                "--allowedTools '{CLAUDE_ALLOWED_TOOLS}' --add-dir 'trusted folder' --permission-mode acceptEdits "
+                "{}--add-dir 'trusted folder' --permission-mode acceptEdits ",
+                claude_magpie_head()
             );
             let posix = session_command_with_quiet(
                 "claude_magpie_cli",
@@ -1357,7 +1421,8 @@ mod tests {
             )
             .unwrap(),
             format!(
-                "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 's-2' {CLAUDE_EDITS}{request}"
+                "CLAUDE_CODE_AUTO_MODE_SERVER=0 magpie claude run --session-id 's-2' {}--permission-mode acceptEdits {request}",
+                claude_magpie_head()
             )
         );
         assert_eq!(magpie_subcommand("/usr/local/bin/magpie"), "claude run ");
