@@ -81,7 +81,7 @@ pub fn run_mode_paragraph(
         "zh-CN" => {
             if quiet {
                 format!(
-                    r#"运行模式：安静模式（{by}）。不要停下来等人：常规选择和用户看到的用词、样子都自己决定，做好、合入，并用 alm ai-decided 记下（能截图就附上），批准者在发布前审。只有数据格式、删掉东西、权限和安全、费用、对外影响、改变计划或其他任务的事才是真正的问题：带上你的提案，用 alm wait {id} --on "<问题> 提案：<你的提案>" 搁置，然后结束这个会话；不依赖回答、已做完测完的工作先合入。工作都做完了、只剩人的亲手检查时，用 alm done {id} --without-human-check 收尾（还有问题就用 alm ai-decided 记下，不再搁置）。"#,
+                    r#"运行模式：安静模式（{by}）。不要停下来等人：常规选择和用户看到的用词、样子都自己决定，做好、合入，并用 alm ai-decided 记下（能截图就附上），批准者在发布前审。下面这些都是常规事，不是问题：提交代码、推送工作分支、分享任务袋（照 alm 打印的命令逐条运行）、心跳、交接说明、进度标签、用词、样式和布局——不要为它们向批准者征求同意，也不要为此停下来提问。只有数据格式、删掉东西、权限和安全、费用、对外影响、改变计划或其他任务的事才是真正的问题；alm wait（以及收尾时的 wrap_up 提问）只留给这些真正问题：带上你的提案，用 alm wait {id} --on "<问题> 提案：<你的提案>" 搁置，然后结束这个会话；不依赖回答、已做完测完的工作先合入。工作都做完了、只剩人的亲手检查时，用 alm done {id} --without-human-check 收尾（还有问题就用 alm ai-decided 记下，不再搁置）。"#,
                     id = id,
                     by = by
                 )
@@ -92,7 +92,7 @@ pub fn run_mode_paragraph(
         "ja" => {
             if quiet {
                 format!(
-                    r#"実行モード：静かなモード（{by}）。人を待って止まらないでください：いつもの選択も、利用者が目にする言葉や見た目も自分で決め、作ってマージし、alm ai-decided で記録してください（撮れるならスクリーンショット付き）。承認者はリリース前に見直します。本当の質問は、データの形式、何かの削除、権限とセキュリティ、費用、外部への影響、計画や他のタスクの変更だけです：あなたの案を添えて alm wait {id} --on "<質問> 案：<あなたの案>" で保留にし、このセッションを終えてください。答えによらない、作業済みでテスト済みの部分は先にマージします。作業がすべて終わり、人の手による確認だけが残ったら alm done {id} --without-human-check で終えてください（質問が残っていれば保留にせず alm ai-decided で記録します）。"#,
+                    r#"実行モード：静かなモード（{by}）。人を待って止まらないでください：いつもの選択も、利用者が目にする言葉や見た目も自分で決め、作ってマージし、alm ai-decided で記録してください（撮れるならスクリーンショット付き）。承認者はリリース前に見直します。以下はいつもどりの業務で、質問ではありません：コードのコミット、作業ブランチへの push、タスクバッグの共有（alm が表示するコマンドを 1 つずつ実行）、ハートビート、引き継ぎメモ、進みのラベル、言葉、見た目とレイアウト。これについて承認者に同意を求めたり、止まって聞いてたりしないでください。本当の質問は、データの形式、何かの削除、権限とセキュリティ、費用、外部への影響、計画や他のタスクの変更だけです。alm wait（と終わりの wrap_up の質問）は本当の質問だけに使ってください：あなたの案を添えて alm wait {id} --on "<質問> 案：<あなたの案>" で保留にし、このセッションを終えてください。答えによらない、作業済みでテスト済みの部分は先にマージします。作業がすべて終わり、人の手による確認だけが残ったら alm done {id} --without-human-check で終えてください（質問が残っていれば保留にせず alm ai-decided で記録します）。"#,
                     id = id,
                     by = by
                 )
@@ -105,7 +105,7 @@ pub fn run_mode_paragraph(
         _ => {
             if quiet {
                 format!(
-                    r#"Run mode: quiet ({by}). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
+                    r#"Run mode: quiet ({by}). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. These are routine, not questions: committing code, pushing the working branch, sharing the taskbag (running each command alm prints), heartbeats, handoff notes, progress labels, wording, style and layout — never ask the approver's agreement for them, and never stop to ask about them. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions, and alm wait (and the wrap_up question when wrapping up) is only for those: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
                     id = id,
                     by = by
                 )
@@ -246,15 +246,7 @@ pub fn monitor_request(
         }
         _ => {
             let sid = session_id.unwrap_or("<your session's ID>");
-            let mode = if quiet {
-                format!(
-                    r#"Run mode: quiet (chosen by the person who started the monitoring). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
-                    id = id
-                )
-            } else {
-                r#"Run mode: normal (chosen by the person who started the monitoring). Ask the person as usual when you need them."#.to_string()
-            };
-            let mode = with_antigravity_push_rule(mode, agent, quiet, language);
+            let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"Work on task {id} ("{title}") in this project's taskbag. Allomos is monitoring ready tasks and opened this session for this one task. Run every alm command with {tb}.
 
@@ -652,6 +644,78 @@ mod tests {
                     .contains("standalone ordinary push")
             );
         }
+    }
+
+    /// Task-A03-cheek926: the quiet paragraph names the routine things it never asks about, and
+    /// keeps alm wait / wrap_up for the real questions only; the English monitoring request embeds
+    /// the same updated paragraph.
+    #[test]
+    fn the_quiet_paragraph_names_what_never_asks() {
+        for language in ["en", "zh-CN", "ja"] {
+            let quiet =
+                run_mode_paragraph("A01-1", "codex_cli", true, ChosenBy::Monitoring, language);
+            match language {
+                "zh-CN" => {
+                    assert!(
+                        quiet.contains("提交代码、推送工作分支、分享任务袋"),
+                        "{language}"
+                    );
+                    assert!(
+                        quiet.contains("心跳、交接说明、进度标签、用词、样式和布局"),
+                        "{language}"
+                    );
+                    assert!(quiet.contains("不是问题"), "{language}");
+                    assert!(quiet.contains("wrap_up"), "{language}");
+                }
+                "ja" => {
+                    assert!(quiet.contains("コードのコミット"), "{language}");
+                    assert!(
+                        quiet.contains("引き継ぎメモ、進みのラベル、言葉、見た目とレイアウト"),
+                        "{language}"
+                    );
+                    assert!(quiet.contains("wrap_up"), "{language}");
+                }
+                _ => {
+                    assert!(
+                        quiet.contains("committing code, pushing the working branch"),
+                        "{language}"
+                    );
+                    assert!(
+                        quiet.contains("handoff notes, progress labels, wording, style and layout"),
+                        "{language}"
+                    );
+                    assert!(quiet.contains("wrap_up"), "{language}");
+                }
+            }
+            // Normal mode says nothing about the list.
+            let normal =
+                run_mode_paragraph("A01-1", "codex_cli", false, ChosenBy::Monitoring, language);
+            assert!(!normal.contains("wrap_up"), "{language}");
+        }
+        let mon = monitor_request(
+            "A01-1",
+            "x",
+            "tb",
+            "en",
+            "claude_cli",
+            None,
+            true,
+            None,
+            false,
+        );
+        assert!(mon.contains("committing code, pushing the working branch"));
+        let mon_zh = monitor_request(
+            "A01-1",
+            "x",
+            "tb",
+            "zh-CN",
+            "claude_cli",
+            None,
+            true,
+            None,
+            false,
+        );
+        assert!(mon_zh.contains("提交代码、推送工作分支、分享任务袋"));
     }
 
     #[test]
