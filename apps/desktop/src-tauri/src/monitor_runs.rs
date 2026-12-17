@@ -84,8 +84,8 @@ pub fn monitor_untrusted_dirs(root: PathBuf, agents: Vec<String>) -> Vec<PathBuf
             continue;
         }
         let config = accounts::config_of(agent, &listed).unwrap_or(None);
-        let (_, state) =
-            permissions::claude_config_files(&home, config.map(|(_, dir)| dir.as_path()));
+        let config_dir = config.as_ref().map(|(_, dir)| dir.as_path());
+        let (_, state) = permissions::claude_config_files(&home, config_dir);
         let state = std::fs::read_to_string(state).ok();
         let trusted = permissions::claude_trusted_dirs(&dirs, state.as_deref());
         for dir in &dirs {
