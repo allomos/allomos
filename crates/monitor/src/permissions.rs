@@ -169,17 +169,32 @@ pub fn claude_trusted_dirs(dirs: &[PathBuf], state_json: Option<&str>) -> Vec<Pa
         .collect()
 }
 
+/// Claude Code permanently trusts a folder on itself or on an ancestor **within the same git
+/// repository**: trust never crosses a repository boundary, so a folder that is its own git
+/// repository (the taskbag inside a trusted project, for example) asks for trust on its own even
+/// when the project around it is trusted (Task-A03-coach646).
 fn is_trusted_dir(dir: &Path, trusted: &HashSet<String>) -> bool {
-    let has_trusted_ancestor = |p: &Path| {
-        p.ancestors()
-            .any(|anc| trusted.contains(&normalize_trust_key(anc)))
-    };
-    if has_trusted_ancestor(dir) {
+    if trusted_within(dir, trusted) {
         return true;
     }
     std::fs::canonicalize(dir)
         .ok()
-        .is_some_and(|canon| has_trusted_ancestor(&canon))
+        .is_some_and(|canon| trusted_within(&canon, trusted))
+}
+
+/// Looks at `dir` and its ancestors, stopping at the first git repository root (a `.git` entry,
+/// directory or worktree file): trust recorded above that root belongs to another repository and
+/// does not reach `dir`.
+fn trusted_within(dir: &Path, trusted: &HashSet<String>) -> bool {
+    for anc in dir.ancestors() {
+        if trusted.contains(&normalize_trust_key(anc)) {
+            return true;
+        }
+        if anc.join(".git").exists() {
+            return false;
+        }
+    }
+    false
 }
 
 /// Where Claude Code keeps `settings.json` and `.claude.json` for a session:
@@ -684,6 +699,31 @@ mod tests {
         );
         assert!(claude_trusted_dirs(&dirs, None).is_empty());
         assert!(claude_trusted_dirs(&dirs, Some("not json")).is_empty());
+    }
+
+    /// Task-A03-coach646: trust does not cross a git repository boundary — a folder that is its own
+    /// repository inside a trusted project is not trusted, a plain subdirectory of the same
+    /// repository still inherits the root's trust, and a nested repository trusted on itself is.
+    #[test]
+    fn trust_does_not_cross_git_repository_boundaries() {
+        let base = std::env::temp_dir().join(format!("allomos-trust-{}", std::process::id()));
+        let project = base.join("project");
+        let taskbag = project.join(".allomos").join("taskbag");
+        let subdir = project.join("src");
+        std::fs::create_dir_all(&taskbag).unwrap();
+        std::fs::create_dir_all(&subdir).unwrap();
+        std::fs::create_dir_all(project.join(".git")).unwrap();
+        std::fs::create_dir_all(taskbag.join(".git")).unwrap();
+        let trusted: HashSet<String> = [normalize_trust_key(&project)].into_iter().collect();
+        // The project is trusted, but the taskbag is its own repository: not trusted.
+        assert!(!is_trusted_dir(&taskbag, &trusted));
+        // A plain subdirectory of the same repository inherits the root's trust.
+        assert!(is_trusted_dir(&subdir, &trusted));
+        // The nested repository trusted on itself is trusted.
+        let mut both = trusted.clone();
+        both.insert(normalize_trust_key(&taskbag));
+        assert!(is_trusted_dir(&taskbag, &both));
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

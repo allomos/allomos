@@ -62,19 +62,83 @@ pub fn monitor_open(app: AppHandle, root: PathBuf) -> Result<(), Problem> {
     })
 }
 
-/// The working directory and workspace folders that Magpie Claude does not permanently trust.
+/// The working directory and workspace folders that the chosen Claude agents do not permanently
+/// trust (Task-A03-coach646): every chosen agent of `claude_cli` or `claude_magpie_cli` — a default
+/// account or an extra one's `CLAUDE_CONFIG_DIR` ([`accounts::config_of`]) — is read, and the
+/// untrusted folders are listed once each, in the order the agents were chosen.
 #[tauri::command(async)]
-pub fn monitor_magpie_untrusted_dirs(root: PathBuf) -> Vec<PathBuf> {
-    use allomos_monitor::{permissions, runner, terminal};
+pub fn monitor_untrusted_dirs(root: PathBuf, agents: Vec<String>) -> Vec<PathBuf> {
+    use allomos_monitor::{accounts, permissions, runner, terminal};
 
     let project = runner::project_of(&root);
     let mut dirs = terminal::workspace_dirs(&root, &project);
     dirs.insert(0, project);
-    let (_, state) = permissions::claude_config_files(&terminal::home(), None);
-    let state = std::fs::read_to_string(state).ok();
-    let trusted = permissions::claude_trusted_dirs(&dirs, state.as_deref());
-    dirs.retain(|dir| !trusted.contains(dir));
-    dirs
+    let listed = accounts::load();
+    let home = terminal::home();
+    let mut untrusted: Vec<PathBuf> = Vec::new();
+    for agent in &agents {
+        if !matches!(
+            accounts::base_agent(agent),
+            "claude_cli" | "claude_magpie_cli"
+        ) {
+            continue;
+        }
+        let config = accounts::config_of(agent, &listed).unwrap_or(None);
+        let (_, state) =
+            permissions::claude_config_files(&home, config.map(|(_, dir)| dir.as_path()));
+        let state = std::fs::read_to_string(state).ok();
+        let trusted = permissions::claude_trusted_dirs(&dirs, state.as_deref());
+        for dir in &dirs {
+            if !trusted.contains(dir) && !untrusted.contains(dir) {
+                untrusted.push(dir.clone());
+            }
+        }
+    }
+    untrusted
+}
+
+/// Opens a terminal in `dir` running the command that permanently trusts the folder there
+/// (Task-A03-coach646): `magpie claude run` when `magpie`, `claude` otherwise. The window keeps
+/// open afterwards so the person can answer Claude's trust question and go on.
+#[tauri::command]
+pub fn open_trust_terminal(dir: PathBuf, magpie: bool) -> Result<(), Problem> {
+    use crate::agents::{applescript_string, command, new_console, powershell_quote, shell_quote};
+
+    let failed = |detail: String| Problem::BadUsage { detail };
+    let program = if magpie {
+        "magpie claude run"
+    } else {
+        "claude"
+    };
+    let folder = dir.display().to_string();
+    if cfg!(windows) {
+        let script = format!(
+            "Set-Location -LiteralPath {}; {program}",
+            powershell_quote(&folder)
+        );
+        return new_console("powershell.exe")
+            .args(["-NoExit", "-NoLogo", "-Command", &script])
+            .spawn()
+            .map(drop)
+            .map_err(|e| failed(e.to_string()));
+    }
+    if !cfg!(target_os = "macos") {
+        return Err(failed("not available on this system yet".to_string()));
+    }
+    let line = format!("cd {} && {program}", shell_quote(&folder));
+    let script = format!(
+        "tell application \"Terminal\"\nactivate\ndo script {}\nend tell",
+        applescript_string(&line)
+    );
+    let status = command("/usr/bin/osascript")
+        .args(["-e", &script])
+        .status()
+        .map_err(|e| failed(e.to_string()))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(failed("Terminal did not open".to_string()))
+    }
 }
 
 /// Start a run with the app's own `alm` (`monitor start`); resolves with its ID. `sessions`: how

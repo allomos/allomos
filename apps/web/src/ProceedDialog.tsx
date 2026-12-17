@@ -28,18 +28,20 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useI18n, useTaskT } from "./i18n";
-import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
+import type { AgentMessenger, MonitorMessenger, WorkspaceMessenger } from "./messengerPorts";
 
 type ProceedMessenger = Pick<
   AgentMessenger,
   "proceedTaskbag" | "proceedWithAgent" | "proceedRunMode" | "focusLaunchedTerminal" | "proceedManualRequest" | "formerWorktree" | "runModesText" | "findAgents" | "agentAccounts"
 > &
+  Pick<MonitorMessenger, "monitorUntrustedDirs" | "openTrustTerminal"> &
   Pick<WorkspaceMessenger, "copyText">;
 import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { copyWithFeedback } from "./manualFlow";
 import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode } from "./proceedFlow";
+import { TrustNotice } from "./TrustNotice";
 import { Markdown } from "./Markdown";
 import type { FormerWorktree } from "./proceedFlow";
 import { agoText, clockText, doingText, heldFact } from "./heartbeatFlow";
@@ -382,6 +384,9 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Pick<Ag
                       </div>
                     }
                   />
+                  {/* Claude's permanent trust (Task-A03-coach646): the folders the chosen Claude
+                      agent has not permanently trusted, each with a button to open a terminal there. */}
+                  <TrustNotice messenger={messenger} root={root} agents={agent && agent !== MANUAL ? [agent] : []} />
                   {!ask && (
                     <>
                       <h3>{t("monitor.mode")}</h3>
