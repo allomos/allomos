@@ -8,9 +8,7 @@ use crate::permissions::{
 };
 use crate::test_commands::TestCommands;
 
-use super::{
-    CODEX_SANDBOX, MAGPIE_AUTO_MODE_ENV, REQUEST_ARG, choice_args, codex_quiet_policy, shell_quote,
-};
+use super::{CODEX_SANDBOX, REQUEST_ARG, choice_args, codex_quiet_policy, shell_quote};
 
 #[allow(clippy::too_many_arguments)]
 pub fn session_command_with_quiet(
@@ -47,20 +45,20 @@ pub(super) fn shell_session(
         ("claude_cli", Some(s)) => Some(format!(
             "claude --session-id {} {chosen}{}{request}",
             shell_quote(s),
-            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
         )),
         ("claude_cli", None) => Some(format!(
             "claude {chosen}{}{request}",
-            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
         )),
         ("claude_magpie_cli", Some(s)) => Some(format!(
-            "{MAGPIE_AUTO_MODE_ENV} magpie claude run --session-id {} {chosen}{}{request}",
+            "magpie claude run --session-id {} {chosen}{}{request}",
             shell_quote(s),
-            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
+            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
         )),
         ("claude_magpie_cli", None) => Some(format!(
-            "{MAGPIE_AUTO_MODE_ENV} magpie claude run {chosen}{}{request}",
-            claude_permission_args(mode, dirs, taskbag, config, claude, true, shell_quote, "--")
+            "magpie claude run {chosen}{}{request}",
+            claude_permission_args(mode, dirs, config, claude, true, shell_quote, "--")
         )),
         ("codex_cli", _) => Some(format!(
             "codex {CODEX_SANDBOX}{}{}{chosen}{request}",

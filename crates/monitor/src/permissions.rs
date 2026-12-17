@@ -22,40 +22,6 @@ pub const CLAUDE_ALLOWED_TOOLS: &str = "Bash(alm:*),Bash(cargo test:*),Bash(carg
 Bash(npm test:*),Bash(npm run test:*),Bash(pnpm test:*),Bash(yarn test:*),Bash(pytest:*),\
 Bash(go test:*)";
 
-/// The routine git commands a quiet Magpie Claude session may run without asking on top of
-/// [`CLAUDE_ALLOWED_TOOLS`] (Task-A03-lumber031, approver 2026-12-16): reading status, staging,
-/// committing, and one ordinary push of a fully qualified `refs/heads` branch. Claude Code's Bash
-/// rules match the whole command text with `*` anywhere, so the push rule alone would also match
-/// trailing `--force` and copied refspecs; [`CLAUDE_MAGPIE_GIT_DENIES`] keeps those out (deny
-/// beats allow). Every other git form still asks.
-pub(crate) const CLAUDE_MAGPIE_GIT_TOOLS: &str = "Bash(git status *),Bash(git log *),\
-Bash(git diff *),Bash(git add *),Bash(git commit *),Bash(git push origin refs/heads/*)";
-
-/// Deny rules for the dangerous `git push` forms the allow rule above could still match: forced,
-/// deleted, mirrored, pruned, tagged and all-branches pushes, the `-f` short flag (anchored on a
-/// space so a branch name containing `-f` is not caught), and `src:dst` copied refspecs.
-pub(crate) const CLAUDE_MAGPIE_GIT_DENIES: &str = "Bash(git push origin refs/heads/* --force*),\
-Bash(git push origin refs/heads/* --delete*),Bash(git push origin refs/heads/* --mirror*),\
-Bash(git push origin refs/heads/* --prune*),Bash(git push origin refs/heads/* --tags*),\
-Bash(git push origin refs/heads/* --all*),Bash(git push origin refs/heads/* -f*),\
-Bash(git push origin refs/heads/*:*)";
-
-/// The taskbag's own git commands a quiet Magpie Claude session may run without asking: the
-/// `git -C <taskbag> add / commit / push` lines `alm` prints for sharing task changes. The push
-/// rule is exact (no trailing `*`), so `alm`'s plain `git -C <taskbag> push` is allowed while any
-/// flagged or reworded push still asks. A path holding a comma would break the comma-separated
-/// rule list, so such a taskbag gets no rules here.
-pub(crate) fn claude_magpie_taskbag_tools(taskbag: &str) -> String {
-    if taskbag.contains(',') {
-        return String::new();
-    }
-    format!(
-        "Bash(git -C {taskbag} status *),Bash(git -C {taskbag} log *),\
-Bash(git -C {taskbag} diff *),Bash(git -C {taskbag} add *),\
-Bash(git -C {taskbag} commit *),Bash(git -C {taskbag} push)"
-    )
-}
-
 /// The permission mode Claude Code already defaults to for this user/account, read (never
 /// modified) from its `settings.json` and `.claude.json` (Task-A03-lava982).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -231,30 +197,21 @@ pub(crate) fn claude_config_dir<'a>(config: Option<(&str, &'a Path)>) -> Option<
 pub(crate) enum ClaudeLaunchMode {
     Normal,
     Quiet,
-    /// Magpie Claude (terminal), quiet or normal alike: always `acceptEdits` (Task-A03-van828).
-    /// Magpie runs a local model where `auto` is not available, so it never keeps an `auto`
-    /// default the way a plain Claude Code launch does.
-    Magpie,
 }
 
 impl ClaudeLaunchMode {
-    pub(crate) fn for_agent(agent: &str, quiet: bool) -> Self {
-        match (agent, quiet) {
-            ("claude_magpie_cli", _) => Self::Magpie,
-            (_, true) => Self::Quiet,
-            (_, false) => Self::Normal,
-        }
+    /// Both `claude_cli` and `claude_magpie_cli` share the same `Quiet` / `Normal` launch rules
+    /// (Task-A03-tulip872).
+    pub(crate) fn for_agent(_agent: &str, quiet: bool) -> Self {
+        if quiet { Self::Quiet } else { Self::Normal }
     }
 }
 
 /// Resolve [`ClaudeEnv`] (either an explicit test snapshot or read from `home` / `config`) and
-/// build Claude Code's session arguments via [`claude_permission_args_for`]. `taskbag`: the
-/// taskbag's folder, for a quiet Magpie session's taskbag git rules.
-#[allow(clippy::too_many_arguments)]
+/// build Claude Code's session arguments via [`claude_permission_args_for`].
 pub(crate) fn claude_permission_args(
     mode: ClaudeLaunchMode,
     dirs: &[PathBuf],
-    taskbag: Option<&Path>,
     config: Option<(&str, &Path)>,
     claude: Option<&ClaudeEnv>,
     has_prompt: bool,
@@ -269,27 +226,21 @@ pub(crate) fn claude_permission_args(
             &owned
         }
     };
-    claude_permission_args_for(mode, dirs, taskbag, env, has_prompt, quote, end_of_options)
+    claude_permission_args_for(mode, dirs, env, has_prompt, quote, end_of_options)
 }
 
-/// Arguments a Claude Code (terminal) session gets ahead of its request (Task-A03-emu042,
-/// Task-A03-lava982, Task-A03-van828), separated by launch mode:
+/// Arguments a Claude Code or Magpie Claude (terminal) session gets ahead of its request
+/// (Task-A03-emu042, Task-A03-lava982, Task-A03-tulip872), separated by launch mode:
 ///
-/// - **Quiet Claude Code**: runs unattended in `auto` mode (`--permission-mode
-///   auto`, or omits `--permission-mode` if the user already configured `bypassPermissions`),
-///   pre-allows [`CLAUDE_ALLOWED_TOOLS`], and omits `--add-dir` altogether: in `auto` mode Claude
-///   reads, edits and commits in external taskbags smoothly without `--add-dir`, whereas passing
-///   an untrusted `--add-dir` blocks interactive startup on a session-only trust dialog.
-/// - **Magpie Claude (terminal), quiet or normal**: always uses `acceptEdits` for this session and
-///   adds only permanently trusted folders (A03-linden132, Task-A03-van828). Magpie runs a local
-///   model where `auto` is not available, so it never keeps an `auto` default. On top of
-///   [`CLAUDE_ALLOWED_TOOLS`], a Magpie session pre-allows the routine git commands and the
-///   taskbag's sharing commands ([`CLAUDE_MAGPIE_GIT_TOOLS`], [`claude_magpie_taskbag_tools`],
-///   Task-A03-lumber031), with [`CLAUDE_MAGPIE_GIT_DENIES`] keeping dangerous pushes out.
-/// - **Normal Claude Code launches**: keeps `A03-emu042`'s [`CLAUDE_ALLOWED_TOOLS`] and adds
-///   `--add-dir` only for folders Claude Code already trusts permanently in `.claude.json`. Uses
-///   `--permission-mode acceptEdits` unless Claude Code already defaults to `auto` or
-///   `bypassPermissions`, so users on `auto` mode are never downgraded.
+/// - **Quiet mode**: runs unattended in `auto` mode (`--permission-mode auto`, or omits
+///   `--permission-mode` if the user already configured `bypassPermissions`), pre-allows
+///   [`CLAUDE_ALLOWED_TOOLS`], and omits `--add-dir` altogether: in `auto` mode Claude reads,
+///   edits and commits in external taskbags smoothly without `--add-dir`, whereas passing an
+///   untrusted `--add-dir` blocks interactive startup on a session-only trust dialog.
+/// - **Normal launches**: keeps `A03-emu042`'s [`CLAUDE_ALLOWED_TOOLS`] and adds `--add-dir` only
+///   for folders Claude Code already trusts permanently in `.claude.json`. Uses `--permission-mode
+///   acceptEdits` unless Claude Code already defaults to `auto` or `bypassPermissions`, so users
+///   on `auto` mode are never downgraded.
 ///
 /// When `--permission-mode` is omitted and a positional prompt follows (`has_prompt = true`),
 /// appends `end_of_options` (`--` in POSIX shells, `'--'` in PowerShell) so variadic
@@ -297,30 +248,12 @@ pub(crate) fn claude_permission_args(
 pub(crate) fn claude_permission_args_for(
     mode: ClaudeLaunchMode,
     dirs: &[PathBuf],
-    taskbag: Option<&Path>,
     env: &ClaudeEnv,
     has_prompt: bool,
     quote: fn(&str) -> String,
     end_of_options: &str,
 ) -> String {
-    let mut tools = CLAUDE_ALLOWED_TOOLS.to_string();
-    let mut denies = String::new();
-    if mode == ClaudeLaunchMode::Magpie {
-        tools.push(',');
-        tools.push_str(CLAUDE_MAGPIE_GIT_TOOLS);
-        if let Some(tb) = taskbag {
-            let extra = claude_magpie_taskbag_tools(&tb.display().to_string());
-            if !extra.is_empty() {
-                tools.push(',');
-                tools.push_str(&extra);
-            }
-        }
-        denies = CLAUDE_MAGPIE_GIT_DENIES.to_string();
-    }
-    let mut out = format!("--allowedTools {} ", quote(&tools));
-    if !denies.is_empty() {
-        out.push_str(&format!("--disallowedTools {} ", quote(&denies)));
-    }
+    let mut out = format!("--allowedTools {} ", quote(CLAUDE_ALLOWED_TOOLS));
     if mode == ClaudeLaunchMode::Quiet {
         match env.default_mode {
             ClaudeDefaultMode::BypassPermissions => {
@@ -337,11 +270,11 @@ pub(crate) fn claude_permission_args_for(
     }
     let trusted = claude_trusted_dirs(dirs, env.state_json.as_deref());
     out.push_str(&add_dirs(&trusted, quote));
-    match (mode, env.default_mode) {
-        (ClaudeLaunchMode::Magpie, _) | (_, ClaudeDefaultMode::Other) => {
+    match env.default_mode {
+        ClaudeDefaultMode::Other => {
             out.push_str("--permission-mode acceptEdits ");
         }
-        (_, ClaudeDefaultMode::Auto | ClaudeDefaultMode::BypassPermissions) => {
+        ClaudeDefaultMode::Auto | ClaudeDefaultMode::BypassPermissions => {
             if has_prompt {
                 out.push_str(end_of_options);
                 out.push(' ');
@@ -760,7 +693,6 @@ mod tests {
                 claude_permission_args_for(
                     ClaudeLaunchMode::Quiet,
                     &dirs,
-                    None,
                     &env,
                     true,
                     shell_quote,
@@ -772,7 +704,6 @@ mod tests {
                 claude_permission_args_for(
                     ClaudeLaunchMode::Quiet,
                     &dirs,
-                    None,
                     &env,
                     true,
                     powershell_quote,
@@ -790,7 +721,6 @@ mod tests {
             claude_permission_args_for(
                 ClaudeLaunchMode::Quiet,
                 &dirs,
-                None,
                 &bypass,
                 true,
                 shell_quote,
@@ -802,7 +732,6 @@ mod tests {
             claude_permission_args_for(
                 ClaudeLaunchMode::Quiet,
                 &dirs,
-                None,
                 &bypass,
                 true,
                 powershell_quote,
@@ -829,7 +758,6 @@ mod tests {
             claude_permission_args_for(
                 ClaudeLaunchMode::Normal,
                 &dirs,
-                None,
                 &other,
                 true,
                 shell_quote,
@@ -849,7 +777,6 @@ mod tests {
             claude_permission_args_for(
                 ClaudeLaunchMode::Normal,
                 &dirs,
-                None,
                 &auto,
                 true,
                 shell_quote,
@@ -861,7 +788,6 @@ mod tests {
             claude_permission_args_for(
                 ClaudeLaunchMode::Normal,
                 &dirs,
-                None,
                 &auto,
                 true,
                 powershell_quote,
@@ -874,7 +800,6 @@ mod tests {
             claude_permission_args_for(
                 ClaudeLaunchMode::Normal,
                 &dirs,
-                None,
                 &auto,
                 false,
                 powershell_quote,
@@ -884,25 +809,17 @@ mod tests {
         );
     }
 
-    /// Task-A03-van828: Magpie Claude (terminal) always uses `acceptEdits`, in quiet and normal
-    /// mode alike; a plain Claude Code normal launch still keeps its `auto` default.
+    /// Task-A03-tulip872: Magpie Claude shares the exact same `Quiet` / `Normal` launch mode
+    /// mapping as plain Claude Code.
     #[test]
-    fn magpie_launch_always_uses_accept_edits_and_plain_claude_keeps_auto() {
-        let dirs = [
-            PathBuf::from("/w/trusted/.allomos/taskbag"),
-            PathBuf::from("/w/untrusted/.allomos/taskbag"),
-        ];
-        let state = Some(r#"{"projects":{"/w/trusted":{"hasTrustDialogAccepted":true}}}"#.into());
-        let tools = format!("--allowedTools '{}' ", CLAUDE_ALLOWED_TOOLS);
-
-        // Magpie maps to the Magpie mode in quiet and normal alike; plain Claude does not.
+    fn magpie_shares_launch_modes_with_plain_claude() {
         assert_eq!(
             ClaudeLaunchMode::for_agent("claude_magpie_cli", false),
-            ClaudeLaunchMode::Magpie
+            ClaudeLaunchMode::Normal
         );
         assert_eq!(
             ClaudeLaunchMode::for_agent("claude_magpie_cli", true),
-            ClaudeLaunchMode::Magpie
+            ClaudeLaunchMode::Quiet
         );
         assert_eq!(
             ClaudeLaunchMode::for_agent("claude_cli", false),
@@ -912,142 +829,6 @@ mod tests {
             ClaudeLaunchMode::for_agent("claude_cli", true),
             ClaudeLaunchMode::Quiet
         );
-
-        // Every default mode gets acceptEdits for Magpie; an `auto` default is never kept.
-        let magpie = format!(
-            "--allowedTools '{CLAUDE_ALLOWED_TOOLS},{CLAUDE_MAGPIE_GIT_TOOLS}' \
---disallowedTools '{CLAUDE_MAGPIE_GIT_DENIES}' "
-        );
-        for default in [
-            ClaudeDefaultMode::Other,
-            ClaudeDefaultMode::Auto,
-            ClaudeDefaultMode::BypassPermissions,
-        ] {
-            let env = ClaudeEnv {
-                default_mode: default,
-                state_json: state.clone(),
-            };
-            assert_eq!(
-                claude_permission_args_for(
-                    ClaudeLaunchMode::Magpie,
-                    &dirs,
-                    None,
-                    &env,
-                    true,
-                    shell_quote,
-                    "--"
-                ),
-                format!(
-                    "{magpie}--add-dir '/w/trusted/.allomos/taskbag' --permission-mode acceptEdits "
-                )
-            );
-        }
-
-        // A plain Claude Code normal launch with an auto default is not downgraded.
-        let auto = ClaudeEnv {
-            default_mode: ClaudeDefaultMode::Auto,
-            state_json: state,
-        };
-        assert_eq!(
-            claude_permission_args_for(
-                ClaudeLaunchMode::Normal,
-                &dirs,
-                None,
-                &auto,
-                true,
-                shell_quote,
-                "--"
-            ),
-            format!("{tools}--add-dir '/w/trusted/.allomos/taskbag' -- ")
-        );
-    }
-
-    /// Task-A03-lumber031: a Magpie session pre-allows the routine git and taskbag sharing
-    /// commands and denies the dangerous push forms; the mode stays `acceptEdits` whatever the
-    /// user's default is, and only trusted folders are added.
-    #[test]
-    fn magpie_allows_routine_git_and_denies_dangerous_pushes() {
-        let dirs = [PathBuf::from("/w/trusted"), PathBuf::from("/w/untrusted")];
-        let state = Some(r#"{"projects":{"/w/trusted":{"hasTrustDialogAccepted":true}}}"#.into());
-        let taskbag = PathBuf::from("/w/tb/.allomos/taskbag");
-        let allowed = format!(
-            "--allowedTools '{CLAUDE_ALLOWED_TOOLS},{CLAUDE_MAGPIE_GIT_TOOLS},\
-Bash(git -C /w/tb/.allomos/taskbag status *),Bash(git -C /w/tb/.allomos/taskbag log *),\
-Bash(git -C /w/tb/.allomos/taskbag diff *),Bash(git -C /w/tb/.allomos/taskbag add *),\
-Bash(git -C /w/tb/.allomos/taskbag commit *),Bash(git -C /w/tb/.allomos/taskbag push)' "
-        );
-        let denied = format!("--disallowedTools '{CLAUDE_MAGPIE_GIT_DENIES}' ");
-        for default in [
-            ClaudeDefaultMode::Other,
-            ClaudeDefaultMode::Auto,
-            ClaudeDefaultMode::BypassPermissions,
-        ] {
-            let env = ClaudeEnv {
-                default_mode: default,
-                state_json: state.clone(),
-            };
-            assert_eq!(
-                claude_permission_args_for(
-                    ClaudeLaunchMode::Magpie,
-                    &dirs,
-                    Some(&taskbag),
-                    &env,
-                    true,
-                    shell_quote,
-                    "--"
-                ),
-                format!("{allowed}{denied}--add-dir '/w/trusted' --permission-mode acceptEdits ")
-            );
-        }
-        let plain = ClaudeEnv {
-            default_mode: ClaudeDefaultMode::Other,
-            state_json: None,
-        };
-        // No taskbag: the git rules stay, the taskbag rules are left out.
-        assert_eq!(
-            claude_permission_args_for(
-                ClaudeLaunchMode::Magpie,
-                &dirs,
-                None,
-                &plain,
-                true,
-                shell_quote,
-                "--"
-            ),
-            format!(
-                "--allowedTools '{CLAUDE_ALLOWED_TOOLS},{CLAUDE_MAGPIE_GIT_TOOLS}' {denied}\
---permission-mode acceptEdits "
-            )
-        );
-        // A taskbag path holding a comma would break the comma-separated rule list: no taskbag rules.
-        let comma = PathBuf::from("/w/tb,x/.allomos/taskbag");
-        assert_eq!(
-            claude_permission_args_for(
-                ClaudeLaunchMode::Magpie,
-                &dirs,
-                Some(&comma),
-                &plain,
-                true,
-                shell_quote,
-                "--"
-            ),
-            format!(
-                "--allowedTools '{CLAUDE_ALLOWED_TOOLS},{CLAUDE_MAGPIE_GIT_TOOLS}' {denied}\
---permission-mode acceptEdits "
-            )
-        );
-    }
-
-    /// Task-A03-lumber031: the taskbag rules cover `alm`'s sharing lines and stop at the plain
-    /// `git -C <taskbag> push`, so a flagged or reworded push still asks.
-    #[test]
-    fn taskbag_git_tools_cover_alm_sharing_and_stop_at_the_plain_push() {
-        let tools = claude_magpie_taskbag_tools("/w/tb");
-        assert!(tools.contains("Bash(git -C /w/tb status *)"));
-        assert!(tools.contains("Bash(git -C /w/tb add *)"));
-        assert!(tools.contains("Bash(git -C /w/tb commit *)"));
-        assert!(tools.ends_with("Bash(git -C /w/tb push)"));
-        assert!(claude_magpie_taskbag_tools("/w/tb,x").is_empty());
     }
 
     /// Split a shell command into subcommands on `&&`, `||`, `;`, `|` (outside quotes) and each
