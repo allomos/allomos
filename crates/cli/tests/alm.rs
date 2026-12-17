@@ -9193,6 +9193,10 @@ fn file_size_settings_keep_the_limit_and_claim_names_it() {
     let reminder = v["before_planning"].as_str().unwrap();
     assert!(reminder.contains("1500"), "{reminder}");
     assert!(reminder.contains("file-size:"), "{reminder}");
+    // Task-A03-dad249: the test-guardrail reminder follows, in the task language
+    // (this test machine's, so here Japanese), still at the end of the output.
+    assert!(reminder.contains("コードを書く前に"), "{reminder}");
+    assert!(reminder.contains("スキップ"), "{reminder}");
 
     let v = ok(&repo, &["file-size-settings", "--clear"]);
     assert_eq!(v["file_size"], Value::Null);
@@ -9212,6 +9216,56 @@ fn file_size_settings_keep_the_limit_and_claim_names_it() {
         guide.contains("alm ai-decided <id> \"file-size: "),
         "{guide}"
     );
+}
+
+/// Task-A03-dad249: after a claim, `alm` repeats the test-guardrail reminder in the task language
+/// the taskbag itself sets (`task_language`), for every language the app speaks. Each claim is a
+/// fresh taskbag, so a session holds one claim per repo.
+#[test]
+fn claim_reminder_follows_the_task_language() {
+    for (language, words) in [
+        (
+            "en",
+            [
+                "Before you write code",
+                "test guardrails",
+                "alm only reminds",
+            ],
+        ),
+        ("zh-CN", ["动手改代码之前", "测试护栏", "alm 只提醒"]),
+        (
+            "ja",
+            ["コードを書く前に", "テストの护栏", "alm は知らせるだけ"],
+        ),
+    ] {
+        let repo = filled();
+        ok(&repo, &["task-language", language]);
+        ok(&repo, &["ready", "A01-01"]);
+        let v = ok(
+            &repo,
+            &["--as", "s1", "claim", "A01-01", "--branch", "main"],
+        );
+        let reminder = v["before_planning"].as_str().unwrap();
+        for w in words {
+            assert!(reminder.contains(w), "{language}: {w}");
+        }
+        // The file-size reminder is still there, before the guardrail one.
+        assert!(reminder.contains("file-size:"), "{language}");
+        // The taskbag's language wins: the file-size reminder in no other language is there.
+        for other in ["zh-CN", "ja", "en"] {
+            if other != language {
+                let head = match other {
+                    "zh-CN" => "做计划之前",
+                    "ja" => "計画を立てる前に",
+                    _ => "Before you plan this task",
+                };
+                assert!(
+                    !reminder.contains(head),
+                    "{language}: {other} leaked into {reminder}"
+                );
+            }
+        }
+    }
 }
 
 /// Takeover (decision 0022 § 6 and § 7, Task-A01-sign613): a plain `alm claim` takes over a lost

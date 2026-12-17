@@ -165,6 +165,17 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    nothing was split, why>\"`, beginning with `file-size:` in every language; find them later by
    searching the taskbag for `file-size:`. alm only reminds: it measures no file and stops
    nothing.
+   **Before writing code: your own test guardrails** (Task-A03-dad249, approver 2026-12-17; `alm
+   claim` repeats it; development tasks that change code only — documentation, research or
+   planning tasks skip it). Set up tests that check the task for you before you change code: a
+   feature built from scratch, or a module without tests yet, gets the task's requirements, edge
+   cases and exceptions split into tests that run on their own, one by one (they may start red);
+   write them first, then run them until all green as your own check. A module that has tests
+   already: first run them to confirm the baseline, add tests for this change's new behaviour and
+   edge cases, then change the implementation. What cannot be tested by automation (pure visual
+   results, outside human steps) gets a reproducible check command or checklist written down
+   before the change. alm only reminds; it checks nothing and stops nothing, and never touches a
+   project's test files.
 3. As you prove each step, `alm label <id> \"<label>\"`, and keep its next dependency current
    with `alm needs`.
 4. Stopped: when a person (or an outside event) must act, `alm wait <id> --on \"<what>\"
