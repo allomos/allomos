@@ -811,6 +811,22 @@ pub(crate) enum Command {
         #[arg(long)]
         clear: bool,
     },
+    /// The project's size limits for `project-notes.md` (Task-A03-glider865): the notes are a
+    /// current-state snapshot, not a dated log; over a limit `alm next`, `alm handoff` and
+    /// `alm audit` say so as a fact and point to the trimming rules. 200 lines or 20000 bytes by
+    /// default. alm measures the file and reports; it trims nothing. Without options, show them.
+    #[command(name = "project-notes-settings")]
+    ProjectNotesSettings {
+        /// The line limit: a whole number of lines, at least 1.
+        #[arg(long, value_name = "LINES")]
+        limit_lines: Option<String>,
+        /// The byte limit: a whole number of bytes, at least 1.
+        #[arg(long, value_name = "BYTES")]
+        limit_bytes: Option<String>,
+        /// Back to the defaults (200 lines, 20000 bytes); the options then still apply.
+        #[arg(long)]
+        clear: bool,
+    },
     /// What an agent does with a task it has just added (Task-A00-wheat560): with
     /// --wait-for-approval on, a new task stays in backlog until the approver agrees (except in a
     /// goal run); off (the default), the agent makes it ready itself when nothing in it is the

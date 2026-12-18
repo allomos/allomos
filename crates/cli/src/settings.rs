@@ -130,6 +130,17 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
         Command::FileSizeSettings { limit, clear } => {
             file_size_settings(cli, cwd, limit.as_deref(), *clear)
         }
+        Command::ProjectNotesSettings {
+            limit_lines,
+            limit_bytes,
+            clear,
+        } => project_notes_settings(
+            cli,
+            cwd,
+            limit_lines.as_deref(),
+            limit_bytes.as_deref(),
+            *clear,
+        ),
         Command::NewTaskSettings { wait_for_approval } => {
             new_task_settings(cli, cwd, wait_for_approval.as_deref().map(|v| v == "on"))
         }
@@ -500,6 +511,69 @@ fn file_size_settings(
             "file_size": project.file_size,
             "limit_lines": applied,
             "default_limit_lines": file_size::DEFAULT_LIMIT,
+        }),
+        text,
+    );
+    done.issues = issues;
+    Ok(done)
+}
+
+/// `alm project-notes-settings` (Task-A03-glider865): show the project's size limits for
+/// `project-notes.md`, or change them. alm measures the file and says so as a fact when it is
+/// over; trimming is the agent's and the person's work.
+fn project_notes_settings(
+    cli: &Cli,
+    cwd: &Path,
+    limit_lines: Option<&str>,
+    limit_bytes: Option<&str>,
+    clear: bool,
+) -> Result<Done, Problem> {
+    use allomos_core::project_notes;
+    let root = locate(cli, cwd)?;
+    let changing = limit_lines.is_some() || limit_bytes.is_some() || clear;
+    let (project, issues, changed) = if changing {
+        let lock = Lock::acquire(&root, lock_wait())?;
+        let (bag, issues) = taskbag_of(&root, lock.load())?;
+        let project = project_notes::set_limits(&bag.project, limit_lines, limit_bytes, clear)?;
+        let changed = project != bag.project;
+        if changed {
+            save_project(
+                &lock,
+                cli.holder.as_deref(),
+                "project-notes-settings",
+                &bag.project,
+                &project,
+            )?;
+        }
+        (project, issues, changed)
+    } else {
+        let (bag, issues) = taskbag_of(&root, load(&root))?;
+        (bag.project, issues, false)
+    };
+    let lines = project_notes::limit_lines(&project);
+    let bytes = project_notes::limit_bytes(&project);
+    let set = project
+        .project_notes
+        .as_ref()
+        .map(|s| s.limit_lines.is_some() || s.limit_bytes.is_some())
+        .unwrap_or(false);
+    let mut text = String::new();
+    if changing && !changed {
+        text.push_str("Nothing changed: the limits already say that.\n");
+    }
+    text.push_str(&format!(
+        "Size limits for `project-notes.md`: {lines} lines / {bytes} bytes{} (`alm project-notes-settings --limit-lines N --limit-bytes N`; `--clear` goes back to the defaults).\n",
+        if set { "" } else { " (default)" },
+    ));
+    text.push_str("The notes are a current-state snapshot, not a dated log: one line per service or resource, changed in place. History lives in Git and the task records.\n");
+    let mut done = Done::new(
+        json!({
+            "taskbag": root,
+            "project_notes": project.project_notes,
+            "limit_lines": lines,
+            "limit_bytes": bytes,
+            "default_limit_lines": project_notes::DEFAULT_LIMIT_LINES,
+            "default_limit_bytes": project_notes::DEFAULT_LIMIT_BYTES,
         }),
         text,
     );

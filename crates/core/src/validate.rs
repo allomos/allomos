@@ -224,6 +224,23 @@ pub fn parse_project(file: &str, text: &str) -> Result<Project, Vec<Issue>> {
             },
         ));
     }
+    if let Some(n) = &project.project_notes {
+        for (field, is_zero) in [
+            ("limit_lines", n.limit_lines == Some(0)),
+            ("limit_bytes", n.limit_bytes == Some(0)),
+        ] {
+            if is_zero {
+                issues.push(Issue::new(
+                    file,
+                    Some(&format!("project_notes.{field}")),
+                    Problem::ProjectNotesLimitInvalid {
+                        field: format!("project_notes.{field}"),
+                        value: "0".to_string(),
+                    },
+                ));
+            }
+        }
+    }
     if let Some(value) = &project.task_language {
         if value != crate::model::TASK_LANGUAGE_UI && !crate::model::valid_language(value) {
             issues.push(Issue::new(
@@ -401,6 +418,9 @@ pub fn validate_taskbag(
     }
     if let Some(f) = &project.file_size {
         unknown_notes("project.json", "file_size.", &f.extra, &[], &mut issues);
+    }
+    if let Some(n) = &project.project_notes {
+        unknown_notes("project.json", "project_notes.", &n.extra, &[], &mut issues);
     }
     if let Some(n) = &project.new_tasks {
         unknown_notes("project.json", "new_tasks.", &n.extra, &[], &mut issues);

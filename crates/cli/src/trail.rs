@@ -14,8 +14,33 @@ use crate::{Cli, Command, Done, lock_wait};
 
 pub(crate) fn audit(root: &Path) -> Result<Done, Problem> {
     let facts = allomos_store::trail::audit(root);
-    let text = facts_text(&facts);
-    Ok(Done::new(json!({ "taskbag": root, "audit": facts }), text))
+    let mut text = facts_text(&facts);
+    // The project notes over the project's size limits (Task-A03-glider865): a fact beside the
+    // history's, since this is the command a person runs for a regular check.
+    let over = {
+        let notes = allomos_store::handoff::project_notes(root);
+        let (lines, bytes) = allomos_store::load(root)
+            .taskbag
+            .map(|b| {
+                (
+                    allomos_core::project_notes::limit_lines(&b.project),
+                    allomos_core::project_notes::limit_bytes(&b.project),
+                )
+            })
+            .unwrap_or((
+                allomos_core::project_notes::DEFAULT_LIMIT_LINES,
+                allomos_core::project_notes::DEFAULT_LIMIT_BYTES,
+            ));
+        allomos_store::handoff::over_limit_fact(&notes, lines, bytes)
+    };
+    if let Some(o) = &over {
+        text.push('\n');
+        text.push_str(&crate::notes_over_limit_line(o));
+    }
+    Ok(Done::new(
+        json!({ "taskbag": root, "audit": facts, "project_notes_over_limit": over }),
+        text,
+    ))
 }
 
 pub(crate) fn checkpoint(root: &Path, git_commit: Option<&str>) -> Result<Done, Problem> {

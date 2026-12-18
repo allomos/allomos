@@ -28,6 +28,7 @@ pub fn create_starter(root: &Path, name: &str) -> io::Result<PathBuf> {
         heartbeat: None,
         risk: None,
         file_size: None,
+        project_notes: None,
         new_tasks: None,
     };
     write_json(&root.join(PROJECT_FILE), &project)?;
@@ -198,6 +199,7 @@ pub fn init_with_labels(
         heartbeat: None,
         risk: None,
         file_size: None,
+        project_notes: None,
         new_tasks: None,
     };
     // Checked like any project file, so `init` never writes one that `load` refuses.

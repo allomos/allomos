@@ -3012,7 +3012,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v49)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v50)"), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
@@ -3029,7 +3029,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v49)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v50)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
@@ -3054,6 +3054,10 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
         "hosted resource or a remote repository",
         "learn a pitfall",
         "a credential moves",
+        "It is a current-state snapshot, never a dated log",
+        "history lives in Git and the task records, not here",
+        "needs no note change, or only its own line updated in place",
+        "`alm project-notes-settings`",
         "Change lines in place",
         "save and share that file with your version control tool yourself",
         "Personal details are kept out like credentials",
@@ -3159,6 +3163,79 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
             .unwrap()
             .contains("update `project-notes.md` too (this taskbag has none yet)")
     );
+}
+
+/// The size limits (Task-A03-glider865): `alm project-notes-settings` shows and changes them,
+/// and over them `alm next`, `alm handoff` and `alm audit` say so as a fact pointing to the
+/// trimming rules. alm measures and reports; it refuses nothing and trims nothing.
+#[test]
+fn project_notes_limits_are_shown_reminded_and_trimmed_by_the_agent() {
+    let repo = filled();
+    // The default, said as a default.
+    let v = ok(&repo, &["project-notes-settings"]);
+    assert_eq!(v["limit_lines"], 200);
+    assert_eq!(v["limit_bytes"], 20000);
+    assert_eq!(v["project_notes"], Value::Null);
+    let out = alm(&repo, &["project-notes-settings"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("200 lines / 20000 bytes (default)"), "{text}");
+    assert!(
+        text.contains("current-state snapshot, not a dated log"),
+        "{text}"
+    );
+
+    // A limit the project sets: kept, shown without the "(default)" mark.
+    ok(&repo, &["project-notes-settings", "--limit-lines", "300"]);
+    let v = ok(&repo, &["project-notes-settings"]);
+    assert_eq!(v["limit_lines"], 300);
+    assert_eq!(v["limit_bytes"], 20000);
+    assert_eq!(v["project_notes"]["limit_lines"], 300);
+    let out = alm(&repo, &["project-notes-settings"]);
+    assert!(
+        String::from_utf8(out.stdout)
+            .unwrap()
+            .contains("300 lines / 20000 bytes ")
+    );
+
+    // Anything but a whole number of at least 1 is refused.
+    let out = alm(&repo, &["project-notes-settings", "--limit-lines", "0"]);
+    assert_ne!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("project_notes_limit_invalid"));
+
+    // Over the limit: the fact in `alm next`, `alm handoff` and `alm audit`.
+    let notes_file = repo.join(".allomos/taskbag/project-notes.md");
+    let mut notes = String::from("# Project notes\n\n## Running\n\n- a service line\n");
+    for i in 0..400 {
+        notes.push_str(&format!("- dated entry {i}\n"));
+    }
+    fs::write(&notes_file, notes).unwrap();
+    let v = ok(&repo, &["next"]);
+    let over = &v["project_notes_over_limit"];
+    assert_eq!(over["lines_limit"], 300);
+    assert_eq!(over["lines"], 405);
+    assert_eq!(over["over_lines"], true);
+    assert_eq!(over["over_bytes"], false);
+    let out = alm(&repo, &["next"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("over the project's limits (300 lines, 20000 bytes"),
+        "{text}"
+    );
+    assert!(text.contains("Trim it"), "{text}");
+    let v = ok(
+        &repo,
+        &["handoff", "A01-01", "--as", "s/one", "--text", "n"],
+    );
+    assert_eq!(v["project_notes_over_limit"]["over_lines"], true);
+    let v = ok(&repo, &["audit"]);
+    assert_eq!(v["project_notes_over_limit"]["over_lines"], true);
+    let out = alm(&repo, &["audit"]);
+    assert!(String::from_utf8_lossy(&out.stdout).contains("over the project's limits"));
+
+    // Under the limit again (the project lifts its limit), the fact is gone.
+    ok(&repo, &["project-notes-settings", "--limit-lines", "500"]);
+    let v = ok(&repo, &["next"]);
+    assert_eq!(v["project_notes_over_limit"], Value::Null);
 }
 
 /// The project notes' path is printed full and tidy (Task-A03-32): from a worktree with a

@@ -6,7 +6,7 @@ Shared rules for every AI agent working for the approver, **will.w.hui**.
 - **`alm` tells; the agent checks:** never add a check to `alm` without the approver's approval; refusing invalid input is not such a check ([CODING_RULES § How `alm` behaves](docs/workflow/CODING_RULES.md#how-alm-behaves)).
 - **Dependencies:** do not upgrade dependencies incidentally; pin versions deliberately in the card that introduces them.
 
-## Tasks: Allomos (v49)
+## Tasks: Allomos (v50)
 
 If `alm` is not available on this computer, ignore this section: go on with the rest of this
 file and what the person asks, and do not stop over it, edit the taskbag files by hand, or
@@ -236,12 +236,19 @@ Shared rules: every AI agent on this project follows one set of shared rules, in
 
 Project notes: the taskbag's `project-notes.md` holds what every session must know whatever its
 task: what is running, pitfalls, where credentials live (never their values). Read it at the
-start (`alm next` shows its Running and Pitfalls). Unlike the other taskbag files, you edit it
-directly, and you keep it true while you work: update it when you start
-or stop a server or process, create or change a hosted resource or a remote repository, learn a
-pitfall that would change what the next session does, or a credential moves. Change lines in
-place and remove lines that are no longer true; then save and share that file with your version
-control tool yourself.
+start (`alm next` shows its Running and Pitfalls). It is a current-state snapshot, never a dated
+log: one line per service or resource, kept as the state now; history lives in Git and the task
+records, not here. Unlike the other taskbag files, you edit it directly, and you keep it true
+while you work: update it when you start or stop a server or process, create or change a hosted
+resource or a remote repository, learn a pitfall that would change what the next session does, or
+a credential moves. A change that only edits how a running service is built — nothing in the
+running list, its ports, configuration or rollback path changed, and no new pitfall — needs no
+note change, or only its own line updated in place. Change lines in place and remove lines that
+are no longer true; then save and share that file with your version control tool yourself. When
+it grows past the project's limits (`alm project-notes-settings`; 200 lines / 20 KB by default)
+`alm next`, `alm handoff` and `alm audit` say so as a fact: trim it by merging into current state
+by service or topic, dropping dated entries and duplicated detail, and keeping every still-valid
+Running line, Pitfall, credential location and live backup or rollback path.
 Credentials: never print or commit credentials, tokens, cookies or local environment files (keep
 `.env*` ignored). Personal details are kept out like credentials: never write a person's or an
 account's email address, account or user name, phone number, home address or local network address

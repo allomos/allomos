@@ -267,10 +267,16 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
 
 Rules:
 - Never edit the taskbag's files by hand, and never invent progress, verification or approvals.
-  One exception: keep `project-notes.md` true. Update it when you start or stop a server or process, create or change
-  a hosted resource or a remote repository, learn a pitfall that would change what the next
-  session does, or a credential moves; change lines in place, remove lines no longer true, and
-  save and share that file with your version control tool yourself.
+  One exception: keep `project-notes.md` true — a current-state snapshot, never a dated log.
+  Update it when you start or stop a server or process, create or change a hosted resource or a
+  remote repository, learn a pitfall that would change what the next session does, or a
+  credential moves; a change that only edits how a running service is built, with nothing in the
+  running list, ports, configuration or rollback path changed and no new pitfall, needs no note
+  change or only its own line updated in place. Change lines in place, remove lines no longer
+  true, and save and share that file with your version control tool yourself. Over the project's
+  limits (`alm project-notes-settings`), trim by service or topic into current state, dropping
+  dated entries and duplicated detail; keep every still-valid Running line, Pitfall, credential
+  location and live backup or rollback path.
 - Never print or commit credentials, tokens, cookies or local environment files (keep `.env*`
   ignored), and never write credentials or personal details (a person's or an account's email
   address, account or user name, phone number, home address, local network address) into the
