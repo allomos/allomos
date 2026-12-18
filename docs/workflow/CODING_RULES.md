@@ -71,7 +71,7 @@ Rust puts everything it builds in `target/`, one per checkout (the main checkout
 - **Development builds keep line numbers only.** The workspace `Cargo.toml` sets `[profile.dev] debug = "line-tables-only"`: crash reports and test failures still name the file and line, but the full information a debugger needs is not kept. When you really need a debugger (`lldb`), turn it on for that one build only, `CARGO_PROFILE_DEV_DEBUG=true cargo build`, and do not commit a change to the setting.
 - **One `target/` per checkout.** Do not set a shared `CARGO_TARGET_DIR`: parallel sessions would wait on each other's builds and keep rebuilding over each other's changes.
 - **No routine `cargo clean`.** It throws away work that the next build must redo. Run it only in your own worktree, and only when builds behave strangely after a Rust or Tauri upgrade, or when the disk is short of space.
-- **Remove a worktree when its card is merged.** This deletes its `target/` with it. `alm guide workflow` says when (step 2, Branches).
+- **Remove a worktree when its card is merged.** This deletes its `target/` with it. `alm guide workflow` says when (step 2, Branches). The working branch stays on `origin`: its commits are in the base already and leaving it has no side effect; the approver deletes remote branches when they want.
 - Build in your card's worktree: every task is worked in a worktree of its own, and the main checkout stays on the base branch (`alm claim` says which branch it starts from and merges into).
 
 ## How `alm` behaves

@@ -148,7 +148,10 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// 50: the project notes are a current-state snapshot, never a dated log; a change that only edits
 /// how a running service is built needs no note change, and every edit of the file carries a
 /// trimming check (merge into current state; keep every still-valid line) (Task-A03-glider865).
-pub const SECTION_VERSION: u32 = 50;
+/// 51: after a merge, only the worktree and the merged local branch are cleaned up; nothing asks
+/// to delete the working branch on `origin` — it stays, no side effect, the approver deletes it
+/// when they want (Task-A03-street722).
+pub const SECTION_VERSION: u32 = 51;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

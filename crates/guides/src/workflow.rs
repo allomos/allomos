@@ -140,8 +140,10 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    `git status -sb` shows no \"ahead\"), and never push to any other remote. End every code commit
    message with a line naming the agent (for example `Co-Authored-By: Claude …` or
    `Agent: codex/<session-name>`). Merge from the main checkout, where the base is checked out.
-   Once the task's branch is merged into its base, remove your own worktree and the merged branch;
-   never another session's.
+   Once the task's branch is merged into its base, remove your own worktree and the merged local
+   branch; never another session's. Nothing asks you to delete the working branch on the remote:
+   its commits are in the base already and leaving it has no side effect; the approver deletes it
+   when they want.
    **Tidy version control operations.** Run staging, committing, branch switching, merging,
    sharing to a remote, checking status and cleaning up a working copy one command at a time (in
    Git: `add`, `commit`, `switch`, `merge`, `push`, `status`, `worktree remove`, `branch -d` each

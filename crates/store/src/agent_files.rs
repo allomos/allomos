@@ -60,7 +60,9 @@ the project notes (below).
   (`origin` in Git), verify nothing is unpushed (in Git: `git status -sb` shows no \"ahead\"), and
   never push to any other remote. End every code commit message with a line naming the agent (for
   example `Co-Authored-By: Claude …` or `Agent: codex/<session-name>`). Merge from the main
-  checkout; once merged, remove your worktree and the merged branch.
+  checkout; once merged, remove your worktree and the merged local branch. Nothing asks you to
+  delete the working branch on `origin`: its commits are in the base already and leaving it has
+  no side effect; the approver deletes it when they want.
 - Run version control operations tidily, one command at a time (in Git: `add`, `commit`, `switch`,
   `merge`, `push`, `status`, `worktree remove`, `branch -d` each on its own — never chained with
   `&&`, `;`, `||` or pipes). Keep remote sharing (`push`) separate from local steps; inside a
