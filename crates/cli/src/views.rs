@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use crate::{
     Cli, Command, Done, approve, blocked_text, check_results, classify, decision_lines, effects,
     exceptions, finished_blockers_text, folders, heartbeat, indent, iteration_heading, links,
-    locate, notes_over_limit_line, reopen_lines, rules_line, stop_lines, task_json_in, task_line,
+    locate, notes_long_line, reopen_lines, rules_line, stop_lines, task_json_in, task_line,
     traces_text,
 };
 
@@ -506,15 +506,12 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             let notes = handoff::project_notes(&root);
             text.push('\n');
             text.push_str(&notes_lines(&notes));
-            // Over the project's size limits (Task-A03-glider865): the notes may have grown into
-            // a dated log. A fact; trimming is the agent's and the person's work.
-            let over = handoff::over_limit_fact(
-                &notes,
-                allomos_core::project_notes::limit_lines(&bag.project),
-                allomos_core::project_notes::limit_bytes(&bag.project),
-            );
-            if let Some(o) = &over {
-                text.push_str(&notes_over_limit_line(o));
+            // Past the safety-net line count (Task-A03-glider865): the notes may have grown into
+            // a dated log. A fact; the trimming check belongs to whoever touches the file, and
+            // trimming is the agent's and the person's work.
+            let long = notes.lines.filter(|n| *n > handoff::LONG_LINES);
+            if let Some(lines) = long {
+                text.push_str(&notes_long_line(lines));
             }
             let mut done = Done::new(
                 json!({
@@ -530,7 +527,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     "approval_withdrawn": withdrawn,
                     "handoff_rules": rules,
                     "project_notes": notes,
-                    "project_notes_over_limit": over,
+                    "project_notes_long": long.is_some(),
                     "cards_outside": outside,
                     "cards": if cards.is_empty() { Value::Null } else { json!(cards.trim_end()) },
                     "old_handoffs": old_handoffs,

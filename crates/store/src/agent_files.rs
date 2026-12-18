@@ -238,11 +238,13 @@ resource or a remote repository, learn a pitfall that would change what the next
 a credential moves. A change that only edits how a running service is built — nothing in the
 running list, its ports, configuration or rollback path changed, and no new pitfall — needs no
 note change, or only its own line updated in place. Change lines in place and remove lines that
-are no longer true; then save and share that file with your version control tool yourself. When
-it grows past the project's limits (`alm project-notes-settings`; 200 lines / 20 KB by default)
-`alm next`, `alm handoff` and `alm audit` say so as a fact: trim it by merging into current state
-by service or topic, dropping dated entries and duplicated detail, and keeping every still-valid
-Running line, Pitfall, credential location and live backup or rollback path.
+are no longer true; then save and share that file with your version control tool yourself.
+Touching the file carries a trimming check with it: every time you edit it, look over the whole
+file and merge it back into current state by service or topic — drop dated entries and
+duplicated detail history already keeps (Git and the tasks), and keep every still-valid Running
+line, Pitfall, credential location and live backup or rollback path. When nothing is dated or
+duplicated, the check finds nothing and the edit stands as you made it. (`alm next` also says so
+as a fact if the file has grown past 5000 lines; that is a safety net, not the check.)
 Credentials: never print or commit credentials, tokens, cookies or local environment files (keep
 `.env*` ignored). Personal details are kept out like credentials: never write a person's or an
 account's email address, account or user name, phone number, home address or local network address

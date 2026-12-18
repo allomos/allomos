@@ -146,9 +146,8 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// the worktree (Task-A01-axe456).
 /// 49: remove the instructions and prompts to report quota (Task-A03-body803).
 /// 50: the project notes are a current-state snapshot, never a dated log; a change that only edits
-/// how a running service is built needs no note change, and the trimming rules say what to keep
-/// when the file grows past the project's limits (`alm project-notes-settings`)
-/// (Task-A03-glider865).
+/// how a running service is built needs no note change, and every edit of the file carries a
+/// trimming check (merge into current state; keep every still-valid line) (Task-A03-glider865).
 pub const SECTION_VERSION: u32 = 50;
 
 /// The taskbag's format compared with this Allomos's.

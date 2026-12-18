@@ -11,11 +11,12 @@ about the project's tasks.
   task (what is running, pitfalls, where the code and the taskbag are kept online, where
   credentials live, never their values; no personal details such as email addresses or account
   names, only placeholders). A current-state snapshot, never a dated log: one line per service or
-  resource, changed in place; history lives in Git and the task records. When it grows past the
-  project's limits (`alm project-notes-settings`) `alm next`, `alm handoff` and `alm audit` say so
-  as a fact; trim by merging into current state, dropping dated entries, keeping every still-valid
-  Running line, Pitfall, credential location and rollback path. Edited directly and kept true
-  while the project is built; `alm next` shows its Running, Pitfalls and Repositories.
+  resource, changed in place; history lives in Git and the task records. Every edit of the file
+  carries a trimming check: look over the whole file, merge into current state, drop dated entries
+  and duplicated detail, keep every still-valid Running line, Pitfall, credential location and
+  rollback path (`alm next` also says so as a fact past 5000 lines; a safety net only). Edited
+  directly and kept true while the project is built; `alm next` shows its Running, Pitfalls and
+  Repositories.
 - **Project folder**: the folder with the project's code and its AGENTS.md / CLAUDE.md. Usually
   the folder holding `.allomos/`; `project_folder` in the taskbag's project.json records it.
 - **Task**: one observable outcome: what a person or agent can do when it is done. It has an
@@ -262,10 +263,6 @@ Work a task:
   for source files (1000 by default, tests not counted): a file over it may only get shorter,
   which the project's own tests check (`alm guide file-size`). alm keeps the number; it measures
   no file.
-- `alm project-notes-settings [--limit-lines <N>] [--limit-bytes <N>] [--clear]` shows or changes
-  the project's size limits for `project-notes.md` (200 lines / 20000 bytes by default). Over
-  them, `alm next`, `alm handoff` and `alm audit` say so as a Fact and point to the trimming
-  rules; alm measures and reports, it refuses nothing and trims nothing.
 - After `claim`, `session`, `label`, `wait`, `block`, `release`, `handoff` and `done`, `alm` lists
   as Fact lines what the task is missing (`--json`: `missing`, each with `code`, `fact` and `fix`):
   session details the app needs to reopen the session, the working branch of a task that was
@@ -464,8 +461,8 @@ Handoffs (what a session leaves in each task so whoever continues does not start
   that must not run twice (an outside effect) under its description's **Evidence**; its history
   records who handed it off. Several tasks: once for each. It reminds you to update
   `project-notes.md` if what is running or a pitfall changed — in place, one line, not a new
-  dated entry — and says so as a Fact when the file is over the project's limits
-  (`alm project-notes-settings`). `alm next` and `alm show <id>` show
+  dated entry, and with the trimming check the rules ask of every edit of that file. `alm next`
+  and `alm show <id>` show
   the note. There are no handoff files: old ones in the taskbag's `handoffs/` folder mean the
   taskbag needs updating (`alm next` says so; **Update the taskbag…** or `alm move-in`).
 

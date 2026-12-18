@@ -30,7 +30,6 @@ mod model;
 pub mod new_tasks;
 pub mod ops;
 mod problem;
-pub mod project_notes;
 pub mod queue;
 pub mod reopen;
 pub mod request;

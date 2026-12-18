@@ -15,8 +15,8 @@ use allomos_store::{
 use serde_json::json;
 
 use crate::{
-    Cli, Command, Done, confirm, confirm_project, locate, lock_wait, notes_over_limit_line,
-    notes_reminder, task_json, task_line,
+    Cli, Command, Done, confirm, confirm_project, locate, lock_wait, notes_reminder, task_json,
+    task_line,
 };
 
 /// Runs the commands this module holds; `execute` in `lib.rs` sends only those here.
@@ -179,23 +179,8 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 ops::hand_off(bag, id, me, &note, evidence.as_deref(), day).map(|o| (o, "handoff"))
             })?;
             let notes = handoff::project_notes(&root);
-            // Over the project's size limits (Task-A03-glider865): said here too, since this is
-            // when the notes are usually updated.
-            let limits = load(&root)
-                .taskbag
-                .map(|b| {
-                    (
-                        allomos_core::project_notes::limit_lines(&b.project),
-                        allomos_core::project_notes::limit_bytes(&b.project),
-                    )
-                })
-                .unwrap_or((
-                    allomos_core::project_notes::DEFAULT_LIMIT_LINES,
-                    allomos_core::project_notes::DEFAULT_LIMIT_BYTES,
-                ));
-            let over = handoff::over_limit_fact(&notes, limits.0, limits.1);
             let text = format!(
-                "{}\nHanded off: its handoff note is set{}; `alm show {}` shows it.\n{}{}",
+                "{}\nHanded off: its handoff note is set{}; `alm show {}` shows it.\n{}",
                 task_line(&changed.task),
                 if evidence.is_some() {
                     " and the evidence is under its description's Evidence"
@@ -203,15 +188,13 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     ""
                 },
                 changed.task.id,
-                notes_reminder(&notes),
-                over.as_ref().map(notes_over_limit_line).unwrap_or_default()
+                notes_reminder(&notes)
             );
             let mut done = Done::new(
                 json!({
                     "taskbag": root,
                     "task": task_json(&changed.task),
                     "project_notes": notes,
-                    "project_notes_over_limit": over,
                 }),
                 text,
             );

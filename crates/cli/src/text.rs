@@ -106,28 +106,18 @@ pub(crate) fn notes_reminder(n: &handoff::ProjectNotes) -> String {
     )
 }
 
-/// The fact `alm next`, `alm handoff` and `alm audit` tell when `project-notes.md` is over the
-/// project's size limits (Task-A03-glider865): the notes are a current-state snapshot, not a
-/// dated log. A fact, not a verdict: you check and trim.
-pub(crate) fn notes_over_limit_line(o: &handoff::NotesOverLimit) -> String {
-    let what = match (o.over_lines, o.over_bytes) {
-        (true, true) => format!("{} lines and {} bytes", o.lines, o.bytes),
-        (true, false) => format!("{} lines", o.lines),
-        (false, true) => format!("{} bytes", o.bytes),
-        (false, false) => return String::new(),
-    };
+/// The fact `alm next` tells when `project-notes.md` has grown past [`handoff::LONG_LINES`]
+/// (Task-A03-glider865): the notes are a current-state snapshot, not a dated log, so a file this
+/// long may have become one. A safety net only: the shared rules put the trimming check on
+/// whoever touches the file. A fact, not a verdict: you check and trim; `alm` trims nothing.
+pub(crate) fn notes_long_line(lines: usize) -> String {
     format!(
-        "Fact: `{}` is {what}, over the project's limits ({} lines, {} bytes; `alm \
-         project-notes-settings`). The notes are a current-state snapshot, not a dated log: they \
-         may have grown into one. Trim it — keep what runs now, the pitfalls a next session would \
-         hit and where credentials live, merged by service or topic into current state, and drop \
-         dated entries history already keeps (Git and the tasks); keep any live backup or rollback \
-         path and every still-valid pitfall. A change that only edits how a running service is \
-         built, with nothing in the running list, ports, configuration or rollback path changed \
-         and no new pitfall, needs no note change, or only its own line updated in place.\n",
+        "Fact: `{}` has {lines} lines. The notes are a current-state snapshot, not a dated log, \
+         so this file may have grown into one. Check it and trim: keep what runs now, the \
+         pitfalls a next session would hit and where credentials live, merged by service or \
+         topic into current state, and drop dated entries history already keeps (Git and the \
+         tasks); keep any live backup or rollback path and every still-valid pitfall.\n",
         handoff::NOTES_FILE,
-        o.lines_limit,
-        o.bytes_limit
     )
 }
 

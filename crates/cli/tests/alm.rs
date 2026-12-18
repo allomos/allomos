@@ -3057,7 +3057,9 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
         "It is a current-state snapshot, never a dated log",
         "history lives in Git and the task records, not here",
         "needs no note change, or only its own line updated in place",
-        "`alm project-notes-settings`",
+        "Touching the file carries a trimming check with it",
+        "keep every still-valid Running line, Pitfall, credential location and live backup or rollback path",
+        "grown past 5000 lines; that is a safety net, not the check",
         "Change lines in place",
         "save and share that file with your version control tool yourself",
         "Personal details are kept out like credentials",
@@ -3165,77 +3167,58 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
     );
 }
 
-/// The size limits (Task-A03-glider865): `alm project-notes-settings` shows and changes them,
-/// and over them `alm next`, `alm handoff` and `alm audit` say so as a fact pointing to the
-/// trimming rules. alm measures and reports; it refuses nothing and trims nothing.
+/// The safety net (Task-A03-glider865): the shared rules put the trimming check on whoever
+/// touches `project-notes.md`; `alm` only says so as a fact past a fixed 5000 lines. It
+/// measures and reports; it refuses nothing and trims nothing.
 #[test]
-fn project_notes_limits_are_shown_reminded_and_trimmed_by_the_agent() {
+fn project_notes_past_the_safety_net_lines_are_a_fact_in_next() {
     let repo = filled();
-    // The default, said as a default.
-    let v = ok(&repo, &["project-notes-settings"]);
-    assert_eq!(v["limit_lines"], 200);
-    assert_eq!(v["limit_bytes"], 20000);
-    assert_eq!(v["project_notes"], Value::Null);
-    let out = alm(&repo, &["project-notes-settings"]);
-    let text = String::from_utf8(out.stdout).unwrap();
-    assert!(text.contains("200 lines / 20000 bytes (default)"), "{text}");
-    assert!(
-        text.contains("current-state snapshot, not a dated log"),
-        "{text}"
-    );
-
-    // A limit the project sets: kept, shown without the "(default)" mark.
-    ok(&repo, &["project-notes-settings", "--limit-lines", "300"]);
-    let v = ok(&repo, &["project-notes-settings"]);
-    assert_eq!(v["limit_lines"], 300);
-    assert_eq!(v["limit_bytes"], 20000);
-    assert_eq!(v["project_notes"]["limit_lines"], 300);
-    let out = alm(&repo, &["project-notes-settings"]);
-    assert!(
-        String::from_utf8(out.stdout)
-            .unwrap()
-            .contains("300 lines / 20000 bytes ")
-    );
-
-    // Anything but a whole number of at least 1 is refused.
-    let out = alm(&repo, &["project-notes-settings", "--limit-lines", "0"]);
-    assert_ne!(out.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("project_notes_limit_invalid"));
-
-    // Over the limit: the fact in `alm next`, `alm handoff` and `alm audit`.
     let notes_file = repo.join(".allomos/taskbag/project-notes.md");
+    // Under the line count: no fact, and the JSON says so.
+    fs::write(
+        &notes_file,
+        "# Project notes\n\n## Running\n\n- a service line\n",
+    )
+    .unwrap();
+    let v = ok(&repo, &["next"]);
+    assert_eq!(v["project_notes"]["lines"], 5);
+    assert_eq!(v["project_notes_long"], false);
+    let out = alm(&repo, &["next"]);
+    assert!(
+        !String::from_utf8_lossy(&out.stdout).contains("may have grown into one"),
+        "no fact under the line count"
+    );
+
+    // Past 5000 lines: the fact in `alm next` with the trimming guidance.
     let mut notes = String::from("# Project notes\n\n## Running\n\n- a service line\n");
-    for i in 0..400 {
+    for i in 0..5001 {
         notes.push_str(&format!("- dated entry {i}\n"));
     }
     fs::write(&notes_file, notes).unwrap();
     let v = ok(&repo, &["next"]);
-    let over = &v["project_notes_over_limit"];
-    assert_eq!(over["lines_limit"], 300);
-    assert_eq!(over["lines"], 405);
-    assert_eq!(over["over_lines"], true);
-    assert_eq!(over["over_bytes"], false);
+    assert_eq!(v["project_notes_long"], true);
     let out = alm(&repo, &["next"]);
     let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("has 5006 lines"), "{text}");
     assert!(
-        text.contains("over the project's limits (300 lines, 20000 bytes"),
+        text.contains("current-state snapshot, not a dated log"),
         "{text}"
     );
-    assert!(text.contains("Trim it"), "{text}");
+    assert!(text.contains("Check it and trim"), "{text}");
+
+    // Nothing else changed: `alm handoff` and `alm audit` stay as they were (the check is the
+    // rules', not the commands').
+    ok(&repo, &["--as", "s/one", "claim", "A01-01"]);
     let v = ok(
         &repo,
         &["handoff", "A01-01", "--as", "s/one", "--text", "n"],
     );
-    assert_eq!(v["project_notes_over_limit"]["over_lines"], true);
-    let v = ok(&repo, &["audit"]);
-    assert_eq!(v["project_notes_over_limit"]["over_lines"], true);
+    assert!(v.get("project_notes_over_limit").is_none());
     let out = alm(&repo, &["audit"]);
-    assert!(String::from_utf8_lossy(&out.stdout).contains("over the project's limits"));
-
-    // Under the limit again (the project lifts its limit), the fact is gone.
-    ok(&repo, &["project-notes-settings", "--limit-lines", "500"]);
-    let v = ok(&repo, &["next"]);
-    assert_eq!(v["project_notes_over_limit"], Value::Null);
+    assert!(
+        !String::from_utf8_lossy(&out.stdout).contains("may have grown into one"),
+        "audit is unchanged"
+    );
 }
 
 /// The project notes' path is printed full and tidy (Task-A03-32): from a worktree with a

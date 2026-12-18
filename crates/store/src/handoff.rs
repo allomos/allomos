@@ -78,8 +78,6 @@ pub struct ProjectNotes {
     pub repositories: Option<Vec<String>>,
     /// How many lines the file has (Task-A03-glider865); `None` when there is no file.
     pub lines: Option<usize>,
-    /// How many bytes the file has; `None` when there is no file.
-    pub bytes: Option<u64>,
 }
 
 /// The taskbag's project notes, as far as they can be read.
@@ -108,45 +106,14 @@ pub fn project_notes(root: &Path) -> ProjectNotes {
             .and_then(|t| notes_section(t, "repositories"))
             .map(|s| list_items(&s)),
         lines: text.as_ref().map(|t| t.lines().count()),
-        bytes: text.as_ref().map(|t| t.len() as u64),
     }
 }
 
-/// The fact `alm` tells when `project-notes.md` is over the project's size limits (Task-A03-
-/// glider865, approver 2026-12-18): the notes are meant to be a current-state snapshot, not a
-/// dated log; grown past a limit the file may have become one. `alm` measures and says; it trims
-/// nothing. `None` when the file is within both limits or there is no file. `lines_limit` and
-/// `bytes_limit` are the numbers that apply (`allomos_core::project_notes`).
-pub fn over_limit_fact(
-    n: &ProjectNotes,
-    lines_limit: u32,
-    bytes_limit: u64,
-) -> Option<NotesOverLimit> {
-    let lines = n.lines?;
-    let bytes = n.bytes?;
-    let over_lines = lines > lines_limit as usize;
-    let over_bytes = bytes > bytes_limit;
-    (over_lines || over_bytes).then_some(NotesOverLimit {
-        lines,
-        bytes,
-        lines_limit,
-        bytes_limit,
-        over_lines,
-        over_bytes,
-    })
-}
-
-/// What `alm next`, `alm handoff` and `alm audit` say when the notes are over the limits: the
-/// numbers as measured and as applied.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct NotesOverLimit {
-    pub lines: usize,
-    pub bytes: u64,
-    pub lines_limit: u32,
-    pub bytes_limit: u64,
-    pub over_lines: bool,
-    pub over_bytes: bool,
-}
+/// The line count `alm next` compares with [`LONG_LINES`] (Task-A03-glider865, approver
+/// 2026-12-18): a safety net only. The notes are a current-state snapshot, not a dated log, and
+/// the shared rules put the check on whoever touches the file; a file this long has almost
+/// certainly grown into a log. `alm` measures and says; it trims nothing.
+pub const LONG_LINES: usize = 5000;
 
 /// The entries under the project notes' `## Agents set up` section (Task-A03-24): each list item
 /// (`- ` or `* `) as written, without its marker; empty when the file or the section is missing.

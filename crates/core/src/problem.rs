@@ -264,9 +264,6 @@ problems! {
     /// `alm file-size-settings --limit` with something that is not a whole number of lines, at
     /// least 1 (Task-A03-dapper008).
     FileSizeLimitInvalid { value } => "file_size_limit_invalid", "\"{value}\" is not a line limit. Write a whole number of lines, at least 1, such as 1000.";
-    /// `alm project-notes-settings` with a limit that is not a whole number, at least 1
-    /// (Task-A03-glider865).
-    ProjectNotesLimitInvalid { field, value } => "project_notes_limit_invalid", "\"{value}\" is not a valid limit for {field}. Write a whole number, at least 1.";
     /// `alm beat --busy` with a length not written as one (Task-A01-nurse164).
     BusyInvalid { value } => "busy_invalid", "\"{value}\" is not a length of time. Write it like 45m, 2h or 1h30m (0m ends a busy window).";
     /// The one-time number of a change (`--request-id`, Task-A01-58) was used before for a
