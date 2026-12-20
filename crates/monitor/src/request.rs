@@ -23,26 +23,6 @@ pub fn session_agent(agent: &str) -> &'static str {
     }
 }
 
-/// How a terminal Claude Code session reads its quota (Task-A03-folk351): `claude -p /usage`.
-/// Empty for the other agents. The paragraph ends with a blank line.
-fn usage_paragraph(agent: &str, language: &str) -> String {
-    if crate::accounts::base_agent(agent) != "claude_cli" {
-        return String::new();
-    }
-    let text = match lang(language) {
-        "zh-CN" => {
-            r#"配额：这个终端会话没有 get_usage。AGENTS.md 或 alm 要你报告配额时，运行 claude -p /usage（Claude Code 自己回答，不问模型），按它的两行报告：“Current session” 用 alm quota --agent claude-code --left <100 减已用的百分数> --resets <它的重置时间，本地时间，例如 2026-11-09T11:20> --window 5h；“Current week” 一样，用 --window week。"#
-        }
-        "ja" => {
-            r#"クォータ：このターミナルのセッションには get_usage がありません。AGENTS.md や alm がクォータの報告を求めたら、claude -p /usage を実行し（Claude Code が自分で答え、モデルには聞きません）、その 2 行を報告してください：「Current session」は alm quota --agent claude-code --left <100 から使用済みの割合を引いた数> --resets <そのリセット時刻、ローカル時刻、例 2026-11-09T11:20> --window 5h、「Current week」は同じように --window week で。"#
-        }
-        _ => {
-            r#"Quota: this terminal session has no get_usage. When AGENTS.md or alm asks for your quota, run claude -p /usage (Claude Code answers it itself, without the model) and report its two lines: "Current session" with alm quota --agent claude-code --left <100 minus the percent used> --resets <its reset time, local, e.g. 2026-11-09T11:20> --window 5h, and "Current week" the same way with --window week."#
-        }
-    };
-    format!("{text}\n\n")
-}
-
 /// Keep the user's usual quiet-mode instructions, while teaching only monitored Antigravity
 /// sessions the exact standalone push form accepted by their temporary allow rule.
 fn with_antigravity_push_rule(mode: String, agent: &str, quiet: bool, language: &str) -> String {
@@ -101,7 +81,7 @@ pub fn run_mode_paragraph(
         "zh-CN" => {
             if quiet {
                 format!(
-                    r#"运行模式：安静模式（{by}）。不要停下来等人：常规选择和用户看到的用词、样子都自己决定，做好、合入，并用 alm ai-decided 记下（能截图就附上），批准者在发布前审。只有数据格式、删掉东西、权限和安全、费用、对外影响、改变计划或其他任务的事才是真正的问题：带上你的提案，用 alm wait {id} --on "<问题> 提案：<你的提案>" 搁置，然后结束这个会话；不依赖回答、已做完测完的工作先合入。工作都做完了、只剩人的亲手检查时，用 alm done {id} --without-human-check 收尾（还有问题就用 alm ai-decided 记下，不再搁置）。"#,
+                    r#"运行模式：安静模式（{by}）。不要停下来等人：常规选择和用户看到的用词、样子都自己决定，做好、合入，并用 alm ai-decided 记下（能截图就附上），批准者在发布前审。下面这些都是常规事，不是问题：提交代码、推送工作分支、分享任务袋（照 alm 打印的命令逐条运行）、心跳、交接说明、进度标签、用词、样式和布局——不要为它们向批准者征求同意，也不要为此停下来提问。只有数据格式、删掉东西、权限和安全、费用、对外影响、改变计划或其他任务的事才是真正的问题；alm wait（以及收尾时的 wrap_up 提问）只留给这些真正问题：带上你的提案，用 alm wait {id} --on "<问题> 提案：<你的提案>" 搁置，然后结束这个会话；不依赖回答、已做完测完的工作先合入。工作都做完了、只剩人的亲手检查时，用 alm done {id} --without-human-check 收尾（还有问题就用 alm ai-decided 记下，不再搁置）。"#,
                     id = id,
                     by = by
                 )
@@ -112,7 +92,7 @@ pub fn run_mode_paragraph(
         "ja" => {
             if quiet {
                 format!(
-                    r#"実行モード：静かなモード（{by}）。人を待って止まらないでください：いつもの選択も、利用者が目にする言葉や見た目も自分で決め、作ってマージし、alm ai-decided で記録してください（撮れるならスクリーンショット付き）。承認者はリリース前に見直します。本当の質問は、データの形式、何かの削除、権限とセキュリティ、費用、外部への影響、計画や他のタスクの変更だけです：あなたの案を添えて alm wait {id} --on "<質問> 案：<あなたの案>" で保留にし、このセッションを終えてください。答えによらない、作業済みでテスト済みの部分は先にマージします。作業がすべて終わり、人の手による確認だけが残ったら alm done {id} --without-human-check で終えてください（質問が残っていれば保留にせず alm ai-decided で記録します）。"#,
+                    r#"実行モード：静かなモード（{by}）。人を待って止まらないでください：いつもの選択も、利用者が目にする言葉や見た目も自分で決め、作ってマージし、alm ai-decided で記録してください（撮れるならスクリーンショット付き）。承認者はリリース前に見直します。以下はいつもどりの業務で、質問ではありません：コードのコミット、作業ブランチへの push、タスクバッグの共有（alm が表示するコマンドを 1 つずつ実行）、ハートビート、引き継ぎメモ、進みのラベル、言葉、見た目とレイアウト。これについて承認者に同意を求めたり、止まって聞いてたりしないでください。本当の質問は、データの形式、何かの削除、権限とセキュリティ、費用、外部への影響、計画や他のタスクの変更だけです。alm wait（と終わりの wrap_up の質問）は本当の質問だけに使ってください：あなたの案を添えて alm wait {id} --on "<質問> 案：<あなたの案>" で保留にし、このセッションを終えてください。答えによらない、作業済みでテスト済みの部分は先にマージします。作業がすべて終わり、人の手による確認だけが残ったら alm done {id} --without-human-check で終えてください（質問が残っていれば保留にせず alm ai-decided で記録します）。"#,
                     id = id,
                     by = by
                 )
@@ -125,7 +105,7 @@ pub fn run_mode_paragraph(
         _ => {
             if quiet {
                 format!(
-                    r#"Run mode: quiet ({by}). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
+                    r#"Run mode: quiet ({by}). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. These are routine, not questions: committing code, pushing the working branch, sharing the taskbag (running each command alm prints), heartbeats, handoff notes, progress labels, wording, style and layout — never ask the approver's agreement for them, and never stop to ask about them. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions, and alm wait (and the wrap_up question when wrapping up) is only for those: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
                     id = id,
                     by = by
                 )
@@ -205,8 +185,8 @@ pub fn monitor_request(
 ) -> String {
     let tb = format!("--taskbag \"{taskbag}\"");
     let sa = session_agent(agent);
-    let usage = format!(
-        "{}{}{}",
+    let task_context = format!(
+        "{}{}",
         if reopened {
             reopened_paragraph(id, language)
         } else {
@@ -214,8 +194,7 @@ pub fn monitor_request(
         },
         takeover
             .map(|t| takeover_paragraph(t, language))
-            .unwrap_or_default(),
-        usage_paragraph(agent, language)
+            .unwrap_or_default()
     );
     let branch = takeover.and_then(|t| t.branch.as_deref());
     match lang(language) {
@@ -227,7 +206,7 @@ pub fn monitor_request(
 
 {mode}
 
-{usage}1. 阅读：alm show {id}（它的说明和最新的交接）。
+{task_context}1. 阅读：alm show {id}（它的说明和最新的交接）。
 2. 按 AGENTS.md 的说法认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。
 3. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
 4. 做事期间按项目的心跳间隔（默认每 10 分钟，见 alm heartbeat-settings）发一次心跳：alm beat {id} --as <你的会话名> --doing "<正在做什么>"，把心跳提交推送到任务袋，并按提示把进行中的工作（WIP）提交推送到工作分支（推送用 git push origin refs/heads/<分支名>）；长时间步骤开始前用 alm beat {id} --as <你的会话名> --busy <时长> 声明。
@@ -239,8 +218,7 @@ pub fn monitor_request(
                 sa = sa,
                 sid = sid,
                 tb = tb,
-                title = title,
-                usage = usage
+                title = title
             )
         }
         "ja" => {
@@ -251,7 +229,7 @@ pub fn monitor_request(
 
 {mode}
 
-{usage}1. 読む：alm show {id}（説明と最新の引き継ぎ）。
+{task_context}1. 読む：alm show {id}（説明と最新の引き継ぎ）。
 2. AGENTS.md のとおりに、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。
 3. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
 4. 作業中はプロジェクトのハートビート間隔（既定は 10 分ごと、alm heartbeat-settings を参照）で alm beat {id} --as <あなたのセッション名> --doing "<作業内容>" を送り、タスクバッグにコミット・プッシュして、案内に従い進行中の作業（WIP）も作業ブランチへプッシュしてください（push は git push origin refs/heads/<ブランチ名> で）。長い手順の前には alm beat {id} --as <あなたのセッション名> --busy <時間> で知らせてください。
@@ -263,27 +241,18 @@ pub fn monitor_request(
                 sa = sa,
                 sid = sid,
                 tb = tb,
-                title = title,
-                usage = usage
+                title = title
             )
         }
         _ => {
             let sid = session_id.unwrap_or("<your session's ID>");
-            let mode = if quiet {
-                format!(
-                    r#"Run mode: quiet (chosen by the person who started the monitoring). Never wait for the person: decide routine choices yourself, and the wording and look users see too: build them, merge them and record them with alm ai-decided (with a screenshot when you can take one); the approver reviews them before release. Only data formats, removing things, permissions and security, cost, outside effects and changes to the plan or another task are real questions: park one with your proposal, alm wait {id} --on "<the question> Proposal: <yours>", then end this session; merge first the work that is done and tested and does not depend on the answer. When all the work is done and only a person's hands-on check is left, finish with alm done {id} --without-human-check (record any question left with alm ai-decided instead of parking it)."#,
-                    id = id
-                )
-            } else {
-                r#"Run mode: normal (chosen by the person who started the monitoring). Ask the person as usual when you need them."#.to_string()
-            };
-            let mode = with_antigravity_push_rule(mode, agent, quiet, language);
+            let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"Work on task {id} ("{title}") in this project's taskbag. Allomos is monitoring ready tasks and opened this session for this one task. Run every alm command with {tb}.
 
 {mode}
 
-{usage}1. Read it: alm show {id} (its description and latest handoff note).
+{task_context}1. Read it: alm show {id} (its description and latest handoff note).
 2. Claim it as AGENTS.md says, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim.
 3. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 4. While working, send a heartbeat at least every project heartbeat interval (10 min by default; see alm heartbeat-settings): run alm beat {id} --as <your session name> --doing "<what you are doing>", commit and push the heartbeat to the taskbag, and push work in progress (WIP) to the working branch as prompted (push with git push origin refs/heads/<branch>); declare long steps ahead of time with alm beat {id} --as <your session name> --busy <length>.
@@ -295,8 +264,7 @@ pub fn monitor_request(
                 sa = sa,
                 sid = sid,
                 tb = tb,
-                title = title,
-                usage = usage
+                title = title
             )
         }
     }
@@ -513,7 +481,8 @@ mod tests {
             en.contains("--session-agent claude-code --session-id ab-12 --session-kind terminal")
         );
         assert!(en.contains("Run mode: quiet"));
-        assert!(en.contains("Quota: this terminal session has no get_usage."));
+        assert!(!en.contains("get_usage"));
+        assert!(!en.contains("alm quota"));
         let zh = monitor_request(
             "A01-1",
             "做",
@@ -675,6 +644,78 @@ mod tests {
                     .contains("standalone ordinary push")
             );
         }
+    }
+
+    /// Task-A03-cheek926: the quiet paragraph names the routine things it never asks about, and
+    /// keeps alm wait / wrap_up for the real questions only; the English monitoring request embeds
+    /// the same updated paragraph.
+    #[test]
+    fn the_quiet_paragraph_names_what_never_asks() {
+        for language in ["en", "zh-CN", "ja"] {
+            let quiet =
+                run_mode_paragraph("A01-1", "codex_cli", true, ChosenBy::Monitoring, language);
+            match language {
+                "zh-CN" => {
+                    assert!(
+                        quiet.contains("提交代码、推送工作分支、分享任务袋"),
+                        "{language}"
+                    );
+                    assert!(
+                        quiet.contains("心跳、交接说明、进度标签、用词、样式和布局"),
+                        "{language}"
+                    );
+                    assert!(quiet.contains("不是问题"), "{language}");
+                    assert!(quiet.contains("wrap_up"), "{language}");
+                }
+                "ja" => {
+                    assert!(quiet.contains("コードのコミット"), "{language}");
+                    assert!(
+                        quiet.contains("引き継ぎメモ、進みのラベル、言葉、見た目とレイアウト"),
+                        "{language}"
+                    );
+                    assert!(quiet.contains("wrap_up"), "{language}");
+                }
+                _ => {
+                    assert!(
+                        quiet.contains("committing code, pushing the working branch"),
+                        "{language}"
+                    );
+                    assert!(
+                        quiet.contains("handoff notes, progress labels, wording, style and layout"),
+                        "{language}"
+                    );
+                    assert!(quiet.contains("wrap_up"), "{language}");
+                }
+            }
+            // Normal mode says nothing about the list.
+            let normal =
+                run_mode_paragraph("A01-1", "codex_cli", false, ChosenBy::Monitoring, language);
+            assert!(!normal.contains("wrap_up"), "{language}");
+        }
+        let mon = monitor_request(
+            "A01-1",
+            "x",
+            "tb",
+            "en",
+            "claude_cli",
+            None,
+            true,
+            None,
+            false,
+        );
+        assert!(mon.contains("committing code, pushing the working branch"));
+        let mon_zh = monitor_request(
+            "A01-1",
+            "x",
+            "tb",
+            "zh-CN",
+            "claude_cli",
+            None,
+            true,
+            None,
+            false,
+        );
+        assert!(mon_zh.contains("提交代码、推送工作分支、分享任务袋"));
     }
 
     #[test]

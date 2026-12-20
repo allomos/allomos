@@ -135,17 +135,32 @@ pub fn claude_trusted_dirs(dirs: &[PathBuf], state_json: Option<&str>) -> Vec<Pa
         .collect()
 }
 
+/// Claude Code permanently trusts a folder on itself or on an ancestor **within the same git
+/// repository**: trust never crosses a repository boundary, so a folder that is its own git
+/// repository (the taskbag inside a trusted project, for example) asks for trust on its own even
+/// when the project around it is trusted (Task-A03-coach646).
 fn is_trusted_dir(dir: &Path, trusted: &HashSet<String>) -> bool {
-    let has_trusted_ancestor = |p: &Path| {
-        p.ancestors()
-            .any(|anc| trusted.contains(&normalize_trust_key(anc)))
-    };
-    if has_trusted_ancestor(dir) {
+    if trusted_within(dir, trusted) {
         return true;
     }
     std::fs::canonicalize(dir)
         .ok()
-        .is_some_and(|canon| has_trusted_ancestor(&canon))
+        .is_some_and(|canon| trusted_within(&canon, trusted))
+}
+
+/// Looks at `dir` and its ancestors, stopping at the first git repository root (a `.git` entry,
+/// directory or worktree file): trust recorded above that root belongs to another repository and
+/// does not reach `dir`.
+fn trusted_within(dir: &Path, trusted: &HashSet<String>) -> bool {
+    for anc in dir.ancestors() {
+        if trusted.contains(&normalize_trust_key(anc)) {
+            return true;
+        }
+        if anc.join(".git").exists() {
+            return false;
+        }
+    }
+    false
 }
 
 /// Where Claude Code keeps `settings.json` and `.claude.json` for a session:
@@ -178,10 +193,24 @@ pub(crate) fn claude_config_dir<'a>(config: Option<(&str, &'a Path)>) -> Option<
     config.and_then(|(var, dir)| (var == "CLAUDE_CONFIG_DIR").then_some(dir))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClaudeLaunchMode {
+    Normal,
+    Quiet,
+}
+
+impl ClaudeLaunchMode {
+    /// Both `claude_cli` and `claude_magpie_cli` share the same `Quiet` / `Normal` launch rules
+    /// (Task-A03-tulip872).
+    pub(crate) fn for_agent(_agent: &str, quiet: bool) -> Self {
+        if quiet { Self::Quiet } else { Self::Normal }
+    }
+}
+
 /// Resolve [`ClaudeEnv`] (either an explicit test snapshot or read from `home` / `config`) and
 /// build Claude Code's session arguments via [`claude_permission_args_for`].
 pub(crate) fn claude_permission_args(
-    quiet: bool,
+    mode: ClaudeLaunchMode,
     dirs: &[PathBuf],
     config: Option<(&str, &Path)>,
     claude: Option<&ClaudeEnv>,
@@ -197,28 +226,27 @@ pub(crate) fn claude_permission_args(
             &owned
         }
     };
-    claude_permission_args_for(quiet, dirs, env, has_prompt, quote, end_of_options)
+    claude_permission_args_for(mode, dirs, env, has_prompt, quote, end_of_options)
 }
 
-/// Arguments a Claude Code (terminal) session gets ahead of its request (Task-A03-emu042,
-/// Task-A03-lava982), separated by launch mode:
+/// Arguments a Claude Code or Magpie Claude (terminal) session gets ahead of its request
+/// (Task-A03-emu042, Task-A03-lava982, Task-A03-tulip872), separated by launch mode:
 ///
-/// - **Quiet monitoring (`quiet = true`)**: runs unattended in `auto` mode (`--permission-mode
-///   auto`, or omits `--permission-mode` if the user already configured `bypassPermissions`),
-///   pre-allows [`CLAUDE_ALLOWED_TOOLS`], and omits `--add-dir` altogether: in `auto` mode Claude
-///   reads, edits and commits in external taskbags smoothly without `--add-dir`, whereas passing
-///   an untrusted `--add-dir` blocks interactive startup on a session-only trust dialog.
-/// - **Normal monitoring and desktop launches (`quiet = false`)**: keeps `A03-emu042`'s
-///   [`CLAUDE_ALLOWED_TOOLS`] and adds `--add-dir` only for folders Claude Code already trusts
-///   permanently in `.claude.json`. Uses `--permission-mode acceptEdits` unless Claude Code
-///   already defaults to `auto` or `bypassPermissions`, so users on `auto` mode are never
-///   downgraded.
+/// - **Quiet mode**: runs unattended in `auto` mode (`--permission-mode auto`, or omits
+///   `--permission-mode` if the user already configured `bypassPermissions`), pre-allows
+///   [`CLAUDE_ALLOWED_TOOLS`], and omits `--add-dir` altogether: in `auto` mode Claude reads,
+///   edits and commits in external taskbags smoothly without `--add-dir`, whereas passing an
+///   untrusted `--add-dir` blocks interactive startup on a session-only trust dialog.
+/// - **Normal launches**: keeps `A03-emu042`'s [`CLAUDE_ALLOWED_TOOLS`] and adds `--add-dir` only
+///   for folders Claude Code already trusts permanently in `.claude.json`. Uses `--permission-mode
+///   acceptEdits` unless Claude Code already defaults to `auto` or `bypassPermissions`, so users
+///   on `auto` mode are never downgraded.
 ///
 /// When `--permission-mode` is omitted and a positional prompt follows (`has_prompt = true`),
 /// appends `end_of_options` (`--` in POSIX shells, `'--'` in PowerShell) so variadic
 /// `--allowedTools` / `--add-dir` never swallow the prompt. Never edits `~/.claude/settings.json`.
-pub fn claude_permission_args_for(
-    quiet: bool,
+pub(crate) fn claude_permission_args_for(
+    mode: ClaudeLaunchMode,
     dirs: &[PathBuf],
     env: &ClaudeEnv,
     has_prompt: bool,
@@ -226,7 +254,7 @@ pub fn claude_permission_args_for(
     end_of_options: &str,
 ) -> String {
     let mut out = format!("--allowedTools {} ", quote(CLAUDE_ALLOWED_TOOLS));
-    if quiet {
+    if mode == ClaudeLaunchMode::Quiet {
         match env.default_mode {
             ClaudeDefaultMode::BypassPermissions => {
                 if has_prompt {
@@ -243,14 +271,14 @@ pub fn claude_permission_args_for(
     let trusted = claude_trusted_dirs(dirs, env.state_json.as_deref());
     out.push_str(&add_dirs(&trusted, quote));
     match env.default_mode {
+        ClaudeDefaultMode::Other => {
+            out.push_str("--permission-mode acceptEdits ");
+        }
         ClaudeDefaultMode::Auto | ClaudeDefaultMode::BypassPermissions => {
             if has_prompt {
                 out.push_str(end_of_options);
                 out.push(' ');
             }
-        }
-        ClaudeDefaultMode::Other => {
-            out.push_str("--permission-mode acceptEdits ");
         }
     }
     out
@@ -606,6 +634,31 @@ mod tests {
         assert!(claude_trusted_dirs(&dirs, Some("not json")).is_empty());
     }
 
+    /// Task-A03-coach646: trust does not cross a git repository boundary — a folder that is its own
+    /// repository inside a trusted project is not trusted, a plain subdirectory of the same
+    /// repository still inherits the root's trust, and a nested repository trusted on itself is.
+    #[test]
+    fn trust_does_not_cross_git_repository_boundaries() {
+        let base = std::env::temp_dir().join(format!("allomos-trust-{}", std::process::id()));
+        let project = base.join("project");
+        let taskbag = project.join(".allomos").join("taskbag");
+        let subdir = project.join("src");
+        std::fs::create_dir_all(&taskbag).unwrap();
+        std::fs::create_dir_all(&subdir).unwrap();
+        std::fs::create_dir_all(project.join(".git")).unwrap();
+        std::fs::create_dir_all(taskbag.join(".git")).unwrap();
+        let trusted: HashSet<String> = [normalize_trust_key(&project)].into_iter().collect();
+        // The project is trusted, but the taskbag is its own repository: not trusted.
+        assert!(!is_trusted_dir(&taskbag, &trusted));
+        // A plain subdirectory of the same repository inherits the root's trust.
+        assert!(is_trusted_dir(&subdir, &trusted));
+        // The nested repository trusted on itself is trusted.
+        let mut both = trusted.clone();
+        both.insert(normalize_trust_key(&taskbag));
+        assert!(is_trusted_dir(&taskbag, &both));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
     #[test]
     fn config_files_follow_default_home_or_extra_account_dir() {
         let home = Path::new("/Users/me");
@@ -637,11 +690,25 @@ mod tests {
                 state_json: state.clone(),
             };
             assert_eq!(
-                claude_permission_args_for(true, &dirs, &env, true, shell_quote, "--"),
+                claude_permission_args_for(
+                    ClaudeLaunchMode::Quiet,
+                    &dirs,
+                    &env,
+                    true,
+                    shell_quote,
+                    "--"
+                ),
                 format!("{tools}--permission-mode auto ")
             );
             assert_eq!(
-                claude_permission_args_for(true, &dirs, &env, true, powershell_quote, "'--'"),
+                claude_permission_args_for(
+                    ClaudeLaunchMode::Quiet,
+                    &dirs,
+                    &env,
+                    true,
+                    powershell_quote,
+                    "'--'"
+                ),
                 format!("{tools}--permission-mode auto ")
             );
         }
@@ -651,11 +718,25 @@ mod tests {
             state_json: state,
         };
         assert_eq!(
-            claude_permission_args_for(true, &dirs, &bypass, true, shell_quote, "--"),
+            claude_permission_args_for(
+                ClaudeLaunchMode::Quiet,
+                &dirs,
+                &bypass,
+                true,
+                shell_quote,
+                "--"
+            ),
             format!("{tools}-- ")
         );
         assert_eq!(
-            claude_permission_args_for(true, &dirs, &bypass, true, powershell_quote, "'--'"),
+            claude_permission_args_for(
+                ClaudeLaunchMode::Quiet,
+                &dirs,
+                &bypass,
+                true,
+                powershell_quote,
+                "'--'"
+            ),
             format!("{tools}'--' ")
         );
     }
@@ -674,7 +755,14 @@ mod tests {
             state_json: state.clone(),
         };
         assert_eq!(
-            claude_permission_args_for(false, &dirs, &other, true, shell_quote, "--"),
+            claude_permission_args_for(
+                ClaudeLaunchMode::Normal,
+                &dirs,
+                &other,
+                true,
+                shell_quote,
+                "--"
+            ),
             format!(
                 "{tools}--add-dir '/w/trusted/.allomos/taskbag' --permission-mode acceptEdits "
             )
@@ -686,17 +774,60 @@ mod tests {
         };
         // With prompt: `--` (POSIX) or `'--'` (PowerShell) stops variadic flags eating the prompt.
         assert_eq!(
-            claude_permission_args_for(false, &dirs, &auto, true, shell_quote, "--"),
+            claude_permission_args_for(
+                ClaudeLaunchMode::Normal,
+                &dirs,
+                &auto,
+                true,
+                shell_quote,
+                "--"
+            ),
             format!("{tools}--add-dir '/w/trusted/.allomos/taskbag' -- ")
         );
         assert_eq!(
-            claude_permission_args_for(false, &dirs, &auto, true, powershell_quote, "'--'"),
+            claude_permission_args_for(
+                ClaudeLaunchMode::Normal,
+                &dirs,
+                &auto,
+                true,
+                powershell_quote,
+                "'--'"
+            ),
             format!("{tools}--add-dir '/w/trusted/.allomos/taskbag' '--' ")
         );
         // Without positional prompt (Windows clipboard paste): no `--` terminator needed.
         assert_eq!(
-            claude_permission_args_for(false, &dirs, &auto, false, powershell_quote, "'--'"),
+            claude_permission_args_for(
+                ClaudeLaunchMode::Normal,
+                &dirs,
+                &auto,
+                false,
+                powershell_quote,
+                "'--'"
+            ),
             format!("{tools}--add-dir '/w/trusted/.allomos/taskbag' ")
+        );
+    }
+
+    /// Task-A03-tulip872: Magpie Claude shares the exact same `Quiet` / `Normal` launch mode
+    /// mapping as plain Claude Code.
+    #[test]
+    fn magpie_shares_launch_modes_with_plain_claude() {
+        assert_eq!(
+            ClaudeLaunchMode::for_agent("claude_magpie_cli", false),
+            ClaudeLaunchMode::Normal
+        );
+        assert_eq!(
+            ClaudeLaunchMode::for_agent("claude_magpie_cli", true),
+            ClaudeLaunchMode::Quiet
+        );
+        assert_eq!(
+            ClaudeLaunchMode::for_agent("claude_cli", false),
+            ClaudeLaunchMode::Normal
+        );
+        assert_eq!(
+            ClaudeLaunchMode::for_agent("claude_cli", true),
+            ClaudeLaunchMode::Quiet
         );
     }
 

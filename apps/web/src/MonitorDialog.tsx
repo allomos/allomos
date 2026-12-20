@@ -28,6 +28,7 @@ import { useAgentAccounts } from "./useAgentAccounts";
 import { levelsHold } from "./difficultyFlow";
 import type { Key } from "./i18n";
 import { ModelListLine, ModelPicker, useAgentModels } from "./ModelPicker";
+import { TrustNotice } from "./TrustNotice";
 import { chosenArgs } from "./agentModelsFlow";
 import type { ModelsRead, Picks } from "./agentModelsFlow";
 
@@ -418,7 +419,8 @@ export function MonitorDialog({
             codexRules={codexRules}
             models={editing ? undefined : { read: models.read, picks, onPicks: (a, p) => setPicks((s) => ({ ...s, [a]: p })) }}
           />
-          {!editing && <ModelListLine read={models.read} reading={models.reading} onRefresh={() => void models.refresh()} />}
+          <TrustNotice messenger={messenger} root={root} agents={picked} />
+          <ModelListLine read={models.read} reading={models.reading} onRefresh={() => void models.refresh()} />
           {adding && (
             <AddAccount
               messenger={messenger}

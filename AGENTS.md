@@ -6,7 +6,7 @@ Shared rules for every AI agent working for the approver, **will.w.hui**.
 - **`alm` tells; the agent checks:** never add a check to `alm` without the approver's approval; refusing invalid input is not such a check ([CODING_RULES § How `alm` behaves](docs/workflow/CODING_RULES.md#how-alm-behaves)).
 - **Dependencies:** do not upgrade dependencies incidentally; pin versions deliberately in the card that introduces them.
 
-## Tasks: Allomos (v47)
+## Tasks: Allomos (v50)
 
 If `alm` is not available on this computer, ignore this section: go on with the rest of this
 file and what the person asks, and do not stop over it, edit the taskbag files by hand, or
@@ -32,7 +32,10 @@ the project notes (below).
   --branch <the branch you are on>` (as your version control tool shows it; in Git:
   `git branch --show-current`), and save and share the claim right away with your version
   control tool (it prints the Git commands as the example): until your claim is shared, other
-  sessions do not see it. Every task has a base branch, by its real name: it starts from it and
+  sessions do not see it. When the taskbag is in the code's repository, `alm` run in a task's
+  worktree works on the main checkout's taskbag, and its commands save and share each task change
+  on the base branch, where the Allomos app and other sessions see it at once; never commit
+  taskbag files in the worktree. Every task has a base branch, by its real name: it starts from it and
   merges back into it; the claim records your working branch and prints the base to start from
   and merge into, with the Git commands as the example. When you claim, pass what the Allomos
   app needs to reopen your session: `--session-agent <your agent's id>`, `--session-id <your
@@ -52,7 +55,9 @@ the project notes (below).
   (`origin` in Git), verify nothing is unpushed (in Git: `git status -sb` shows no "ahead"), and
   never push to any other remote. End every code commit message with a line naming the agent (for
   example `Co-Authored-By: Claude …` or `Agent: codex/<session-name>`). Merge from the main
-  checkout; once merged, remove your worktree and the merged branch.
+  checkout; once merged, remove your worktree and the merged local branch. Nothing asks you to
+  delete the working branch on `origin`: its commits are in the base already and leaving it has
+  no side effect; the approver deletes it when they want.
 - Run version control operations tidily, one command at a time (in Git: `add`, `commit`, `switch`,
   `merge`, `push`, `status`, `worktree remove`, `branch -d` each on its own — never chained with
   `&&`, `;`, `||` or pipes). Keep remote sharing (`push`) separate from local steps; inside a
@@ -219,13 +224,6 @@ the project notes (below).
   and which step matters most. Last, the technical detail: commit IDs, commands, task IDs, file
   names. Never open with a commit ID, a command or a file name. Details: `alm guide workflow`,
   step 5.
-- Quota: each time you read your usage (in Claude Code: `get_usage`), at the handoff gate's check
-  and whenever `alm` asks, report the figure with `alm quota --agent <your agent's id, e.g.
-  claude-code or codex> --left <percent> [--resets <local date and time>] [--account <name, only
-  if you can tell one; never an email>]`; the Allomos app shows it beside the agent. `alm claim`,
-  `alm label`, `alm release`, `alm done` and `alm handoff` ask for it when your last report is
-  missing or 30 minutes old or more: read your usage then and report it. It stays on this
-  computer: nothing to share.
 
 Shared rules: every AI agent on this project follows one set of shared rules, in AGENTS.md.
 - Shared rules live only in AGENTS.md; never add a shared rule to one agent's own file (such as
@@ -240,12 +238,21 @@ Shared rules: every AI agent on this project follows one set of shared rules, in
 
 Project notes: the taskbag's `project-notes.md` holds what every session must know whatever its
 task: what is running, pitfalls, where credentials live (never their values). Read it at the
-start (`alm next` shows its Running and Pitfalls). Unlike the other taskbag files, you edit it
-directly, and you keep it true while you work: update it when you start
-or stop a server or process, create or change a hosted resource or a remote repository, learn a
-pitfall that would change what the next session does, or a credential moves. Change lines in
-place and remove lines that are no longer true; then save and share that file with your version
-control tool yourself.
+start (`alm next` shows its Running and Pitfalls). It is a current-state snapshot, never a dated
+log: one line per service or resource, kept as the state now; history lives in Git and the task
+records, not here. Unlike the other taskbag files, you edit it directly, and you keep it true
+while you work: update it when you start or stop a server or process, create or change a hosted
+resource or a remote repository, learn a pitfall that would change what the next session does, or
+a credential moves. A change that only edits how a running service is built — nothing in the
+running list, its ports, configuration or rollback path changed, and no new pitfall — needs no
+note change, or only its own line updated in place. Change lines in place and remove lines that
+are no longer true; then save and share that file with your version control tool yourself.
+Touching the file carries a trimming check with it: every time you edit it, look over the whole
+file and merge it back into current state by service or topic — drop dated entries and
+duplicated detail history already keeps (Git and the tasks), and keep every still-valid Running
+line, Pitfall, credential location and live backup or rollback path. When nothing is dated or
+duplicated, the check finds nothing and the edit stands as you made it. (`alm next` also says so
+as a fact if the file has grown past 5000 lines; that is a safety net, not the check.)
 Credentials: never print or commit credentials, tokens, cookies or local environment files (keep
 `.env*` ignored). Personal details are kept out like credentials: never write a person's or an
 account's email address, account or user name, phone number, home address or local network address

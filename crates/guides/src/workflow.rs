@@ -21,6 +21,14 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    Git: `git branch --show-current`; alm reads no version control), and save and share the claim
    right away with your version control tool (it prints the Git commands as the example): until
    your claim is shared, other sessions do not see it and may take the task too. A task someone else holds is not yours to change.
+   **Taskbag in the code's repository** (Task-A01-axe456, approver 2026-12-14). Then each
+   worktree has a copy of the taskbag on its working branch, which the Allomos app and other
+   sessions do not read. Run `alm` in your worktree as usual: it works on the main checkout's
+   taskbag (`<project>/.allomos/taskbag`, found from `<project>/.worktrees/<name>/`), and the
+   commands it prints save and share every task change (claim, label, handoff, done) on the
+   branch the main checkout is on, the base, so they show at once; it says so after them. Never
+   commit taskbag files in your worktree, and never merge a working branch early to make a
+   claim show.
    **Two sessions claiming one task at once** (Task-A01-lawn320). Each claims in its own copy;
    only the claim shared first counts. When your version control tool refuses to share yours (in
    Git: the push is rejected), get the latest changes before anything else (in Git:
@@ -132,8 +140,10 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    `git status -sb` shows no \"ahead\"), and never push to any other remote. End every code commit
    message with a line naming the agent (for example `Co-Authored-By: Claude …` or
    `Agent: codex/<session-name>`). Merge from the main checkout, where the base is checked out.
-   Once the task's branch is merged into its base, remove your own worktree and the merged branch;
-   never another session's.
+   Once the task's branch is merged into its base, remove your own worktree and the merged local
+   branch; never another session's. Nothing asks you to delete the working branch on the remote:
+   its commits are in the base already and leaving it has no side effect; the approver deletes it
+   when they want.
    **Tidy version control operations.** Run staging, committing, branch switching, merging,
    sharing to a remote, checking status and cleaning up a working copy one command at a time (in
    Git: `add`, `commit`, `switch`, `merge`, `push`, `status`, `worktree remove`, `branch -d` each
@@ -157,6 +167,17 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    nothing was split, why>\"`, beginning with `file-size:` in every language; find them later by
    searching the taskbag for `file-size:`. alm only reminds: it measures no file and stops
    nothing.
+   **Before writing code: your own test guardrails** (Task-A03-dad249, approver 2026-12-17; `alm
+   claim` repeats it; development tasks that change code only — documentation, research or
+   planning tasks skip it). Set up tests that check the task for you before you change code: a
+   feature built from scratch, or a module without tests yet, gets the task's requirements, edge
+   cases and exceptions split into tests that run on their own, one by one (they may start red);
+   write them first, then run them until all green as your own check. A module that has tests
+   already: first run them to confirm the baseline, add tests for this change's new behaviour and
+   edge cases, then change the implementation. What cannot be tested by automation (pure visual
+   results, outside human steps) gets a reproducible check command or checklist written down
+   before the change. alm only reminds; it checks nothing and stops nothing, and never touches a
+   project's test files.
 3. As you prove each step, `alm label <id> \"<label>\"`, and keep its next dependency current
    with `alm needs`.
 4. Stopped: when a person (or an outside event) must act, `alm wait <id> --on \"<what>\"
@@ -248,10 +269,17 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
 
 Rules:
 - Never edit the taskbag's files by hand, and never invent progress, verification or approvals.
-  One exception: keep `project-notes.md` true. Update it when you start or stop a server or process, create or change
-  a hosted resource or a remote repository, learn a pitfall that would change what the next
-  session does, or a credential moves; change lines in place, remove lines no longer true, and
-  save and share that file with your version control tool yourself.
+  One exception: keep `project-notes.md` true — a current-state snapshot, never a dated log.
+  Update it when you start or stop a server or process, create or change a hosted resource or a
+  remote repository, learn a pitfall that would change what the next session does, or a
+  credential moves; a change that only edits how a running service is built, with nothing in the
+  running list, ports, configuration or rollback path changed and no new pitfall, needs no note
+  change or only its own line updated in place. Change lines in place, remove lines no longer
+  true, and save and share that file with your version control tool yourself. Every edit of the
+  file carries a trimming check: look over the whole file and merge it into current state by
+  service or topic, dropping dated entries and duplicated detail; keep every still-valid Running
+  line, Pitfall, credential location and live backup or rollback path. When nothing is dated or
+  duplicated, the check finds nothing.
 - Never print or commit credentials, tokens, cookies or local environment files (keep `.env*`
   ignored), and never write credentials or personal details (a person's or an account's email
   address, account or user name, phone number, home address, local network address) into the

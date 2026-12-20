@@ -196,6 +196,25 @@ pub fn claimed_task_steps(language: &str, limit: u32) -> String {
     }
 }
 
+/// What `alm claim` prints after the file-size reminder (Task-A03-dad249, approver 2026-12-17), in
+/// the task language (`en`, `zh-CN`, `ja`; English otherwise): development tasks that change code
+/// build their own test guardrails before writing code, so a spec built from scratch or a module
+/// without tests does not miss its edge cases. alm only reminds: it checks nothing, stops nothing
+/// and never touches a project's test files.
+pub fn claimed_task_reminder(language: &str) -> String {
+    match language {
+        "zh-CN" => "动手改代码之前（alm 提醒，你来检查）：开发、改代码任务先搭好给自己验收的测试护栏；纯文档、调研、规划任务跳过。从零新建功能或尚无测试的模块：先把任务规格里的每条需求、边界条件和异常情况拆成可自动运行的测试用例（先写测试，允许先是红的），再用它们逐条跑到全绿，给自己验收。已有测试的模块：先跑通现有测试确认基线，再为本次新行为与边界条件补齐测试，然后才改实现。确实无法自动化测试的部分（如纯视觉效果或外部人工步骤）：改之前写清可复现的验证命令或检查清单。alm 只提醒：不检查也不拦截项目的测试文件。
+"
+.to_string(),
+        "ja" => "コードを書く前に（alm は知らせるだけ、確かめるのはあなた）：開発・コードを変えるタスクは、まず自身のため受け入れのテストの护栏を作ります。ドキュメント、調査、計画のタスクはスキップします。ゼロから新建する機能かまだテストのないモジュール：タスク仕様の中の各要件、境界条件、例外を、自動で実行できるテストケースに分けて（テストを先に書き、赤く始めてよい）、それを一つずつすべて緑になるまで実行して、自分で受け入れます。すでにテストのあるモジュール：まず既存のテストを走らせて基準を確認し、今回の新しい動きと境界条件のテストを足してから、実装を変えます。自動化できない部分（純粋な見た目の結果や外部の手順）：変える前に、再現できる検証コマンドまたはチェックリストを書きます。alm は知らせるだけで、確認も妨害もせず、プロジェクトのテストファイルには触れません。
+"
+.to_string(),
+        _ => "Before you write code (alm reminds; you check): a development task that changes code sets up its own test guardrails first, so it can check itself; documentation, research or planning tasks skip it. A feature built from scratch, or a module without tests yet: split every requirement, edge case and exception in the task's specification into tests that run on their own (write them first; they may start red), then run them one by one until all green as your own check. A module that already has tests: first run the existing ones to confirm the baseline, add tests for this change's new behaviour and edge cases, then change the implementation. What cannot be tested by automation (a purely visual result, an outside human step): write a reproducible check command or checklist before changing it. alm only reminds: it checks nothing and stops nothing, and never touches a project's test files.
+"
+.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

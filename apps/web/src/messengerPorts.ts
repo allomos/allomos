@@ -313,6 +313,12 @@ export interface LanMessenger {
 export interface MonitorMessenger {
   /** Monitor ready tasks (Task-A03-cow112): the runs of the taskbag at `root`, as `alm monitor status --json` lists them. */
   monitorRuns(root: string): Promise<unknown[]>;
+  /** The folders the chosen Claude agents do not permanently trust (Task-A03-coach646): each of
+   * `agents` is a monitor agent id (an extra account's `claude_cli:<id>` reads its own folder). */
+  monitorUntrustedDirs(root: string, agents: string[]): Promise<string[]>;
+  /** Opens a terminal in `dir` running `magpie claude run` (magpie) or `claude` to trust it
+   * permanently (Task-A03-coach646). */
+  openTrustTerminal(dir: string, magpie: boolean): Promise<void>;
   /** Starts a run with the app's own `alm monitor start`; resolves with its ID. Rejects with a Problem. */
   monitorStart(
     root: string,

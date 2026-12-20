@@ -457,6 +457,96 @@ fn the_workflow_tells_the_file_size_rule_and_the_record() {
     assert!(!allomos_store::agent_section().contains("file-size"));
 }
 
+/// Task-A03-dad249: the workflow's step 2 ends with the test-guardrail rule, in plain words a
+/// person can act on.
+#[test]
+fn the_workflow_tells_the_test_guardrail_rule() {
+    let workflow = guide(Some("workflow"))
+        .unwrap()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for w in [
+        "**Before writing code: your own test guardrails**",
+        "development tasks that change code only",
+        "documentation, research or planning tasks skip it",
+        "requirements, edge cases and exceptions split into tests that run on their own",
+        "may start red",
+        "until all green as your own check",
+        "first run them to confirm the baseline",
+        "reproducible check command or checklist",
+        "alm only reminds; it checks nothing and stops nothing, and never touches a project's test files.",
+    ] {
+        assert!(workflow.contains(w), "{w}");
+    }
+    // AGENTS.md's section is not changed (approver 2026-12-17).
+    assert!(!allomos_store::agent_section().contains("guardrail"));
+}
+
+/// Task-A03-dad249: after a claim, the reminder covers building the agent's own test guardrails
+/// before writing code, only for development tasks (documentation, research and planning tasks
+/// skip it), and says alm only reminds. Written in every language the app speaks.
+#[test]
+fn the_claim_reminder_covers_the_test_guardrail_in_every_language() {
+    for (language, words) in [
+        (
+            "en",
+            [
+                "Before you write code",
+                "development task that changes code",
+                "documentation, research or planning tasks skip it",
+                "every requirement, edge case and exception",
+                "may start red",
+                "run them one by one until all green",
+                "already has tests",
+                "reproducible check command or checklist",
+                "alm only reminds",
+            ],
+        ),
+        (
+            "zh-CN",
+            [
+                "动手改代码之前",
+                "开发、改代码任务",
+                "纯文档、调研、规划任务跳过",
+                "每条需求、边界条件和异常情况",
+                "允许先是红的",
+                "逐条跑到全绿",
+                "已有测试",
+                "可复现的验证命令或检查清单",
+                "alm 只提醒",
+            ],
+        ),
+        (
+            "ja",
+            [
+                "コードを書く前に",
+                "開発・コードを変えるタスクは",
+                "ドキュメント、調査、計画のタスクはスキップ",
+                "各要件、境界条件、例外",
+                "赤く始めてよい",
+                "一つずつすべて緑になるまで実行",
+                "既存のテスト",
+                "再現できる検証コマンドまたはチェックリスト",
+                "alm は知らせるだけ",
+            ],
+        ),
+    ] {
+        let text = allomos_guides::claimed_task_reminder(language);
+        for w in words {
+            assert!(text.contains(w), "{language}: {w}");
+        }
+    }
+    // An unwritten language gets the English text.
+    assert_eq!(
+        allomos_guides::claimed_task_reminder("fr"),
+        allomos_guides::claimed_task_reminder("en")
+    );
+    // AGENTS.md's section is not changed (approver 2026-12-17, like Task-A03-tide388).
+    assert!(!allomos_store::agent_section().contains("test guardrail"));
+    assert!(!allomos_store::agent_section().contains("测试护栏"));
+}
+
 /// A topic written as separate words is the same topic; the words after it are the guide's.
 #[test]
 fn a_topic_may_be_written_as_separate_words() {

@@ -106,6 +106,21 @@ pub(crate) fn notes_reminder(n: &handoff::ProjectNotes) -> String {
     )
 }
 
+/// The fact `alm next` tells when `project-notes.md` has grown past [`handoff::LONG_LINES`]
+/// (Task-A03-glider865): the notes are a current-state snapshot, not a dated log, so a file this
+/// long may have become one. A safety net only: the shared rules put the trimming check on
+/// whoever touches the file. A fact, not a verdict: you check and trim; `alm` trims nothing.
+pub(crate) fn notes_long_line(lines: usize) -> String {
+    format!(
+        "Fact: `{}` has {lines} lines. The notes are a current-state snapshot, not a dated log, \
+         so this file may have grown into one. Check it and trim: keep what runs now, the \
+         pitfalls a next session would hit and where credentials live, merged by service or \
+         topic into current state, and drop dated entries history already keeps (Git and the \
+         tasks); keep any live backup or rollback path and every still-valid pitfall.\n",
+        handoff::NOTES_FILE,
+    )
+}
+
 pub(crate) fn rules_line(r: &allomos_core::AppliedRules) -> String {
     let whose = r
         .override_for
@@ -113,11 +128,8 @@ pub(crate) fn rules_line(r: &allomos_core::AppliedRules) -> String {
         .map(|n| format!(" (override for {n})"))
         .unwrap_or_default();
     format!(
-        "Handoff rules{whose}, while you hold a task (from `alm claim` until `alm done` or `alm release`): with {}% of the 5-hour quota left, start nothing new, write your handoff into the task (`alm handoff`), release it (`alm release <id> --note \"<what the next one needs, and the working branch to continue on>\"`) and stop; at {}% context used, finish the current step, write your handoff, commit, release the task the same way, and give the person the exact prompt for a new session. A released task is ready again, so the next session or loop run picks it up and continues on that branch (`alm claim <id> --branch <that branch>`). While you hold no task, these gates do not apply: there is nothing to hand off. Also write a handoff {}. Report your quota each time you read it: `alm quota --agent <your agent's id> --left <percent> [--resets <when>]` (the Allomos app shows it); `alm claim`, `alm label`, `alm release`, `alm done` and `alm handoff` ask for it when your last report is missing or {} minutes old or more.\n",
-        r.quota_gate,
-        r.context_gate,
-        r.write_when,
-        allomos_store::QUOTA_ASK_AFTER_MINUTES
+        "Handoff rules{whose}, while you hold a task (from `alm claim` until `alm done` or `alm release`): with {}% of the 5-hour quota left, start nothing new, write your handoff into the task (`alm handoff`), release it (`alm release <id> --note \"<what the next one needs, and the working branch to continue on>\"`) and stop; at {}% context used, finish the current step, write your handoff, commit, release the task the same way, and give the person the exact prompt for a new session. A released task is ready again, so the next session or loop run picks it up and continues on that branch (`alm claim <id> --branch <that branch>`). While you hold no task, these gates do not apply: there is nothing to hand off. Also write a handoff {}.\n",
+        r.quota_gate, r.context_gate, r.write_when
     )
 }
 

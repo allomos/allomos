@@ -10,8 +10,13 @@ about the project's tasks.
 - **Project notes**: the taskbag's `project-notes.md`: what every session must know whatever its
   task (what is running, pitfalls, where the code and the taskbag are kept online, where
   credentials live, never their values; no personal details such as email addresses or account
-  names, only placeholders). Edited directly and kept true while the project is built; `alm
-  next` shows its Running, Pitfalls and Repositories.
+  names, only placeholders). A current-state snapshot, never a dated log: one line per service or
+  resource, changed in place; history lives in Git and the task records. Every edit of the file
+  carries a trimming check: look over the whole file, merge into current state, drop dated entries
+  and duplicated detail, keep every still-valid Running line, Pitfall, credential location and
+  rollback path (`alm next` also says so as a fact past 5000 lines; a safety net only). Edited
+  directly and kept true while the project is built; `alm next` shows its Running, Pitfalls and
+  Repositories.
 - **Project folder**: the folder with the project's code and its AGENTS.md / CLAUDE.md. Usually
   the folder holding `.allomos/`; `project_folder` in the taskbag's project.json records it.
 - **Task**: one observable outcome: what a person or agent can do when it is done. It has an
@@ -455,7 +460,9 @@ Handoffs (what a session leaves in each task so whoever continues does not start
   (`alm guide workflow`, step 5); `--evidence` adds, dated and signed, what was done
   that must not run twice (an outside effect) under its description's **Evidence**; its history
   records who handed it off. Several tasks: once for each. It reminds you to update
-  `project-notes.md` if what is running or a pitfall changed. `alm next` and `alm show <id>` show
+  `project-notes.md` if what is running or a pitfall changed — in place, one line, not a new
+  dated entry, and with the trimming check the rules ask of every edit of that file. `alm next`
+  and `alm show <id>` show
   the note. There are no handoff files: old ones in the taskbag's `handoffs/` folder mean the
   taskbag needs updating (`alm next` says so; **Update the taskbag…** or `alm move-in`).
 
@@ -471,9 +478,8 @@ Ask the person:
   end: on a job the person gave you from the Allomos app, the app shows your progress in a popup.
   `alm` only passes it on.
 - `alm quota --agent <id> --left <percent> [--resets <when>] [--window 5h|week] [--account <name>]`:
-  how much of your account's quota is left, from the figure you read at the handoff gate's quota
-  check (Claude Code: `get_usage`). The app shows it beside the agent: the agent that reported
-  last comes first, coloured by the share left. `--account` only when you can tell one, never an
+  manually report how much of your account's quota is left. The app shows it beside the agent:
+  the agent that reported last comes first, coloured by the share left. `--account` only when you can tell one, never an
   email address or user name; `--resets` is local time (`2026-10-20T17:00`). Kept on this
   computer beside the app's settings, not in the taskbag: nothing to save or share. `alm quota`
   alone lists the reports.

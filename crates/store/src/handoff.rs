@@ -29,7 +29,8 @@ pub const TAKING_OVER: &str = "Taking over from a handoff:
 /// The default `project-notes.md`.
 pub const DEFAULT_NOTES: &str = "# Project notes
 
-What every session must know, whatever its task. Keep it short, and change lines in place.
+What every session must know, whatever its task: a current-state snapshot, never a dated log. One
+line per service or resource, changed in place; history lives in Git and the task records.
 
 ## Running
 
@@ -75,6 +76,8 @@ pub struct ProjectNotes {
     /// The list items of its `## Repositories` section (Task-A03-30): where the code and the
     /// taskbag are kept online, as written; `None` when there is no such section.
     pub repositories: Option<Vec<String>>,
+    /// How many lines the file has (Task-A03-glider865); `None` when there is no file.
+    pub lines: Option<usize>,
 }
 
 /// The taskbag's project notes, as far as they can be read.
@@ -102,8 +105,15 @@ pub fn project_notes(root: &Path) -> ProjectNotes {
             .as_deref()
             .and_then(|t| notes_section(t, "repositories"))
             .map(|s| list_items(&s)),
+        lines: text.as_ref().map(|t| t.lines().count()),
     }
 }
+
+/// The line count `alm next` compares with [`LONG_LINES`] (Task-A03-glider865, approver
+/// 2026-12-18): a safety net only. The notes are a current-state snapshot, not a dated log, and
+/// the shared rules put the check on whoever touches the file; a file this long has almost
+/// certainly grown into a log. `alm` measures and says; it trims nothing.
+pub const LONG_LINES: usize = 5000;
 
 /// The entries under the project notes' `## Agents set up` section (Task-A03-24): each list item
 /// (`- ` or `* `) as written, without its marker; empty when the file or the section is missing.

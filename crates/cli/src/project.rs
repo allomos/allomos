@@ -191,7 +191,11 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 notes_reminder(&notes)
             );
             let mut done = Done::new(
-                json!({ "taskbag": root, "task": task_json(&changed.task), "project_notes": notes }),
+                json!({
+                    "taskbag": root,
+                    "task": task_json(&changed.task),
+                    "project_notes": notes,
+                }),
                 text,
             );
             done.warnings = changed.warnings;

@@ -125,7 +125,11 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     )
                 })
                 .unwrap_or_else(|_| ("en".to_string(), allomos_core::file_size::DEFAULT_LIMIT));
-            let reminder = allomos_guides::claimed_task_steps(&language, limit);
+            let reminder = format!(
+                "{}{}",
+                allomos_guides::claimed_task_steps(&language, limit),
+                allomos_guides::claimed_task_reminder(&language)
+            );
             done.fields["before_planning"] = json!(reminder);
             done.after = reminder;
             done.warnings = claimed.changed.warnings;

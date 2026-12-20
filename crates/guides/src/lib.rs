@@ -16,7 +16,7 @@ mod workflow;
 
 pub use added_task::added_task_steps;
 pub use agent_files::agent_files;
-pub use file_size::{claimed_task_steps, file_size_guide};
+pub use file_size::{claimed_task_reminder, claimed_task_steps, file_size_guide};
 pub use github_release::github_release;
 pub use goal::{GOAL_PROMPT_VERSION, discuss_request_in, goal, goal_request_in};
 pub use run_modes::run_modes;

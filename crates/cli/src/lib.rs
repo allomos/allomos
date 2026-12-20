@@ -14,8 +14,7 @@ use allomos_core::event::{self, Kind};
 use allomos_core::ops::{self, Outcome};
 use allomos_core::{Issue, Problem, Project, Task, Taskbag};
 use allomos_store::{
-    Actor, Lock, default_root, events, find_taskbag, load, quota_ask, quota_reports, taskbag_of,
-    tidy, versions, with_written_files,
+    Actor, Lock, default_root, find_taskbag, load, taskbag_of, tidy, versions, with_written_files,
 };
 use clap::{Parser, error::ErrorKind};
 use serde_json::{Value, json};
@@ -309,16 +308,6 @@ fn reply(args: Vec<OsString>, cwd: &Path) -> Reply {
     let code = match result {
         Ok(mut done) => {
             share(&cli, cwd, &before, &written, &mut done);
-            // A command that moves a task on asks for a fresh quota report when the agent's is
-            // missing or old (Task-A03-flour054): alm tells; the agent reads its usage.
-            let moves_on = matches!(
-                cli.command,
-                Command::Claim { .. }
-                    | Command::Label { .. }
-                    | Command::Release { .. }
-                    | Command::Done { .. }
-                    | Command::Handoff { .. }
-            );
             // An agent that changes the taskbag is still at work: its open progress report counts
             // as fresh, so the app does not say it went quiet (Task-A03-elixir705, approved).
             if cli.command.changes() {
@@ -329,25 +318,6 @@ fn reply(args: Vec<OsString>, cwd: &Path) -> Reply {
             }
             if let Some(lines) = who_facts(&mut done) {
                 done.text.push_str(&lines);
-            }
-            if moves_on {
-                // The agent's id comes from the task's session (`--session-agent`), not from the
-                // session name alone (Task-A03-possum352).
-                let session_agent = cli.command.target().and_then(|id| {
-                    let bag = load(&locate(&cli, cwd).ok()?).taskbag?;
-                    let task = bag.tasks.into_iter().find(|t| t.id == id)?;
-                    task.session?.agent
-                });
-                if let Some(ask) = quota_ask(
-                    session_agent.as_deref(),
-                    cli.holder.as_deref(),
-                    &quota_reports(),
-                    &events::now_utc(),
-                ) {
-                    done.text.push('\n');
-                    done.text.push_str(&ask.text());
-                    done.fields["quota_ask"] = json!(ask);
-                }
             }
             if cli.json {
                 let mut out = json!({ "schema": SCHEMA, "ok": true, "command": command });
@@ -597,8 +567,9 @@ use confirm::{confirm, confirm_project};
 pub(crate) use share::{Before, for_codex, git_heading, quoted, share};
 pub(crate) use text::{
     blocked_text, decision_lines, decision_text, difficulty_level, difficulty_range,
-    finished_blockers_text, human_task_line, indent, iteration_heading, notes_reminder,
-    reopen_lines, rules_line, stop_lines, task_json, task_json_in, task_line, traces_text,
+    finished_blockers_text, human_task_line, indent, iteration_heading, notes_long_line,
+    notes_reminder, reopen_lines, rules_line, stop_lines, task_json, task_json_in, task_line,
+    traces_text,
 };
 mod check_results;
 mod classify;

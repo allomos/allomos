@@ -141,7 +141,17 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// 47: the section opens by telling an agent to ignore it where `alm` is not installed: go on
 /// with the rest of AGENTS.md and what the person asks, never stopping over it, editing the
 /// taskbag files by hand, or installing or building `alm` (Task-A00-jasper229).
-pub const SECTION_VERSION: u32 = 47;
+/// 48: with the taskbag in the code's repository, `alm` in a task's worktree works on the main
+/// checkout's taskbag and shares task changes on the base branch; never commit taskbag files in
+/// the worktree (Task-A01-axe456).
+/// 49: remove the instructions and prompts to report quota (Task-A03-body803).
+/// 50: the project notes are a current-state snapshot, never a dated log; a change that only edits
+/// how a running service is built needs no note change, and every edit of the file carries a
+/// trimming check (merge into current state; keep every still-valid line) (Task-A03-glider865).
+/// 51: after a merge, only the worktree and the merged local branch are cleaned up; nothing asks
+/// to delete the working branch on `origin` — it stays, no side effect, the approver deletes it
+/// when they want (Task-A03-street722).
+pub const SECTION_VERSION: u32 = 51;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

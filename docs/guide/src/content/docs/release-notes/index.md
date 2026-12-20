@@ -7,6 +7,8 @@ sidebar:
 
 Each release has a page here that says what is new and what was fixed. The newest is first in the sidebar.
 
+- [0.1.93](/allomos/release-notes/v0-1-93/)
+- [0.1.92](/allomos/release-notes/v0-1-92/)
 - [0.1.91](/allomos/release-notes/v0-1-91/)
 - [0.1.90](/allomos/release-notes/v0-1-90/)
 - [0.1.89](/allomos/release-notes/v0-1-89/)

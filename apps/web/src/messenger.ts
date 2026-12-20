@@ -165,6 +165,8 @@ export const desktopMessenger: Messenger = {
   evidenceScreenshot: (taskbag, task, file) => invoke<ArrayBuffer>("evidence_screenshot", { taskbag, task, file }),
   captureEvidenceScreen: (taskbag, task) => invoke<string>("capture_evidence_screen", { taskbag, task }),
   monitorRuns: (root) => invoke<unknown[]>("monitor_runs", { root }),
+  monitorUntrustedDirs: (root, agents) => invoke<string[]>("monitor_untrusted_dirs", { root, agents }),
+  openTrustTerminal: (dir, magpie) => invoke<void>("open_trust_terminal", { dir, magpie }),
   monitorStart: (root, agents, every, quiet, iteration, sessions, difficulties, models, efforts, testCommands) =>
     invoke<string>("monitor_start", { root, agents, every, quiet, iteration, sessions, difficulties, models, efforts, testCommands }),
   agentModels: () => invoke<ModelsRead>("agent_models"),

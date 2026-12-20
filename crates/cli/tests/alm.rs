@@ -1260,6 +1260,71 @@ fn run_printed(dir: &Path, v: &Value) {
     }
 }
 
+/// Task-A01-axe456: with the taskbag in the code's repository, a claim made from the task's
+/// worktree goes to the main checkout's taskbag, and the printed commands share it on the base
+/// branch, where the app and other sessions see it at once; the working branch gets no taskbag
+/// commit.
+#[test]
+fn a_claim_from_a_worktree_is_shared_on_the_base_branch() {
+    let (repo, remote) = real_repo();
+    ok(&repo, &["init"]);
+    ok(&repo, &["add", "area", "A01", "Tracking"]);
+    ok(
+        &repo,
+        &["add", "task", "A01-01", "--area", "A01", "--title", "T"],
+    );
+    ok(&repo, &["ready", "A01-01"]);
+    git(&repo, &["add", "--", ".allomos"]);
+    git(&repo, &["commit", "--quiet", "-m", "Add Allomos taskbag"]);
+    git(&repo, &["push", "--quiet"]);
+    git(
+        &repo,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            ".worktrees/t",
+            "-b",
+            "claude/t",
+            "main",
+        ],
+    );
+    let tree = repo.join(".worktrees/t");
+    let v = ok(
+        &tree,
+        &[
+            "--as", "claude/t", "claim", "A01-01", "--branch", "claude/t",
+        ],
+    );
+    let main_bag = repo.join(".allomos/taskbag");
+    assert_eq!(
+        Path::new(v["taskbag"].as_str().unwrap())
+            .canonicalize()
+            .unwrap(),
+        main_bag.canonicalize().unwrap(),
+        "{v}"
+    );
+    assert!(v["worktree_taskbag"].is_string(), "{v}");
+    // The worktree's copy is left as it was; the main checkout's holds the claim.
+    assert_eq!(task_file(&tree, "A01-01")["state"], "ready");
+    assert_eq!(task_file(&repo, "A01-01")["state"], "in_progress");
+    run_printed(&tree, &v);
+    let remote_main = git(&remote, &["log", "-1", "--format=%s", "main"]);
+    assert_eq!(remote_main, "alm: claim A01-01");
+    assert_eq!(
+        git(&tree, &["log", "-1", "--format=%s"]),
+        "Add Allomos taskbag"
+    );
+    assert_eq!(git(&tree, &["status", "--porcelain"]), "");
+    // Without --json, the note says where the change went.
+    let out = alm(&tree, &["--as", "claude/t", "label", "A01-01", "coded"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("This change is in the main checkout's taskbag"),
+        "{text}"
+    );
+}
+
 /// Decision 0017: `alm` runs no Git. After a change it prints the commands that share exactly
 /// that change's files; the agent runs them, and other changes stay as they are.
 #[test]
@@ -1405,128 +1470,59 @@ fn printed_git_commands_share_only_that_change() {
     );
 }
 
-/// A command that moves a task on asks for a quota report when the agent's is missing or 30
-/// minutes old (Task-A03-flour054); a fresh report silences it; other commands never ask.
+/// Task-A03-body803: task progress never asks for a quota report.
 #[test]
-fn moving_a_task_on_asks_for_a_missing_or_old_quota_report() {
-    let repo = filled();
-    let settings = tmp("quota-ask-settings");
-    let run = |args: &[&str], now: Option<&str>| {
-        let mut c = alm_command();
-        c.current_dir(&repo)
-            .args(args)
-            .env("ALLOMOS_SETTINGS_DIR", &settings)
-            .env_remove("ALLOMOS_HOLDER");
-        if let Some(now) = now {
-            c.env("ALLOMOS_NOW", now);
-        }
-        let out = c.output().unwrap();
-        assert_eq!(out.status.code(), Some(0), "{args:?}: {out:?}");
-        String::from_utf8(out.stdout).unwrap()
-    };
-    let text = run(
-        &[
-            "--as",
-            "claude/a03",
-            "label",
-            "A01-01",
-            "locally verified by agent",
-        ],
+fn moving_a_task_on_never_asks_for_a_quota_report() {
+    for reported_at in [
         None,
-    );
-    assert!(
-        text.contains(
-            "Quota: Your agent (claude-code) has not reported its quota on this computer."
-        ) && text.ends_with(
-            "\n  alm quota --agent claude-code --left <percent> [--resets <local date and time>]\n"
-        ),
-        "{text}"
-    );
-    run(
-        &["quota", "--agent", "claude-code", "--left", "80"],
-        Some("2026-10-21T10:00:00Z"),
-    );
-    let text = run(
-        &[
-            "--as",
-            "claude/a03",
-            "label",
-            "A01-01",
-            "locally verified by agent",
-        ],
-        Some("2026-10-21T10:29:00Z"),
-    );
-    assert!(!text.contains("Quota:"), "{text}");
-    let v: Value = serde_json::from_str(&run(
-        &[
-            "--json",
-            "--as",
-            "claude/a03",
-            "label",
-            "A01-01",
-            "locally verified by agent",
-        ],
-        Some("2026-10-21T10:45:00Z"),
-    ))
-    .unwrap();
-    assert_eq!(v["quota_ask"]["agent"], json!("claude-code"));
-    assert_eq!(v["quota_ask"]["minutes"], json!(45));
-    // Reading commands never ask.
-    assert!(!run(&["list"], Some("2026-10-22T10:00:00Z")).contains("Quota:"));
-    assert!(
-        !run(
-            &["--as", "claude/a03", "show", "A01-01"],
-            Some("2026-10-22T10:00:00Z")
-        )
-        .contains("Quota:")
-    );
-}
+        Some("2026-10-22T09:55:00Z"),
+        Some("2026-10-22T09:00:00Z"),
+    ] {
+        for json in [false, true] {
+            let repo = filled();
+            let settings = tmp("quota-report-settings");
+            let run = |args: &[&str], now: &str| {
+                let mut command = alm_command();
+                command
+                    .current_dir(&repo)
+                    .env("ALLOMOS_SETTINGS_DIR", &settings)
+                    .env("ALLOMOS_NOW", now)
+                    .env_remove("ALLOMOS_MONITORED")
+                    .args(["--taskbag", ".allomos/taskbag", "--as", "claude/test"]);
+                if json {
+                    command.arg("--json");
+                }
+                let out = command.args(args).output().unwrap();
+                assert!(out.status.success(), "{args:?}: {out:?}");
+                String::from_utf8(out.stdout).unwrap()
+            };
+            if let Some(reported_at) = reported_at {
+                run(
+                    &["quota", "--agent", "claude-code", "--left", "80"],
+                    reported_at,
+                );
+            }
 
-/// Task-A03-possum352: a loop session claims under a name that names no agent (`loop-hourly`).
-/// The quota ask names the agent the claim recorded (`--session-agent`), or else shows a
-/// placeholder; it never prints the session name as the agent's id.
-#[test]
-fn the_quota_ask_never_names_a_plain_session_name_as_the_agent() {
-    let repo = filled();
-    let settings = tmp("quota-ask-session-settings");
-    let run = |args: &[&str]| {
-        let out = alm_command()
-            .current_dir(&repo)
-            .args(args)
-            .env("ALLOMOS_SETTINGS_DIR", &settings)
-            .env_remove("ALLOMOS_HOLDER")
-            .output()
-            .unwrap();
-        assert_eq!(out.status.code(), Some(0), "{args:?}: {out:?}");
-        String::from_utf8(out.stdout).unwrap()
-    };
-    let text = run(&["--as", "loop-hourly", "claim", "A01-01", "--branch", "main"]);
-    assert!(
-        text.contains("\n  alm quota --agent <your agent's id, e.g. claude-code or codex> --left")
-            && !text.contains("--agent loop-hourly"),
-        "{text}"
-    );
-    let text = run(&[
-        "--as",
-        "loop-hourly",
-        "session",
-        "A01-01",
-        "--session-agent",
-        "claude-code",
-    ]);
-    assert!(!text.contains("Quota:"), "{text}");
-    let text = run(&[
-        "--as",
-        "loop-hourly",
-        "label",
-        "A01-01",
-        "locally verified by agent",
-    ]);
-    assert!(
-        text.contains("Quota: Your agent (claude-code) has not reported its quota")
-            && text.contains("\n  alm quota --agent claude-code --left <percent>"),
-        "{text}"
-    );
+            for args in [
+                &["claim", "A01-01", "--branch", "main"][..],
+                &["label", "A01-01", "locally verified by agent"],
+                &["handoff", "A01-01", "--text", "Ready to continue"],
+                &["release", "A01-01"],
+                &["claim", "A01-01", "--branch", "main"],
+                &["label", "A01-01", "locally verified by human"],
+                &["done", "A01-01"],
+            ] {
+                let output = run(args, "2026-10-22T10:00:00Z");
+                if json {
+                    let value: Value = serde_json::from_str(&output).unwrap();
+                    assert!(value.get("quota_ask").is_none(), "{args:?}: {value}");
+                } else {
+                    assert!(!output.contains("Quota:"), "{args:?}: {output}");
+                    assert!(!output.contains("alm quota"), "{args:?}: {output}");
+                }
+            }
+        }
+    }
 }
 
 /// `alm` never runs Git: every command works with no `git` program at all, in a folder outside
@@ -3016,7 +3012,8 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v47)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v51)"), "{brief}");
+    assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
     assert!(
@@ -3032,7 +3029,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v47)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v51)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
@@ -3057,6 +3054,12 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
         "hosted resource or a remote repository",
         "learn a pitfall",
         "a credential moves",
+        "It is a current-state snapshot, never a dated log",
+        "history lives in Git and the task records, not here",
+        "needs no note change, or only its own line updated in place",
+        "Touching the file carries a trimming check with it",
+        "keep every still-valid Running line, Pitfall, credential location and live backup or rollback path",
+        "grown past 5000 lines; that is a safety net, not the check",
         "Change lines in place",
         "save and share that file with your version control tool yourself",
         "Personal details are kept out like credentials",
@@ -3161,6 +3164,60 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
         String::from_utf8(out.stdout)
             .unwrap()
             .contains("update `project-notes.md` too (this taskbag has none yet)")
+    );
+}
+
+/// The safety net (Task-A03-glider865): the shared rules put the trimming check on whoever
+/// touches `project-notes.md`; `alm` only says so as a fact past a fixed 5000 lines. It
+/// measures and reports; it refuses nothing and trims nothing.
+#[test]
+fn project_notes_past_the_safety_net_lines_are_a_fact_in_next() {
+    let repo = filled();
+    let notes_file = repo.join(".allomos/taskbag/project-notes.md");
+    // Under the line count: no fact, and the JSON says so.
+    fs::write(
+        &notes_file,
+        "# Project notes\n\n## Running\n\n- a service line\n",
+    )
+    .unwrap();
+    let v = ok(&repo, &["next"]);
+    assert_eq!(v["project_notes"]["lines"], 5);
+    assert_eq!(v["project_notes_long"], false);
+    let out = alm(&repo, &["next"]);
+    assert!(
+        !String::from_utf8_lossy(&out.stdout).contains("may have grown into one"),
+        "no fact under the line count"
+    );
+
+    // Past 5000 lines: the fact in `alm next` with the trimming guidance.
+    let mut notes = String::from("# Project notes\n\n## Running\n\n- a service line\n");
+    for i in 0..5001 {
+        notes.push_str(&format!("- dated entry {i}\n"));
+    }
+    fs::write(&notes_file, notes).unwrap();
+    let v = ok(&repo, &["next"]);
+    assert_eq!(v["project_notes_long"], true);
+    let out = alm(&repo, &["next"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(text.contains("has 5006 lines"), "{text}");
+    assert!(
+        text.contains("current-state snapshot, not a dated log"),
+        "{text}"
+    );
+    assert!(text.contains("Check it and trim"), "{text}");
+
+    // Nothing else changed: `alm handoff` and `alm audit` stay as they were (the check is the
+    // rules', not the commands').
+    ok(&repo, &["--as", "s/one", "claim", "A01-01"]);
+    let v = ok(
+        &repo,
+        &["handoff", "A01-01", "--as", "s/one", "--text", "n"],
+    );
+    assert!(v.get("project_notes_over_limit").is_none());
+    let out = alm(&repo, &["audit"]);
+    assert!(
+        !String::from_utf8_lossy(&out.stdout).contains("may have grown into one"),
+        "audit is unchanged"
     );
 }
 
@@ -4250,6 +4307,13 @@ fn handoff_rules_have_defaults_overrides_and_refusals() {
     assert_eq!(v["handoff_rules"]["context_gate"], 70);
     let out = alm(&repo, &["next", "--as", "codex/a01-01"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("at 70% context used"));
+    for command in ["handoff-rules", "next"] {
+        let out = alm(&repo, &[command, "--as", "codex/a01-01"]);
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(!text.contains("alm quota"), "{command}: {text}");
+        assert!(!text.contains("Report your quota"), "{command}: {text}");
+    }
 
     refused(
         &repo,
@@ -9189,6 +9253,10 @@ fn file_size_settings_keep_the_limit_and_claim_names_it() {
     let reminder = v["before_planning"].as_str().unwrap();
     assert!(reminder.contains("1500"), "{reminder}");
     assert!(reminder.contains("file-size:"), "{reminder}");
+    // Task-A03-dad249: the test-guardrail reminder follows, in the task language
+    // (this test machine's, so here Japanese), still at the end of the output.
+    assert!(reminder.contains("コードを書く前に"), "{reminder}");
+    assert!(reminder.contains("スキップ"), "{reminder}");
 
     let v = ok(&repo, &["file-size-settings", "--clear"]);
     assert_eq!(v["file_size"], Value::Null);
@@ -9208,6 +9276,56 @@ fn file_size_settings_keep_the_limit_and_claim_names_it() {
         guide.contains("alm ai-decided <id> \"file-size: "),
         "{guide}"
     );
+}
+
+/// Task-A03-dad249: after a claim, `alm` repeats the test-guardrail reminder in the task language
+/// the taskbag itself sets (`task_language`), for every language the app speaks. Each claim is a
+/// fresh taskbag, so a session holds one claim per repo.
+#[test]
+fn claim_reminder_follows_the_task_language() {
+    for (language, words) in [
+        (
+            "en",
+            [
+                "Before you write code",
+                "test guardrails",
+                "alm only reminds",
+            ],
+        ),
+        ("zh-CN", ["动手改代码之前", "测试护栏", "alm 只提醒"]),
+        (
+            "ja",
+            ["コードを書く前に", "テストの护栏", "alm は知らせるだけ"],
+        ),
+    ] {
+        let repo = filled();
+        ok(&repo, &["task-language", language]);
+        ok(&repo, &["ready", "A01-01"]);
+        let v = ok(
+            &repo,
+            &["--as", "s1", "claim", "A01-01", "--branch", "main"],
+        );
+        let reminder = v["before_planning"].as_str().unwrap();
+        for w in words {
+            assert!(reminder.contains(w), "{language}: {w}");
+        }
+        // The file-size reminder is still there, before the guardrail one.
+        assert!(reminder.contains("file-size:"), "{language}");
+        // The taskbag's language wins: the file-size reminder in no other language is there.
+        for other in ["zh-CN", "ja", "en"] {
+            if other != language {
+                let head = match other {
+                    "zh-CN" => "做计划之前",
+                    "ja" => "計画を立てる前に",
+                    _ => "Before you plan this task",
+                };
+                assert!(
+                    !reminder.contains(head),
+                    "{language}: {other} leaked into {reminder}"
+                );
+            }
+        }
+    }
 }
 
 /// Takeover (decision 0022 § 6 and § 7, Task-A01-sign613): a plain `alm claim` takes over a lost

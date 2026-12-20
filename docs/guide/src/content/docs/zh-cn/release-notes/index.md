@@ -7,6 +7,8 @@ sidebar:
 
 每个版本在这里都有一页，说明新增了什么、修好了什么。最新的版本排在侧边栏最前面。
 
+- [0.1.93](/allomos/zh-cn/release-notes/v0-1-93/)
+- [0.1.92](/allomos/zh-cn/release-notes/v0-1-92/)
 - [0.1.91](/allomos/zh-cn/release-notes/v0-1-91/)
 - [0.1.90](/allomos/zh-cn/release-notes/v0-1-90/)
 - [0.1.89](/allomos/zh-cn/release-notes/v0-1-89/)

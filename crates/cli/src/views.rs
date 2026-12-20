@@ -14,7 +14,8 @@ use serde_json::{Value, json};
 use crate::{
     Cli, Command, Done, approve, blocked_text, check_results, classify, decision_lines, effects,
     exceptions, finished_blockers_text, folders, heartbeat, indent, iteration_heading, links,
-    locate, reopen_lines, rules_line, stop_lines, task_json_in, task_line, traces_text,
+    locate, notes_long_line, reopen_lines, rules_line, stop_lines, task_json_in, task_line,
+    traces_text,
 };
 
 /// Runs the commands this module holds; `execute` in `lib.rs` sends only those here.
@@ -505,6 +506,13 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             let notes = handoff::project_notes(&root);
             text.push('\n');
             text.push_str(&notes_lines(&notes));
+            // Past the safety-net line count (Task-A03-glider865): the notes may have grown into
+            // a dated log. A fact; the trimming check belongs to whoever touches the file, and
+            // trimming is the agent's and the person's work.
+            let long = notes.lines.filter(|n| *n > handoff::LONG_LINES);
+            if let Some(lines) = long {
+                text.push_str(&notes_long_line(lines));
+            }
             let mut done = Done::new(
                 json!({
                     "taskbag": root,
@@ -519,6 +527,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     "approval_withdrawn": withdrawn,
                     "handoff_rules": rules,
                     "project_notes": notes,
+                    "project_notes_long": long.is_some(),
                     "cards_outside": outside,
                     "cards": if cards.is_empty() { Value::Null } else { json!(cards.trim_end()) },
                     "old_handoffs": old_handoffs,
