@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AboutWindow } from "./AboutWindow";
+import { CodeReviewDialog, type CodeReviewMessenger } from "./CodeReviewDialog";
 import { CompanionPage } from "./CompanionPage";
 import { ElementLabels } from "./ElementLabels";
 import { ForYouWindow } from "./ForYouWindow";
@@ -14,15 +15,37 @@ import "./styles.css";
 // no app to talk to: the companion page.
 const query = new URLSearchParams(window.location.search);
 const about = query.has("about");
+// Temporary (?review-demo, Task-A03-oar836): shows the Code Review dialog in a plain browser for a
+// screenshot; the stub stands in for the desktop app. Not part of the shipped window.
+const reviewDemo = query.has("review-demo");
 // `?for-you`: the For You window (Task-A01-oak609, decision 0028).
 const forYou = query.has("for-you");
 const inDesktopApp = "__TAURI_INTERNALS__" in window;
 const browserLanguages = () => Promise.resolve([...(navigator.languages ?? [])]);
 
+const demoAgents = [
+  { id: "claude_magpie_app", found: "Allomos", how: "link" },
+  { id: "codex_cli", found: "/usr/local/bin/codex", how: "sent" },
+] as const;
+const demoMessenger = {
+  findAgents: async () => [...demoAgents],
+  agentAccounts: async () => ({ accounts: [], defaults: {} }),
+  reviewWithAgent: async () => undefined,
+  proceedManualRequest: async (text: string) => text,
+  copyText: async () => undefined,
+} as unknown as CodeReviewMessenger;
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <I18nProvider systemLanguages={inDesktopApp ? desktopMessenger.systemLanguages : browserLanguages}>
-      {!inDesktopApp ? (
+      {reviewDemo ? (
+        <CodeReviewDialog
+          messenger={demoMessenger}
+          root="/allomos-taskbag"
+          task={{ id: "A03-oar836", title: "在任务详情面板提供「代码评审」按钮" } as never}
+          onClose={() => undefined}
+        />
+      ) : !inDesktopApp ? (
         <CompanionPage />
       ) : about ? (
         <AboutWindow messenger={desktopMessenger} />
