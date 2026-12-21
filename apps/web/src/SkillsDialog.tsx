@@ -135,8 +135,10 @@ export function SkillsDialog({
         ) : (
           <p className="muted small">{skill ? t("skills.read_only") : t("skills.intro")}</p>
         )}
+        {/* The notice view has no body: an empty .dialog-body would draw its two border lines. */}
+        {!notice && (
         <div className="dialog-body wizard-body">
-          {notice ? null : skill ? (
+          {skill ? (
             <>
               <pre className="skills-prompt">{prompt}</pre>
               <h3>{t("skills.agent")}</h3>
@@ -182,6 +184,7 @@ export function SkillsDialog({
             </>
           )}
         </div>
+        )}
         {error && <p className="banner error">{error}</p>}
         <div className="row">
           {skill && !notice && (
