@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Publish the AI skills list (task A03-donkey561).
+// Publish the prompt library (task A03-donkey561; renamed from "AI skills" in A03-cape056).
 // The source is data/skills.json; this script checks its shape and writes it to
-// site/skills/index.json, served at https://www.allomos.com/skills/index.json.
+// site/prompts/index.json, served at https://www.allomos.com/prompts/index.json.
+// The data format is unchanged: the "skills" field keeps its name.
 // It does not know which skills those are. Extra fields are kept, so a later
 // addition can ride along until a format version says otherwise.
 // It only changes local files: going online is a push to main (Cloudflare Pages
@@ -92,7 +93,7 @@ export function publish(source, target) {
 function main() {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
   const source = join(root, "data", "skills.json");
-  const target = join(root, "site", "skills", "index.json");
+  const target = join(root, "site", "prompts", "index.json");
   const shown = (p) => relative(process.cwd(), p) || p;
   const { changed, problems } = publish(source, target);
   if (problems.length) {
@@ -105,7 +106,7 @@ function main() {
     return;
   }
   console.log(`Wrote ${shown(target)} from ${shown(source)}.`);
-  console.log("Next, to publish it at https://www.allomos.com/skills/index.json:");
+  console.log("Next, to publish it at https://www.allomos.com/prompts/index.json:");
   console.log("  1. Ask the approver to approve this deployment (every push to main publishes site/).");
   console.log(`  2. With approval: git add -- ${shown(source)} ${shown(target)}, commit, and push to main.`);
   console.log("  3. After Cloudflare Pages has published it, open the address and check the list.");

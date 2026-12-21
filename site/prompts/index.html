@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt library · Allomos</title>
+<meta name="description" content="A published library of prompts for the project you have open. Read one here, or hand it to an agent from the Allomos desktop app.">
+<link rel="alternate" hreflang="en" href="https://www.allomos.com/prompts/">
+<link rel="alternate" hreflang="zh-CN" href="https://www.allomos.com/zh/prompts/">
+<link rel="alternate" hreflang="ja" href="https://www.allomos.com/ja/prompts/">
+<link rel="icon" href="/images/logo.svg" type="image/svg+xml">
+<meta property="og:title" content="Prompt library · Allomos">
+<meta property="og:description" content="A published library of prompts for the project you have open.">
+<meta property="og:url" content="https://www.allomos.com/prompts/">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/"><img src="/images/logo.svg" alt="">Allomos</a>
+    <nav>
+      <a class="sec" href="/prompts/" aria-current="true">Prompts</a>
+      <a class="sec" href="/products/">Products</a>
+      <a class="sec" href="/blog/">Blog</a>
+      <a href="https://github.com/allomos/allomos">GitHub</a>
+      <span class="lang"><a href="/prompts/" aria-current="page" lang="en">EN</a><a href="/zh/prompts/" lang="zh-CN">中文</a><a href="/ja/prompts/" lang="ja">日本語</a></span>
+    </nav>
+  </header>
+  <div class="page-head">
+    <h1>Prompt library</h1>
+    <p class="lead">Read a prompt here. In the desktop app, Prompt library opens the same list and types the full text into an agent you choose. You send it.</p>
+    <p class="note" id="prompts-status" hidden></p>
+  </div>
+  <div class="prompt-cards" id="prompt-cards"></div>
+  <noscript><p class="note"><a href="/prompts/index.json">The prompt library</a></p></noscript>
+</div>
+<script src="/prompts/list.js"></script>
+</body>
+</html>

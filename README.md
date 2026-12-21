@@ -40,7 +40,7 @@ A project moves through many sessions: Claude Code, Codex, several accounts, sev
 |---|---|---|
 | **Switching** | Hand the project between AI agents (and accounts) and between teammates, and pick up exactly where it stopped. | The same commands for every agent · handoff and resume in one step · hand the project to a teammate |
 | **Task management** | Keep the whole vibe-coding process on the record: every task and its status in one place, not scattered across chats. | Easy to review by hand · easy to maintain while you build and for years after |
-| **AI skills** *(in development)* | Work with agents in a way that gets better over time. | Learn each agent · switch cleanly · run the vibe-coding process · improve the results |
+| **Prompt library** *(in development)* | Work with agents in a way that gets better over time. | Learn each agent · switch cleanly · run the vibe-coding process · improve the results |
 | **Progress management** *(in development)* | See where the project stands and when it will land. | Progress by area · what waits on you · burndown and finish date · desktop, browser and phone |
 
 All four work on the same taskbag.
@@ -77,7 +77,7 @@ Tasks live as readable files in `.allomos/taskbag/`, versioned by your own Git, 
 
 Months later, when you or a new teammate come back to the code, the reason behind each change is still there.
 
-### AI skills: get better at working with agents *(in development)*
+### Prompt library: get better at working with agents *(in development)*
 
 Learn what Claude Code and Codex are each good at and how to set one up for your project; what to hand over when a task moves to another agent or account; the vibe-coding process (one task per outcome, a working copy per session, proven steps, your approval before anything leaves your machine); and choosing the model and effort for each task. Later: an agent drafts a whole project, and Allomos checks and previews it before you adopt it.
 
@@ -111,7 +111,7 @@ Your data stays local unless you choose to share it.
 | Done | v0.1 macOS local tracker | switch |
 | Now | v0.2 macOS + Windows, editing | switch |
 | Next | v0.4 progress view · v0.5 burndown and forecast | progress |
-| Later | v0.8 start and open agents · v0.9 phone at home · v0.10 phone anywhere | switch · progress · skills |
+| Later | v0.8 start and open agents · v0.9 phone at home · v0.10 phone anywhere | switch · progress · prompts |
 | Then | v0.13 cloud copy · v0.14 teams · v1.0 public release | switch |
 
 ## Built with Allomos

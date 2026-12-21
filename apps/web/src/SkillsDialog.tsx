@@ -1,6 +1,7 @@
-// AI Skills (task A03-donkey561): a button in the top bar opens the list published at
-// skills/index.json. A row shows that skill's full text. Open types it into the chosen agent
-// in the open project; Manual shows it to copy. The list is data: this file names no skill.
+// The prompt library (task A03-donkey561; renamed from "AI Skills" in A03-cape056):
+// a button in the top bar opens the list published at prompts/index.json. A row shows that
+// prompt's full text. Open types it into the chosen agent in the open project; Manual shows
+// it to copy. The list is data: this file names no prompt.
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "./i18n";
@@ -17,7 +18,7 @@ import { isProblem } from "./types";
 type SkillsMessenger = Pick<AgentMessenger, "skillsList" | "proceedWithAgent" | "proceedManualRequest" | "findAgents" | "agentAccounts"> &
   Pick<WorkspaceMessenger, "copyText">;
 
-/** The top bar's AI Skills button, beside For You, and the dialog it opens. */
+/** The top bar's Prompt library button, beside For You, and the dialog it opens. */
 export function TopActions({
   messenger,
   opened,

@@ -1,6 +1,7 @@
-// The AI Skills list (task A03-donkey561). The dialog shows whatever the list contains.
-// A skill's words are a map of language to text. The interface language is used when that
-// text is there; otherwise English; otherwise the first text the list gives.
+// The prompt library (task A03-donkey561; renamed from "AI Skills" in A03-cape056).
+// The dialog shows whatever the list contains. A prompt's words are a map of language to
+// text. The interface language is used when that text is there; otherwise English;
+// otherwise the first text the list gives.
 
 /** One skill as the desktop command returns it. Maps may hold languages this app does not speak. */
 export interface Skill {

@@ -1,6 +1,7 @@
-//! The online skills list (A03-donkey561): one JSON file on the web, by default
-//! `https://www.allomos.com/skills/index.json`. The app reads it with one plain GET,
-//! carrying no personal details, when AI Skills opens and when Refresh is clicked.
+//! The online prompt library (A03-donkey561; renamed from "AI Skills" in
+//! A03-cape056): one JSON file on the web, by default
+//! `https://www.allomos.com/prompts/index.json`. The app reads it with one plain GET,
+//! carrying no personal details, when the Prompt library opens and when Refresh is clicked.
 //! A list read whole is kept on this computer and used when the web cannot be read,
 //! or when `version` is not one this app knows. Fields this app does not know are
 //! ignored. Nothing here names a particular skill: the list is data.
@@ -12,7 +13,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// Allomos's own list.
-pub const DEFAULT_URL: &str = "https://www.allomos.com/skills/index.json";
+pub const DEFAULT_URL: &str = "https://www.allomos.com/prompts/index.json";
 /// Format `version` this app reads. A newer version is left unread and the saved copy is used.
 const FORMAT: u64 = 1;
 /// The copy kept on this computer, in the settings folder.
@@ -142,7 +143,7 @@ fn read_copy(dir: &Path, url: &str) -> Option<SkillsList> {
     parse(v["list"].as_str()?).ok()
 }
 
-/// AI Skills: read the list now.
+/// Prompt library: read the list now.
 #[tauri::command]
 pub async fn skills_list() -> SkillsRead {
     let dir = allomos_store::settings_dir();

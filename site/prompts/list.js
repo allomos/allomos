@@ -1,12 +1,13 @@
-// Renders /skills/index.json into #skill-cards. The page's language picks the text.
+// Renders /prompts/index.json into #prompt-cards. The page's language picks the text.
+// The JSON keeps its "skills" field (the data format is unchanged); only words changed.
 (function () {
   var lang = document.documentElement.lang || "en";
-  var root = document.getElementById("skill-cards");
-  var status = document.getElementById("skills-status");
+  var root = document.getElementById("prompt-cards");
+  var status = document.getElementById("prompts-status");
   var words = {
-    en: { missing: "The skills list could not be read.", updated: "Updated" },
-    "zh-CN": { missing: "读不到技能清单。", updated: "更新" },
-    ja: { missing: "スキル一覧を読めませんでした。", updated: "更新" }
+    en: { missing: "The prompt library could not be read.", updated: "Updated" },
+    "zh-CN": { missing: "读不到指令清单。", updated: "更新" },
+    ja: { missing: "プロンプト一覧を読めませんでした。", updated: "更新" }
   };
   var w = words[lang] || words.en;
   function text(map) {
@@ -22,26 +23,26 @@
     status.hidden = false;
     status.textContent = w.missing;
   }
-  fetch("/skills/index.json").then(function (response) {
-    if (!response.ok) throw new Error("skills");
+  fetch("/prompts/index.json").then(function (response) {
+    if (!response.ok) throw new Error("prompts");
     return response.json();
   }).then(function (data) {
-    var skills = Array.isArray(data.skills) ? data.skills : [];
+    var prompts = Array.isArray(data.skills) ? data.skills : [];
     if (typeof data.updated === "string" && data.updated) {
       status.hidden = false;
       status.textContent = lang === "en" ? w.updated + " " + data.updated : data.updated + " " + w.updated;
     }
-    skills.forEach(function (skill) {
-      var title = text(skill && skill.title);
+    prompts.forEach(function (prompt) {
+      var title = text(prompt && prompt.title);
       if (!title) return;
       var card = document.createElement("article");
       card.className = "card";
       var heading = document.createElement("h2");
       heading.textContent = title;
       var summary = document.createElement("p");
-      summary.textContent = text(skill.summary);
+      summary.textContent = text(prompt.summary);
       var body = document.createElement("pre");
-      body.textContent = text(skill.prompt);
+      body.textContent = text(prompt.prompt);
       card.appendChild(heading);
       card.appendChild(summary);
       card.appendChild(body);
