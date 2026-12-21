@@ -68,7 +68,7 @@ import { baseChoice, type Creating } from "./createFlow";
 import { GroupEditForm } from "./GroupEditForm";
 import { folderFilterValue, keepFolder, newTaskFolders, readFolderFilter, showFolders, type FolderInfo } from "./folderFlow";
 import { toIterationChange, type Editing, type GroupDraft } from "./groupEditFlow";
-import { iterationPlaces } from "./iterationPlace";
+import { iterationPlaces, iterationSub } from "./iterationPlace";
 import { MonitorControl, useMonitor } from "./Monitor";
 import { MonitorDialog } from "./MonitorDialog";
 import { readyTasks, type OpenedFrom } from "./monitorFlow";
@@ -77,7 +77,7 @@ import { evidenceReader } from "./evidenceFlow";
 import { intervalMinutes, lostAfterMinutes } from "./heartbeatFlow";
 import { TabActive } from "./tabActive";
 import type { TabStart } from "./tabsFlow";
-import { isProblem, type Edit, type InstructionFiles, type Issue, type Iteration, type NewIteration, type NextIds, type Opened, type Problem, type SetupState, type Task, type TaskHistory } from "./types";
+import { isProblem, type Edit, type InstructionFiles, type Issue, type NewIteration, type NextIds, type Opened, type Problem, type SetupState, type Task, type TaskHistory } from "./types";
 
 /** The file manager's name on this computer, for the button's words. */
 const FILE_MANAGER_KEY = /Mac/.test(navigator.userAgent)
@@ -1901,6 +1901,7 @@ function TaskbagView({
                 onOpenSession={desktop ? () => desktop.openAgentSession(opened.root, selected.id) : undefined}
                 onTakeOver={desktop ? () => setProceeding(selected) : undefined}
                 onHandOver={desktop ? () => setHandingOver(selected.id) : undefined}
+                codeReview={desktop ? { messenger: desktop, root: opened.root } : undefined}
                 lostAfter={lostAfter}
                 lastChange={opened.last_changed?.[selected.id]}
                 reader={desktop ? evidenceReader(desktop, opened.root) : undefined}
@@ -1991,15 +1992,6 @@ function TaskbagView({
       )}
     </>
   );
-}
-/** An iteration's release and dates, for the line under its name. */
-function iterationSub(it: Iteration, t: ReturnType<typeof useI18n>["t"]): string {
-  const parts: string[] = [];
-  if (it.release) parts.push(t("iteration.release", { release: it.release }));
-  if (it.start && it.end) parts.push(t("iteration.dates", { start: it.start, end: it.end }));
-  else if (it.start) parts.push(t("iteration.from", { start: it.start }));
-  else if (it.end) parts.push(t("iteration.until", { end: it.end }));
-  return parts.join(" · ");
 }
 
 function Issues({ issues, onDownload }: { issues: Issue[]; onDownload: () => void }) {

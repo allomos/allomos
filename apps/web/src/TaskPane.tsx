@@ -47,11 +47,13 @@ import { HeartbeatLine, TakeOverButton } from "./Heartbeat";
 import { heldFact, isMonitored } from "./heartbeatFlow";
 import { paneFocus, type FocusPart } from "./paneFocusFlow";
 import { HandoverButton } from "./HandoverDialog";
+import { CodeReviewDialog, type CodeReviewOffer } from "./CodeReviewDialog";
+import { AiDecidedBadge, HumanCheckBadge } from "./TaskBadges";
 import { ACTIVE_MINUTES, paneAgent, titleOpen, session, sessionPlace } from "./sessionFlow";
 import { agentId, agentName } from "./quotaFlow";
 import { blockerParts, check, checkedLabel, chipLabels, decisionDetails, decisionsToReview, humanCheckNote, labelText, stopText, toCheck, toReview } from "./stopFlow";
 import { LabelChips } from "./LabelChips";
-import { BlockerList, checkTitle } from "./TaskRow";
+import { BlockerList } from "./TaskRow";
 import { BlockedByPicker } from "./BlockedByPicker";
 import { toggleFolder, type FolderInfo } from "./folderFlow";
 import { LEVELS, difficultyOf, difficultyText, levelText } from "./difficultyFlow";
@@ -81,6 +83,7 @@ export function TaskPane({
   onOpenSession,
   onTakeOver,
   onHandOver,
+  codeReview,
   onApprove,
   onWithdraw,
   onOpenTask,
@@ -126,6 +129,8 @@ export function TaskPane({
   onTakeOver?: () => void;
   /** Hand over to another agent… (Task-A01-minnow200); left out where agents cannot be opened. */
   onHandOver?: () => void;
+  /** Code Review… (Task-A03-oar836): the review dialog's messenger and taskbag; desktop only. */
+  codeReview?: CodeReviewOffer;
   /** Approves the task's plan, as `alm approve` (channel app): `shown` is the description the person read;
    * `ready` also makes a backlog task ready (Task-A01-baker800). Desktop only. Rejects with a Problem. */
   onApprove?: (shown: string, expires: string | null, ready: boolean) => Promise<void>;
@@ -167,10 +172,15 @@ export function TaskPane({
   // Open in Claude was pressed, in the title or in the Session row (Task-A03-smile488): the app was
   // asked; whether it opened cannot be known. The note shows beside the button that was pressed.
   const [sessionAsked, setSessionAsked] = useState<"top" | "row" | null>(null);
+  // Code Review… (Task-A03-oar836): the dialog open or not, and what it reported when it closed.
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewNote, setReviewNote] = useState<string | null>(null);
   // A new task starts at the top of the pane, with nothing being changed.
   useEffect(() => {
     ref.current?.scrollTo?.({ top: 0 });
     setSessionAsked(null);
+    setReviewing(false);
+    setReviewNote(null);
     setEditing(null);
     setAsking(null);
     setApproving(null);
@@ -795,12 +805,17 @@ export function TaskPane({
             <span className="id">{task.id}</span> {task.title} {changeButton("title")} {topButton}
             {onTakeOver && <> <TakeOverButton task={task} lostAfter={lostAfter} lastChange={lastChange} anyHolder onTakeOver={onTakeOver} /></>}
             {onHandOver && <> <HandoverButton task={task} onHandOver={onHandOver} /></>}
+            {/* Code Review… (Task-A03-oar836): always available, whatever the task's state. */}
+            {codeReview && (
+              <button type="button" className="link small" onClick={() => setReviewing(true)}> {t("pane.code_review")} </button>
+            )}
           </h2>
         )}
         <button type="button" className="close" onClick={onClose} title={t("pane.close")} aria-label={t("pane.close")}>
           ×
         </button>
       </header>
+      {reviewNote && <p className="banner update small" role="status">{reviewNote}</p>}
       {toCheck(task) ? (
         <EvidenceScreen task={task} ask={ask} onLink={onLink} decisions={(reviewBox || detailsBox) && <>{reviewBox}{detailsBox}</>} actions={<>{checkBox}{returnBox}</>} reader={reader} />
       ) : (
@@ -1041,29 +1056,10 @@ export function TaskPane({
           </>
         )}
       </details>
+      {/* Code Review… (Task-A03-oar836): its report shows as the note under the header. */}
+      {reviewing && codeReview && (
+        <CodeReviewDialog messenger={codeReview.messenger} root={codeReview.root} task={task} onClose={(message) => { setReviewing(false); setReviewNote(message); }} />
+      )}
     </aside>
-  );
-}
-
-/** "Not human-checked" on a task finished without the human check (Task-A03-18): in the lists
- * and the task pane's header; hovering shows why. */
-export function HumanCheckBadge({ task }: { task: Task }) {
-  const { t } = useI18n();
-  return (
-    <span className="badge to-check" title={checkTitle(task, t)}>
-      {t("task.not_human_checked")}
-    </span>
-  );
-}
-
-/** "AI decisions to review" on a task that carries that label (Task-A03-19, decision 0020): in the
- * lists and the task pane; hovering says how many the history holds. */
-export function AiDecidedBadge({ task }: { task: Task }) {
-  const { t } = useI18n();
-  const count = decisionsToReview(task).length;
-  return (
-    <span className="badge ai-decided" title={count > 0 ? t("task.ai_decided_title", { count }) : t("label.meaning.ai_decisions")}>
-      {t("task.ai_decided")}
-    </span>
   );
 }

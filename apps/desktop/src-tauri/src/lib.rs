@@ -31,6 +31,7 @@ mod new_task_settings;
 mod pairing;
 mod project_settings;
 mod risk_settings;
+mod review_commands;
 mod screen_capture;
 mod sessions;
 mod skills;
@@ -330,6 +331,7 @@ pub fn run() {
             agent_commands::proceed_run_mode,
             agent_commands::focus_launched_terminal,
             agent_commands::proceed_manual_request,
+            review_commands::review_with_agent,
             former_worktree::former_worktree,
             code_changes::code_changes,
             evidence_screenshot::evidence_screenshot,

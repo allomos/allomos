@@ -39,9 +39,9 @@ const LOOK_MS = 5000;
 type ForYouMessenger = TaskbagMessenger &
   Pick<
     WorkspaceMessenger,
-    "openTaskLink" | "followTaskbag" | "nextIds" | "approveTask" | "withdrawApproval" | "codeChanges" | "evidenceScreenshot" | "captureEvidenceScreen"
+    "openTaskLink" | "followTaskbag" | "nextIds" | "approveTask" | "withdrawApproval" | "codeChanges" | "evidenceScreenshot" | "captureEvidenceScreen" | "copyText"
   > &
-  Pick<AgentMessenger, "openAgentSession" | "confirmRequests" | "humanQueue"> &
+  Pick<AgentMessenger, "openAgentSession" | "confirmRequests" | "humanQueue" | "findAgents" | "agentAccounts" | "reviewWithAgent" | "proceedManualRequest"> &
   Pick<WindowMessenger, "forYouProject" | "onForYouProject" | "setForYouTitle">;
 
 type ForYouButtonMessenger = Pick<AgentMessenger, "confirmRequests" | "humanQueue"> & Pick<WindowMessenger, "openForYou">;
@@ -451,6 +451,7 @@ function ForYouBody({
               onNewIteration={(iteration) => after(messenger.addIterationAndPlan(root, selected.id, iteration))}
               folders={folders}
               onOpenSession={() => messenger.openAgentSession(root, selected.id)}
+              codeReview={{ messenger, root }}
               lostAfter={lostAfterMinutes(box?.project)}
               lastChange={opened.last_changed?.[selected.id]}
               ask={ask}

@@ -160,6 +160,7 @@ export const desktopMessenger: Messenger = {
   proceedRunMode: (id, agent, language) => invoke<string>("proceed_run_mode", { id, agent, language }),
   focusLaunchedTerminal: (tab) => invoke<boolean>("focus_launched_terminal", { tab }),
   proceedManualRequest: (request) => invoke<string>("proceed_manual_request", { request }),
+  reviewWithAgent: (agent, taskbag, request) => invoke<void>("review_with_agent", { agent, taskbag, request }),
   formerWorktree: (taskbag, folder, working) => invoke<FormerWorktree | null>("former_worktree", { taskbag, folder, working }),
   codeChanges: (taskbag, hashes) => invoke<CodeChanges>("code_changes", { taskbag, hashes }),
   evidenceScreenshot: (taskbag, task, file) => invoke<ArrayBuffer>("evidence_screenshot", { taskbag, task, file }),

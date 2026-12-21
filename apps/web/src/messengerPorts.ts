@@ -410,6 +410,9 @@ export interface AgentMessenger {
   focusLaunchedTerminal(tab: SessionTab): Promise<boolean>;
   /** Work on it… with Manual: `request` as the person copies it. */
   proceedManualRequest(request: string): Promise<string>;
+  /** Code Review… (Task-A03-oar836): opens `agent` in the project folder with the final review
+  * `request` typed in, with normal permissions (never quiet mode). */
+  reviewWithAgent(agent: string, taskbag: string, request: string): Promise<void>;
   /** Take over… (Task-A01-flag101): the former holder's worktree on `working`, or null. */
   formerWorktree(taskbag: string, folder: string | null, working: string): Promise<FormerWorktree | null>;
   /** Build a new app… (Task-A03-25-02): opens `agent` in `project` with the goal prompt typed in. */
