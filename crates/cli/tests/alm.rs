@@ -3012,7 +3012,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v51)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v52)"), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
@@ -3029,7 +3029,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v51)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v52)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
@@ -6814,7 +6814,19 @@ fn task_commands_list_what_the_task_is_missing() {
         ],
     );
     assert_eq!(v["missing"], json!([]), "{v}");
-    assert_eq!(v["task"]["session"]["agent"], "claude-code", "{v}");
+    // Task-A03-market195: with no `--session-agent` and the ambiguous `claude-code` recorded,
+    // `alm` corrects it to `claude-magpie` when its own ancestry shows a Magpie client; elsewhere
+    // the recorded agent stays.
+    let corrected = allomos_cli::magpie::runs_under_magpie();
+    assert_eq!(
+        v["task"]["session"]["agent"],
+        if corrected {
+            "claude-magpie"
+        } else {
+            "claude-code"
+        },
+        "{v}"
+    );
     assert_eq!(v["task"]["session"]["id"], "s2");
     // Someone else's task, or nothing to record: refused.
     refused(

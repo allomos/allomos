@@ -44,7 +44,11 @@ the project notes (below).
   merges back into it; the claim records your working branch and prints the base to start from
   and merge into, with the Git commands as the example. When you claim, pass what the Allomos
   app needs to reopen your session: `--session-agent <your agent's id>`, `--session-id <your
-  session's ID>`, and whatever else your agent needs to reopen it. In the Claude desktop app
+  session's ID>`, and whatever else your agent needs to reopen it. `--session-agent` names the
+  client you really run in: a Magpie session (its terminal or the Magpie Claude desktop app) is
+  `claude-magpie`, a plain Claude session (its terminal or the Claude desktop app) is
+  `claude-code` — with any other value the Allomos app reopens the session through the wrong
+  client. In the Claude desktop app
   you must also pass `--session-kind desktop --app-session-id <its local_… ID>`: without them
   the Allomos app resumes your session in a terminal instead of opening it in the Claude app
   (in a terminal, pass `--session-kind terminal`). After a command that changes a task, `alm`

@@ -151,7 +151,12 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// 51: after a merge, only the worktree and the merged local branch are cleaned up; nothing asks
 /// to delete the working branch on `origin` — it stays, no side effect, the approver deletes it
 /// when they want (Task-A03-street722).
-pub const SECTION_VERSION: u32 = 51;
+/// 52: `--session-agent` names the client the session really runs in — a Magpie session (its
+/// terminal or the Magpie Claude desktop app) is `claude-magpie`, a plain Claude session is
+/// `claude-code`; `alm session` without `--session-agent` corrects an ambiguous `claude` when its
+/// own process ancestry shows a Magpie client, and the Allomos app reopens a Magpie desktop
+/// session in a terminal through Magpie (Task-A03-market195).
+pub const SECTION_VERSION: u32 = 52;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

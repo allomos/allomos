@@ -30,6 +30,18 @@ test("a recorded session says where it runs and is kept as the last session afte
   assert.equal(sessionPlace(task({ session: { id: "s1" } })), "terminal");
   assert.equal(sessionPlace(task({ session: { agent: "claude-code" } })), null);
   assert.equal(sessionPlace(task()), null);
+  // Task-A03-market195: a Magpie desktop session resumes in a terminal through Magpie.
+  assert.equal(
+    sessionPlace(task({ session: { agent: "claude-magpie", kind: "desktop", id: "s1", app_session_id: "local_1" } })),
+    "terminal",
+  );
+  // A Magpie terminal session is a terminal either way.
+  assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", kind: "terminal", id: "s1" } })), "terminal");
+  // Without a plain session ID there is nothing to resume: the app link stays when recorded.
+  assert.equal(
+    sessionPlace(task({ session: { agent: "claude-magpie", kind: "desktop", app_session_id: "local_1" } })),
+    "app",
+  );
   const h = history({ seen: [{ by: "claude/x", at: "2026-10-22T08:00:00Z", agent: "claude" }] });
   const released = task({ state: "ready", holder: null, session: { by: "claude/x", id: "s1" } });
   assert.deepEqual(session(released, h, now), { kind: "last_session", at: "2026-10-22T08:00:00Z" });

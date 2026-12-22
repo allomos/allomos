@@ -117,7 +117,9 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    field is unknown, check `alm --version` (or `which alm`) first.
    When you claim, pass what the Allomos app needs to reopen your session: `--session-agent
    <your agent's id>`, `--session-id <your session's ID>`, and whatever else your agent needs to
-   reopen it. In the Claude desktop app you must also pass `--session-kind desktop
+   reopen it. `--session-agent` names the client you really run in: a Magpie session (its
+   terminal or the Magpie Claude desktop app) is `claude-magpie`, a plain Claude session (its
+   terminal or the Claude desktop app) is `claude-code`. In the Claude desktop app you must also pass `--session-kind desktop
    --app-session-id <its local_… ID>`: without them the Allomos app resumes your session in a
    terminal instead of opening it in the Claude app (in a terminal, pass `--session-kind
    terminal`). alm stores what you pass and checks nothing; the task keeps

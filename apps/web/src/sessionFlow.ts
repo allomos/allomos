@@ -47,9 +47,18 @@ export type Session =
 /** Where the recorded session runs, so the pane can reopen it. */
 export type SessionPlace = "app" | "terminal";
 
-/** Where the task's recorded session runs; null: nothing to reopen (older claims, other agents). */
+/** Whether the recorded agent is a Magpie client in any spelling `alm` keeps (Task-A03-market195). */
+function magpieAgent(agent?: string | null): boolean {
+  const a = (agent ?? "").trim().toLowerCase().replace(/[^a-z]/g, "");
+  return a === "claudemagpie" || a === "magpieclaude";
+}
+
+/** Where the task's recorded session runs; null: nothing to reopen (older claims, other agents).
+ * A Magpie desktop session runs in a terminal: the Magpie app has no session link of its own,
+ * so it resumes through Magpie there (Task-A03-market195). */
 export function sessionPlace(task: Task): SessionPlace | null {
   const s = task.session;
+  if (magpieAgent(s?.agent) && s?.kind?.trim().toLowerCase() === "desktop" && s?.id?.trim()) return "terminal";
   if (s?.app_session_id?.trim()) return "app";
   if (s?.id?.trim()) return "terminal";
   return null;

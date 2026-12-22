@@ -14,7 +14,11 @@ use crate::agents;
 /// Open the chosen agent in the project folder of the taskbag at `taskbag` with `request` (written
 /// by the interface, perhaps edited by the person) typed in.
 #[tauri::command]
-pub(crate) fn review_with_agent(agent: String, taskbag: PathBuf, request: String) -> Result<(), Problem> {
+pub(crate) fn review_with_agent(
+    agent: String,
+    taskbag: PathBuf,
+    request: String,
+) -> Result<(), Problem> {
     let project = allomos_store::versions::project_folder(&taskbag);
     if !project.is_dir() {
         return Err(Problem::StartupNotAFolder {
