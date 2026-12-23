@@ -362,6 +362,8 @@ export interface MonitorMessenger {
 export interface AgentMessenger {
   /** Reopens the session task `task` records (Task-A03-hive049). Rejects with a Problem when unavailable. */
   openAgentSession(root: string, task: string): Promise<void>;
+  /** Whether the Magpie Claude desktop app is on this computer; false outside macOS (Task-A03-owl401). */
+  hasMagpieApp(): Promise<boolean>;
   /** The agent `alm` last ran under for a task in the taskbag at `root`, from its events (Task-A03-27). */
   lastAgent(root: string): Promise<LastAgent | null>;
   /** The AI agents on this computer that can be asked to add Allomos's instructions. */

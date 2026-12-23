@@ -21,6 +21,7 @@ mod heartbeat_settings;
 mod lan;
 mod lan_commands;
 mod link_handler;
+mod magpie_app;
 mod menu;
 mod monitor_loop;
 mod monitor_menu;
@@ -294,6 +295,7 @@ pub fn run() {
             taskbag_commands::show_in_file_manager,
             taskbag_commands::open_task_link,
             taskbag_commands::open_agent_session,
+            taskbag_commands::has_magpie_app,
             system_languages,
             save_ui_language,
             owner_name,

@@ -202,8 +202,8 @@ pub(crate) fn open_task_link(root: PathBuf, task: String, link: String) -> Resul
     })
 }
 
-/// Reopen the session task `task` records (Task-A03-hive049): the Claude app's link, or
-/// `claude --resume` in a terminal. Read from the task itself, never from the window's copy.
+/// Reopen the session task `task` records (Task-A03-hive049): in the Claude app or the Magpie
+/// Claude app, or `claude --resume` in a terminal. Read from the task itself, never from the window's copy.
 #[tauri::command(async)]
 pub(crate) fn open_agent_session(root: PathBuf, task: String) -> Result<(), Problem> {
     let (bag, _) = allomos_store::taskbag_of(&root, load(&root))?;
@@ -211,11 +211,23 @@ pub(crate) fn open_agent_session(root: PathBuf, task: String) -> Result<(), Prob
     let how = found
         .session
         .as_ref()
-        .and_then(|s| sessions::reopen(s, &allomos_store::allomos_folder(&root)))
+        .and_then(|s| {
+            let magpie = sessions::wants_magpie_app(s)
+                .then(crate::agents::magpie_app)
+                .flatten();
+            sessions::reopen(s, &allomos_store::allomos_folder(&root), magpie.as_deref())
+        })
         .ok_or(Problem::NoSession {
             id: found.id.clone(),
         })?;
     sessions::open(&how)
+}
+
+/// Whether the Magpie Claude desktop app is on this computer (macOS only), so the button that
+/// reopens a session says what it will do (Task-A03-owl401).
+#[tauri::command(async)]
+pub(crate) fn has_magpie_app() -> bool {
+    crate::agents::magpie_app().is_some()
 }
 
 /// Show the open taskbag's folder in Finder or Explorer.

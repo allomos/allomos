@@ -44,6 +44,7 @@ import { EffectsBox, HistoryBox, LinksBox } from "./PaneRecords";
 import { HandoverButton } from "./HandoverDialog";
 import { CodeReviewDialog, type CodeReviewOffer } from "./CodeReviewDialog";
 import { AiDecidedBadge, HumanCheckBadge } from "./TaskBadges";
+import { useMagpieApp } from "./magpieApp";
 import { ACTIVE_MINUTES, paneAgent, titleOpen, session, sessionPlace } from "./sessionFlow";
 import { agentId, agentName } from "./quotaFlow";
 import { blockerParts, check, checkedLabel, chipLabels, decisionDetails, decisionsToReview, humanCheckNote, labelText, stopText, toCheck, toReview } from "./stopFlow";
@@ -141,6 +142,7 @@ export function TaskPane({
   reader?: import("./evidenceFlow").EvidenceReader; // the Evidence screen's What changed (git) and screenshots (desktop only)
 }) {
   const { t, problem } = useI18n();
+  const magpieApp = useMagpieApp();
   const taskT = useTaskT();
   const ref = useRef<HTMLElement>(null);
   const [editing, setEditing] = useState<EditField | null>(null);
@@ -408,7 +410,7 @@ export function TaskPane({
       : t("box.unplanned");
   // Task-A03-37: who is responsible, which agent, the check and the session, each on its own row.
   const agent = paneAgent(task, history);
-  const sess = session(task, history, new Date());
+  const sess = session(task, history, new Date(), magpieApp);
   const agentText = agent
     ? (() => {
         const who = agent.agent ? t("pane.agent_value", { by: agent.by, agent: agentName(agentId(agent.agent)) }) : agent.by;
@@ -416,7 +418,7 @@ export function TaskPane({
       })()
     : null;
   // Task-A03-hive049: where the session runs, and one button to reopen it (the desktop app only).
-  const place = sessionPlace(task);
+  const place = sessionPlace(task, magpieApp);
   const sessionWhen = !sess
     ? null
     : sess.kind === "unknown"
@@ -447,7 +449,7 @@ export function TaskPane({
     ) : null;
   // Task-A03-smile488: the open button in the title, after Change (approver, 2026-10-27), a normal
   // button with the "opens elsewhere" icon.
-  const topButton = titleOpen(task, !!onOpenSession) ? (
+  const topButton = titleOpen(task, !!onOpenSession, magpieApp) ? (
     <>
       <button type="button" className="with-icon pane-open" onClick={() => openSession("top")}>
         <svg className="button-icon" viewBox="0 0 20 20" aria-hidden="true">

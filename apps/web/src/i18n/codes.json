@@ -286,6 +286,9 @@
   "link_url_invalid": [
     "url"
   ],
+  "magpie_not_started": [
+    "seconds"
+  ],
   "merge_conflict": [],
   "no_session": [
     "id"

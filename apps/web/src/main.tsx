@@ -5,6 +5,7 @@ import { CompanionPage } from "./CompanionPage";
 import { ElementLabels } from "./ElementLabels";
 import { ForYouWindow } from "./ForYouWindow";
 import { I18nProvider } from "./i18n";
+import { MagpieAppProvider } from "./magpieApp";
 import { desktopMessenger, desktopTabs } from "./messenger";
 import { WindowTabs } from "./WindowTabs";
 import "./styles.css";
@@ -27,9 +28,13 @@ createRoot(document.getElementById("root")!).render(
       ) : about ? (
         <AboutWindow messenger={desktopMessenger} />
       ) : forYou ? (
-        <ForYouWindow messenger={desktopMessenger} />
+        <MagpieAppProvider messenger={desktopMessenger}>
+          <ForYouWindow messenger={desktopMessenger} />
+        </MagpieAppProvider>
       ) : (
-        <WindowTabs messenger={desktopMessenger} tabs={desktopTabs} settings={desktopTabs} />
+        <MagpieAppProvider messenger={desktopMessenger}>
+          <WindowTabs messenger={desktopMessenger} tabs={desktopTabs} settings={desktopTabs} />
+        </MagpieAppProvider>
       )}
     </I18nProvider>
   </StrictMode>,

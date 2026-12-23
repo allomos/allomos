@@ -374,6 +374,7 @@
   "problem.clipboard_failed": "テキストをクリップボードにコピーできません：{detail}。上のテキスト自身を選択してコピーしてください。",
   "problem.no_session": "タスク {id} には開けるセッションの記録がありません。",
   "problem.session_open_failed": "セッションを開けません：{detail}。",
+  "problem.magpie_not_started": "Magpie Claude アプリが {seconds} 秒以内に準備できなかったため、セッションを開いていません。Claude Magpie を自分で開いてから、もう一度お試しください。",
   "problem.update_failed": "「肩代」はアップデートをインストールできませんでした：{detail}。お使いのバージョンはそのままです。",
   "problem.agent_not_found": "このコンピューターに AI エージェント {agent} が見つかりませんでした。もう一度エージェントを探してください。",
   "problem.confirm_declined": "「肩代」でキャンセルが選ばれたため、何も変えてはいけません。",

@@ -54,16 +54,22 @@ function magpieAgent(agent?: string | null): boolean {
   return word === "magpie" || /^(claude[-_]magpie|magpie[-_]claude)/.test(word);
 }
 
-/** The IDs `sessions.rs` puts in a command line; with any other it does not resume in a terminal. */
+/** The IDs `sessions.rs` puts in a link or a command line; it uses no other. */
 const PLAIN_ID = /^[A-Za-z0-9_.-]+$/;
+const plainId = (id?: string | null): boolean => PLAIN_ID.test(id?.trim() ?? "");
 
 /** Where the task's recorded session runs; null: nothing to reopen (older claims, other agents).
- * A Magpie session with a session ID resumes in a terminal, whatever its kind, as `reopen` in
- * `sessions.rs` does: the two must agree, or the button says one thing and does another
- * (Task-A03-market195). */
-export function sessionPlace(task: Task): SessionPlace | null {
+ * `magpieApp`: the Magpie Claude desktop app is on this computer. A Magpie desktop session opens
+ * there (Task-A03-owl401); every other Magpie session resumes in a terminal, never in the plain
+ * Claude app. `reopen` in `sessions.rs` does the same: the two must agree, or the button says one
+ * thing and does another (Task-A03-market195). */
+export function sessionPlace(task: Task, magpieApp: boolean): SessionPlace | null {
   const s = task.session;
-  if (magpieAgent(s?.agent) && PLAIN_ID.test(s?.id?.trim() ?? "")) return "terminal";
+  if (magpieAgent(s?.agent)) {
+    const desktop = s?.kind?.trim().toLowerCase() === "desktop";
+    if (magpieApp && desktop && plainId(s?.app_session_id)) return "app";
+    return plainId(s?.id) ? "terminal" : null;
+  }
   if (s?.app_session_id?.trim()) return "app";
   if (s?.id?.trim()) return "terminal";
   return null;
@@ -72,15 +78,15 @@ export function sessionPlace(task: Task): SessionPlace | null {
 /** The open button in the title, after its Change button (Task-A03-smile488): whenever the task
  * records a session and this app can open it (the desktop app), whatever the task's state.
  * Null: no button. */
-export function titleOpen(task: Task, canOpen: boolean): SessionPlace | null {
-  return canOpen ? sessionPlace(task) : null;
+export function titleOpen(task: Task, canOpen: boolean, magpieApp: boolean): SessionPlace | null {
+  return canOpen ? sessionPlace(task, magpieApp) : null;
 }
 
 /** The holder's session; when nobody holds the task, the last one it records; else null. */
-export function session(task: Task, history: TaskHistory | null, now: Date): Session | null {
+export function session(task: Task, history: TaskHistory | null, now: Date, magpieApp: boolean): Session | null {
   const holder = task.holder?.trim();
   if (!holder) {
-    if (!sessionPlace(task)) return null;
+    if (!sessionPlace(task, magpieApp)) return null;
     const by = task.session?.by?.trim();
     return { kind: "last_session", at: (by && history?.seen?.find((s) => s.by === by)?.at) || null };
   }
