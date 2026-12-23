@@ -1,6 +1,6 @@
 # Build the unsigned Windows (x64) installer and alm.exe on a Mac, into target/windows/.
 # Run from the repository root: bash apps/desktop/scripts/build-windows.sh
-# One-time tools: docs/workflow/CODING_RULES.md § Building for Windows.
+# One-time tools: docs/workflow/RUN_AND_PUBLISH.md § Building for Windows.
 set -e
 # Homebrew's rustup and llvm are keg-only, so they are put on PATH here and nowhere else.
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/opt/llvm/bin:$PATH"

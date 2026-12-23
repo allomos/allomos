@@ -1,6 +1,6 @@
 # Allomos — plan
 
-> Status: **draft, first written 2026-09-27, last revised 2026-11-12.** Decisions marked *proposed* are recommendations awaiting the owner's confirmation. Full records: [decisions/](../decisions/README.md); requirements: [REQUIREMENTS.md](./REQUIREMENTS.md); discussions: [all records](../README.md#discussions). Allomos is developed by AI agents following [AGENTS.md](../../AGENTS.md).
+> Status: **draft, first written 2026-09-27, last revised 2026-12-23.** Decisions marked *proposed* are recommendations awaiting the owner's confirmation. Full records: [decisions/](../decisions/README.md); requirements: [REQUIREMENTS.md](./REQUIREMENTS.md); discussions: [all records](../README.md#discussions). Allomos is developed by AI agents following [AGENTS.md](../../AGENTS.md).
 
 ## 1. Problem
 
@@ -161,76 +161,67 @@ flowchart TD
 
 ## 9. Roadmap — releases
 
-**Rapid iteration (owner, 2026-10-04; the 15 iterations confirmed the same day).** Iterations are numbered 1–15; each ends in a release (v0.1 … v0.14, then v1.0). Allomos grows from a small prototype. **Every release is a usable product**: an installable desktop app (macOS and Windows; unsigned builds until v1.0) that someone can use for real work, and that the next release extends. Each release is built as thin end-to-end slices: interface → Rust rules → files in the taskbag. No release is "only a library" or "only a backend". Agents and the owner use each release on real projects (Allomos itself, the SSR migration) before the next one starts, and what they learn can reorder the later releases.
+**This section keeps the direction only.** What is being worked on now, what is finished and what comes next live in the taskbag: `alm list --by iteration`. When the two differ, the taskbag is right.
 
-**Now / Next / Later** — iterations kept small (owner, 2026-10-04): each adds one visible capability to an app that already works. The order follows the iterations in the taskbag (`alm list --by iteration`), which is the authority; the companions moved up to 4–5 there, ahead of the progress view and burndown.
+**Every release is a usable product** (owner, 2026-10-04): an installable desktop app for macOS and Windows, unsigned until v1.0, that someone can use for real work and that the next release extends. Each adds one visible capability, built as thin end-to-end slices: interface → Rust rules → files in the taskbag. No release is "only a library" or "only a backend". Every release follows R60: one shared set of rules and commands serves people and agents alike.
 
-| Phase | # | Release | Usable for | What ships (products and contents) | Requirements |
-|---|---|---|---|---|---|
-| **Now** | **1** | **v0.1 — macOS local tracker** (prototype) | The owner tracks **Allomos's own development tasks** on a Mac; the agents building Allomos update them from the terminal | **macOS desktop app** (Tauri, unsigned): opens or creates the taskbag (standalone or inside a repo), tasks grouped by area with state, label, holder, waiting-on and next dependency (**view only in the app**; tasks are created and changed with the CLI), every change recorded as an event in Git-tracked JSON/Markdown files · **`allomos` CLI** (short alias `alm`) for macOS: `init`, add, list, show, claim, label, wait, done, release · **file format v1** · Allomos's own cards moved in from Markdown · *no server* | R91, R1, R2, R7 (events), R10, R11 (CLI), R12 (local), R13, R14, R25, R40–R41, R62 (human CLI), R69, R72–R75, R82, R86, R87–R88, R89 (optional iteration field) |
-| **Next** | **2** | **v0.2 — macOS + Windows** | The same, on **Windows** as well, and the owner **creates and edits tasks in the app** | **Windows desktop app** and **`allomos` / `alm` CLI** for Windows · one build pipeline producing both systems' builds (`A07-02`) · fixes for Windows differences (paths, line endings, the WebView2 engine) (`A07-03`) · **tasks grouped by iteration**: tasks get an optional iteration, set with `alm`; the list switches between by area and by iteration (`A01-15`, first) · **task pane** beside the list with one task's details (`A01-16`) · **create and edit tasks in the app** (both systems), recorded as events like CLI changes (`A01-17` history, `A01-18` edit, `A01-19` create) · exit check on a Mac and a workmate's Windows machine (`A07-04`) | R81, R85 (released together from here on), R1–R2 (editing in the app), R89 (iterations) |
-| ~~Next~~ | ~~3~~ | ~~v0.3 — MCP for agents~~ | **Deferred** (approver, 2026-10-24, [D18](../decisions/0018-mcp-deferred-agents-use-alm.md)): agents keep using `alm`, which already has safe retries (`--request-id`) and stale-edit checks (`--expected-version`); the iteration is closed, its done tasks moved to Iteration 2 | — | ~~R11 (MCP)~~ |
-| **Next** | **4** | **v0.4 — Companions at home** | The owner **uses Allomos from a phone or another computer on the same network**: views and changes tasks as in the desktop app | Desktop app's **local server** (self-signed HTTPS, off until the user turns it on); **web companion** and **phone companion**: the same web interface and design as the desktop window, one page with a wide and a phone layout, offering every desktop feature it can, **including changing states and editing contents** (approver, 2026-10-25); each change is a request the desktop app checks, applies and records with the person's and the device's name; only what needs the computer itself (Reveal in Finder, terminals, new windows, Build a new app) stays on the desktop; pairing by a 9-digit code shown on the desktop (no email); "start the desktop app" message when it is off | R62 (browser), R67–R68, R70–R71, R77, R79–R80, R83–R84 |
-| **Next** | **5** | **v0.5 — Companions anywhere** | The owner **uses the same companion page away from home** | **Remote-access link** (free tunnel or relay service, needs approval); the companions themselves are unchanged from Iteration 4 | R78 |
-| **Next** | **6** | **v0.6 — Progress view** | The owner sees **how far each area has got** and **what is waiting on them** | Desktop app: per-area progress bars, state distribution, weekly throughput, "waiting on me" list | R3, R24 (local), R89–R90 (views per iteration, renamed terms) |
-| **Next** | **7** | **v0.7 — Burndown and forecast** | The owner sees **when the project will likely finish** | Desktop app: burndown (task counts, optional sizes, scope line) and a 50% / 85% finish-date range | R4–R6 |
-| **Later** | **8** | **v0.8 — Git in the app** | The owner **commits and pushes task changes** without leaving Allomos | Desktop app: Git panel (status, diff, commit, push, pull through the `git` command; asks to install `git` if missing); the app refreshes when agents change files | R76 |
-| **Later** | **9** | **v0.9 — Import the SSR board** | The owner tracks the **SSR migration** in Allomos | SSR importer (in the app and `alm import`) with a reconciliation report | R15 |
-| **Later** | **10** | **v0.10 — Start and open agents** | The owner **starts a task in Claude Code or Codex from Allomos and jumps back into it** | Desktop app: "Start in agent", "Open session", session status (running / waiting / exited) | R30–R33, R66 |
-| ~~Later~~ | ~~11~~ | ~~v0.11 — New projects in minutes~~ | **Dropped** (owner, 2026-10-20): **Build a new app…** is enough | — | ~~R50–R55~~ |
-| **Later** | **12** | **v0.12 — Timeline and export** | The owner sees a **timeline** and can **share a Markdown report** | Desktop app: timeline (gantt) generated from events; Markdown export | R8 |
-| **Later** | **13** | **v0.13 — Cloud copy** | The owner **keeps a project in the cloud and works on it from two computers** | **Cloud service**, the first hosted server: sign-in, publish, clone, push and pull a project; **cloud web app** (the same web interface) | R42–R43, R92 (first paid features) |
-| **Later** | **14** | **v0.14 — Team** | A team **works on one project together online** | Cloud service: owner/admin invitations by email, roles, live updates, merging concurrent edits, atomic cloud claims | R12 (cloud), R20–R23 |
-| **Later** | **15** | **v1.0 — Public release** | Anyone can **download and install** Allomos | **Signed installers** (macOS `.dmg`, Windows installer), **auto-update feed** (GitHub Releases), download page and user guide, UI languages | R85 (signing), R61 |
+### What the releases are for
 
-**When can an agent set up a project's taskbag?** (`alm init` = "set up Allomos here", like `git init`)
-- **From Iteration 1 (v0.1, macOS; Windows from Iteration 2).** An agent runs `alm init` in a repository; this creates an empty taskbag. It then adds areas and tasks one by one with `alm` commands. The desktop app can also create the folder.
-- **Build a new app… (done, Task A03-25).** From a description, an agent plans the **whole project** into areas, iterations and tasks with `alm` and builds it. (A one-shot generated-file import, planned for v0.11, was dropped 2026-10-20.)
+The numbers are the original ones (2026-10-04), which older documents, decisions and § 8 refer to. They are names, not the order: iterations were added and reordered since, and the taskbag has the current order.
 
-**Taskbag place on disk (owner, 2026-10-04; renamed and made the only place 2026-10-06, [0013](../decisions/0013-product-name-fliphopper.md); renamed to `.allomos/taskbag/` 2026-10-10, [0015](../decisions/0015-product-name-allomos.md)):** `.allomos/taskbag/` at the root of the folder the user picks, like `.github/` or `.vscode/`, also when that folder is empty. `alm init` and the app both create it there (R72, R87).
+| # | Capability | What it lets people do | Requirements |
+|---|---|---|---|
+| 1 | macOS local tracker | See a project's tasks on a Mac, while agents update them from the terminal with `alm` | R1, R2, R7 (events), R10, R11 (CLI), R12 (local), R13, R14, R25, R40–R41, R62 (human CLI), R69, R72–R75, R82, R86–R89, R91 |
+| 2 | macOS + Windows | The same on Windows, and create and edit tasks in the app | R1–R2 (editing in the app), R81, R85, R89 (iterations) |
+| 3 | MCP for agents | **Deferred** (approver, 2026-10-24, [D18](../decisions/0018-mcp-deferred-agents-use-alm.md)): agents use `alm` | R11 (MCP) |
+| 4 | Companions at home | Use Allomos from a phone or another computer on the same network, changing tasks as in the desktop app | R62 (browser), R67–R68, R70–R71, R77, R79–R80, R83–R84 |
+| 5 | Companions anywhere | Use the same companion page away from home | R78 |
+| 6 | Progress view | See how far each area has got, and what is waiting on them | R3, R24 (local), R89–R90 |
+| 7 | Burndown and forecast | See when the project will likely finish | R4–R6 |
+| 8 | Git in the app | Share task changes without leaving Allomos; since [D17](../decisions/0017-agents-run-git-not-alm.md) `alm` and the app do not run Git themselves | R76 |
+| 9 | Import the SSR board | Track the SSR migration in Allomos; the import task (`A05-01`) was dropped | R15 |
+| 10 | Start and open agents | Start a task in an AI agent from Allomos and jump back into its session | R30–R33, R66 |
+| 11 | New projects in minutes | **Dropped** (owner, 2026-10-20): **Build a new app…** is enough | R50–R55 |
+| 12 | Timeline and export | See a timeline, and share a Markdown report | R8 |
+| 13 | Cloud copy | Keep a project in the cloud and work on it from two computers | R42–R43, R92 (first paid features) |
+| 14 | Team | Work on one project together online | R12 (cloud), R20–R23 |
+| 15 | Public release (v1.0) | Download and install a signed Allomos that updates itself | R61, R85 (signing) |
 
-**Every release** follows R60: one shared set of rules and commands serves people and agents alike.
+### How we know a planned capability is usable
 
-**Exit check for each iteration** (how we know it is usable):
+- **Companions anywhere:** a phone away from home approves a waiting item; the desktop applies and records it.
+- **Progress view:** progress bars, state chart and throughput match a known test project; "waiting on me" lists exactly the owner's items.
+- **Burndown and forecast:** the burndown and the finish-date range show for Allomos's own project; the calculations are checked with fixed test data.
+- **Timeline and export:** the timeline and the Markdown export match the project's events.
+- **Cloud copy:** a project published from one computer is cloned on another; changes push and pull both ways.
+- **Team:** a teammate invited by email signs in and edits; conflicting edits are merged, or the user is asked.
+- **Public release:** signed installers install without warnings; the app updates itself from one version to the next on both systems.
 
-1. On a Mac:
-   - create the taskbag in a new folder, and inside a Git repository;
-   - add areas and tasks with the CLI (`alm add …`), and see them in the app;
-   - a real Claude Code session claims and finishes a task with `alm`, and the app shows it;
-   - `git diff` shows readable changes;
-   - Allomos's own cards now live in its taskbag, and agents use `alm` instead of `TASK_BOARD.md`.
-2. The same checks pass on Windows; one pipeline builds both systems; on both systems, a task created and edited in the app appears in `alm list` and in `git diff` as readable changes.
-3. ~~Claude Code and Codex each claim and update a task through MCP~~ (deferred, [D18](../decisions/0018-mcp-deferred-agents-use-alm.md)).
-4. Progress bars, state chart and throughput match a known test project; "waiting on me" lists exactly the owner's items.
-5. The burndown and the finish-date range show for Allomos's own project; the calculations are checked with fixed test data.
-6. Committing from the app runs the user's own `git`, including hooks; a refused commit shows the hook's message.
-7. The SSR board imports with every card accounted for in the reconciliation report.
-8. From the app, start one task in Claude Code and one in Codex; the status shows; "Open session" jumps in.
-9. A phone on the same network pairs with the 9-digit code shown on the desktop and shows progress; with the desktop app closed it shows the "start the desktop app" message.
-10. A phone away from home approves a waiting item; the desktop applies and records it.
-11. An agent generates a project from the kit; Allomos validates, previews and adopts it; a broken bundle changes nothing and gets clear errors.
-12. The timeline and the Markdown export match the project's events.
-13. A project published from one computer is cloned on another; changes push and pull both ways.
-14. A teammate invited by email signs in and edits; conflicting edits are merged, or the user is asked.
-15. Signed installers install without warnings; the app updates itself from one version to the next on both systems.
+### Setting up a project's taskbag
 
-**Rules for the roadmap**
+- An agent runs `alm init` in a repository (like `git init`), which creates an empty taskbag, then adds areas and tasks one by one with `alm`. The desktop app can also create it.
+- **Build a new app…** (Task A03-25): from a description, an agent plans the whole project into areas, iterations and tasks with `alm` and builds it.
+- The taskbag is always `.allomos/taskbag/` at the root of the folder the user picks, also when that folder is empty ([0015](../decisions/0015-product-name-allomos.md), R72, R87).
 
-- **Only "Now" is committed.** "Next" and "Later" are direction and may be reordered after each release, based on what using it teaches. Reordering is the owner's decision.
-- **No dates.** Agents' capacity is not yet known; the roadmap shows order and outcomes, not deadlines. Forecasts come from Allomos itself once Iteration 7 exists.
+### Rules for the roadmap
+
+- **The order may change after each release**, based on what using it teaches. Reordering is the owner's decision.
+- **No dates.** The roadmap shows order and outcomes, not deadlines. Forecasts come from Allomos itself once the burndown exists.
 - **Each release reserves room for fixing and tidying**: about a fifth of its work goes to the problems found in the previous release.
+- **Allomos is its own first real project** (owner, 2026-10-04): its tasks live in its own taskbag, and that is the first real test of every release.
 - **Dependencies to watch:**
-  - Iteration 2's exit check runs on **a workmate's Windows machine** (owner, 2026-10-04). The agent prepares an unsigned Windows build and a short step-by-step check list. The workmate installs it, runs the checks and reports the results, which are recorded on the card. Expect a Windows security warning on install, because builds are unsigned until Iteration 15.
-  - Iteration 10 needs the agent launch research (`A03-01`).
-  - Iterations 4–5 build on the remote-access research (`A04-01`); pairing needs no email service (owner, 2026-10-14); a hosted relay (5) needs the owner's approval before it is set up.
-  - Iteration 13 needs the cloud hosting choice and approval for hosted resources.
-  - Iteration 15 needs the code-signing purchase.
-  - Free users must cost (almost) nothing ([D12](../decisions/0012-free-local-app-paid-cloud.md)): Iterations 4–5 choose services that use the user's own account or a free tier.
-- **Dogfooding (owner, 2026-10-04):** Iteration 1's first real project is **Allomos itself**. When Iteration 1 passes its exit check, Allomos's own cards move from Markdown into a taskbag inside this repository, and the agents building Allomos track their work in it from then on (done 2026-10-06, task `A01-07`). This is the first real test of every release.
+  - A hosted relay for companions, and any hosted resource for the cloud copy, need the owner's approval before they are set up; the cloud copy also needs the hosting choice (§ 8).
+  - The public release needs the code-signing purchase.
+  - Free users must cost (almost) nothing ([D12](../decisions/0012-free-local-app-paid-cloud.md)): companions use the user's own account or a free tier.
 
 ## 10. Open questions
 
-Kept in one place: [TASK_BOARD § Waiting on the owner](../TASK_BOARD.md#waiting-on-the-owner).
+Each is kept where it will be decided:
+
+- Role details, sign-in method, agent tokens and membership: [0004 § Open points](../decisions/0004-team-accounts-and-roles.md#open-points).
+- Starting agent sessions: [0005 § Open questions for the owner](../decisions/0005-start-and-open-agent-sessions.md#open-questions-for-the-owner) and its *Local projects* section.
+- Moving projects between local and cloud, and syncing: [0006 § Design questions still open](../decisions/0006-local-and-cloud-projects.md#design-questions-still-open).
+- Cloud hosting (Vercel or Cloudflare): § 8, *Hosting*.
 
 ## 11. References
 
