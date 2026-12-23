@@ -1,12 +1,12 @@
 # Allomos — plan
 
-> Status: **draft, first written 2026-09-27, last revised 2026-12-23.** Decisions marked *proposed* are recommendations awaiting the owner's confirmation. Full records: [decisions/](../decisions/README.md); requirements: [REQUIREMENTS.md](./REQUIREMENTS.md); discussions: [all records](../README.md#discussions). Allomos is developed by AI agents following [AGENTS.md](../../AGENTS.md).
+> Status: **draft, first written 2026-09-27, last revised 2026-12-23.** What is not built yet is marked **not built**. Full records: [decisions/](../decisions/README.md); requirements: [REQUIREMENTS.md](./REQUIREMENTS.md); discussions: [all records](../README.md#discussions). Allomos is developed by AI agents following [AGENTS.md](../../AGENTS.md).
 
 ## 1. Problem
 
-**What Allomos is (approver, 2026-11-12, [0024](../decisions/0024-positioning-switching-not-tied-to-any-agent.md), replacing [0014](../decisions/0014-main-purpose-and-three-sets.md)):** switching that is **not tied to any one agent**, plus **approvals people can read and give on the go**. Whichever agent or account you use, the tasks, progress and handoffs are kept in your own git; when one stops, another carries on and nothing is lost; you can always understand what happened and approve it with a tap. Fully automatic assigning and handing on ([0023](../decisions/0023-full-automatic-agent-orchestration.md)) is the engine underneath, not the selling point; progress management is kept as views, and AI skills stays as in 0014. It is for small teams of 2 to 5 people and solo developers, each running several agents and accounts. The problems below are the costs of working this way today.
+**What Allomos is (approver, 2026-11-12, [0024](../decisions/0024-positioning-switching-not-tied-to-any-agent.md), replacing [0014](../decisions/0014-main-purpose-and-three-sets.md)):** switching that is **not tied to any one agent**, plus **approvals people can read and give on the go**. Whichever agent or account you use, the tasks, progress and handoffs are kept in your own git; when one stops, another carries on and nothing is lost; you can always understand what happened and approve it with a tap. Fully automatic assigning and handing on ([0023](../decisions/0023-full-automatic-agent-orchestration.md)) is the engine underneath, not the selling point; progress management is kept as views, and AI skills stays as in 0014. It is for small teams of 2 to 5 people and solo developers, each running several agents and accounts. The problems below are the costs of working without it.
 
-Work is carried out by several AI coding sessions (Claude Code, Codex) in parallel worktrees, plus the owner and teammates. Today the state of that work lives in hand-maintained markdown (reference: the Joyns SSR migration `TASK_BOARD.md` + `workstreams/` card files). That approach has these costs:
+**Why it was started (2026-09-27).** Work was carried out by several AI coding sessions in parallel worktrees, plus the owner and teammates, and its state lived in hand-maintained markdown (reference: the Joyns SSR migration `TASK_BOARD.md` + `workstreams/` card files). That approach had these costs:
 
 1. **Status is duplicated** across the card file, card index, Now, Timeline gantt, recently-finished table and area table — agents must keep six copies in sync, and they drift.
 2. **Status is prose.** Labels such as "locally verified; owner verified, Done (test Worker not redeployed)" cannot be counted, filtered or charted.
@@ -20,88 +20,65 @@ Work is carried out by several AI coding sessions (Claude Code, Codex) in parall
 
 The goals serve the three layers of [D24](../decisions/0024-positioning-switching-not-tied-to-any-agent.md): **not tied to any one agent** (switching, one record and shared quota across vendors, local first), **approvals people can read and give on the go** (readable handoffs, evidence and AI decisions, review, approving away from the computer), and the **engine** (fully automatic assigning and handing on). Progress views (lists, charts, burndown) are kept, behind them. AI skills stays as in D14.
 
-- See every task's **state and progress**, **grouped by area**, as **lists and charts**.
-- A **burndown chart** with an **estimated finish date** (a range, not a single guess).
+- See every task's **state and progress**, **grouped by area** or iteration, as **lists** and **charts** (charts not built).
+- A **burndown chart** with an **estimated finish date**, a range, not a single guess (not built).
 - **A free local app** ([D12](../decisions/0012-free-local-app-paid-cloud.md)): developers and team leaders can use the desktop app on their own computer free of charge, with no account; paying is optional and only for cloud features.
 - **Purely local projects**: project and task information stays on the user’s machine; no sign-in or hosted service is required for tracking.
-- **Optional cloud projects**: users choose cloud storage and collaboration; teammates sign in, see live updates, and act on tasks.
-- **Agents are first-class users**: Claude and Codex sessions claim, update and release tasks through the `alm` CLI, cheaply, with one holder per task (R12).
-- **A desktop app as the hub**, with the full feature set. Web and mobile companion apps connect to the running desktop app to view projects, including progress and status ([D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md), R69–R71).
-- **Interfaces for people and agents**, with desktop/mobile human use and browser/human CLI considered in the design. Shared structure and platform patterns are documented in [INTERFACES.md](./INTERFACES.md) (R60–R68; detailed design proposed).
-- A **"waiting on me"** inbox for checks and approvals owed by a person, readable enough to approve on the go: from the web or phone companion, away from the computer ([D24](../decisions/0024-positioning-switching-not-tied-to-any-agent.md)).
-- **Import** the existing SSR migration board as the first real dataset.
+- **Optional cloud projects**: users choose cloud storage and collaboration; teammates sign in, see live updates, and act on tasks (not built).
+- **Agents are first-class users**: sessions of any agent (Claude Code, Codex, Google Antigravity, Grok and others) claim, update and release tasks through the `alm` CLI, cheaply, with one holder per task (R12).
+- **A desktop app as the hub**, with the full feature set. A web page, on a phone or in another computer's browser, connects to the running desktop app to view and change tasks; today on the same network, later from elsewhere ([D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md), R69–R71).
+- **Interfaces for people and agents**, with desktop/mobile human use and browser/human CLI considered in the design. Shared structure and platform patterns are documented in [INTERFACES.md](./INTERFACES.md) (R60–R68).
+- One queue of what needs a person (the **For You** window, `alm human`, [D28](../decisions/0028-one-queue-for-what-needs-a-person.md)), readable enough to approve on the go; approving from a phone, away from the computer, is not built ([D24](../decisions/0024-positioning-switching-not-tied-to-any-agent.md)).
 - **Build a new app…:** a person describes the app they want; an agent plans it into areas, iterations and tasks with `alm` and builds it (Task A03-25). A separate generated-file import (R50–R55) was dropped 2026-10-20.
-- **Start a task in a chosen AI agent** (Claude Code, Codex) from the app, and **jump into** an already-started task's agent session ([D5](../decisions/0005-start-and-open-agent-sessions.md)).
-- **Orchestrate agents fully automatically** (approver, 2026-11-12, [D23](../decisions/0023-full-automatic-agent-orchestration.md)): Allomos may schedule ready tasks, assign them to agents and accounts, chain sessions one after another and switch agent or account when quota runs out; people mainly review the results. Outside effects and releases still need the approver's approval. *Watch ready tasks* (A03-moth285, A03-fruit467) is the first step.
+- **Start a task in a chosen AI agent** from the app, and **jump into** an already-started task's agent session ([D5](../decisions/0005-start-and-open-agent-sessions.md)).
+- **Orchestrate agents fully automatically** (approver, 2026-11-12, [D23](../decisions/0023-full-automatic-agent-orchestration.md)): Allomos may schedule ready tasks, assign them to agents and accounts, chain sessions one after another and switch agent or account when quota runs out; people mainly review the results. Outside effects and releases still need the approver's approval. **Monitor ready tasks** is the first step: it gives ready tasks to the chosen agents and accounts, and goes on after quota returns. The full scheduler, chaining, budgets and an emergency stop are not built.
 
 ## 3. Non-goals (for now)
 
 - Replacing git, PRs or CI. Allomos links to them.
-- Storing secrets, credentials or evidence logs. Cards link to evidence; they do not hold it.
+- Storing secrets, credentials or full logs. A task keeps each check's result and at most three screenshots of failures ([D29](../decisions/0029-all-evidence-on-one-screen.md)); other evidence is linked.
 - Full project-management features (budgets, time sheets, resource leveling).
 - Several Allomos projects inside one code repository ([D10](../decisions/0010-project-data-folder.md)); special handling for synced folders, network drives or removable disks.
 
 ## 4. Decisions
 
-| # | Decision | Status |
-|---|---|---|
-| [D1](../decisions/0001-database-source-of-truth.md) | ~~The database is the source of truth.~~ Agents write structured fields through the CLI/MCP; hand-maintained markdown boards come in through an importer. | **superseded by D7, 2026-10-04** |
-| [D2](../decisions/0002-burndown-counts-plus-sizes.md) | **Burndown uses task counts, plus optional sizes.** Every task counts as 1; a task may carry an optional size (points or days), and the chart can switch to size-weighted when sizes are present. | **accepted 2026-09-27** |
-| [D3](../decisions/0003-relationship-to-glidelines.md) | **Relationship to Glidelines.** Allomos is a **new standalone product**: its own repository, stack and file format; no shared library. Glidelines (`glidepace-vibe-cc`) is a read-only reference whose burndown and forecast ideas are rewritten here in Rust. | **accepted 2026-10-06 (B)** |
-| [D4](../decisions/0004-team-accounts-and-roles.md) | **Cloud team accounts with roles**: owner, admin, approver, contributor, viewer, and agent (token-based, scoped to a project). **An owner or admin adds members by email address**; no public sign-up. | **roles and email invites accepted 2026-09-27**; role details proposed |
-| [D5](../decisions/0005-start-and-open-agent-sessions.md) | **Start and open agent sessions from Allomos**, through a local runner daemon (`alm runner`) on a person's machine or a vendor cloud session. | **requirement accepted 2026-09-27**; design proposed |
-| [D6](../decisions/0006-local-and-cloud-projects.md) | **Local-only and optional cloud projects.** Local tracking stores data on the user’s machine without sign-in; cloud projects require sign-in. Storage technology and transfer/sync design remain open. | **requirement accepted 2026-10-01** |
-| [D7](../decisions/0007-git-like-project-sync.md) | **Git with readable text files is the source of truth.** JSON fields and Markdown narrative in the taskbag; a database is only a rebuildable index; push/pull/merge with a cloud copy. | **accepted 2026-10-04**; sync and merge details proposed |
-| [D8](../decisions/0008-build-our-own.md) | **Build our own.** No open-source tracker (e.g. Backlog.md) is used as a base or fork; they are references only. | **accepted 2026-10-04** |
-| [D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md) | **Desktop app is the hub.** Full features on desktop; web and mobile companions connect to the running desktop app to view progress and status. | **requirement accepted 2026-10-04**; design open |
-| [D10](../decisions/0010-project-data-folder.md) | **User-chosen taskbag.** Each local project's data lives in a folder the user picks: standalone, or a subfolder of an existing project folder such as a code repository. | **requirement accepted 2026-10-04**; details proposed |
-| [D11](../decisions/0011-desktop-framework-and-shared-code.md) | **Desktop for macOS and Windows; one shared interface code base.** Desktop window, browser and phone use the same web UI; only the desktop adds native parts. Framework: **Tauri 2**. | **accepted 2026-10-04** |
-| [D12](../decisions/0012-free-local-app-paid-cloud.md) | **Free local app; payment only for the cloud.** | **accepted 2026-10-04**; paid features and source licence open |
-| [D14](../decisions/0014-main-purpose-and-three-sets.md) | ~~Main purpose: switching between AI agents and teammates; three sets (main, AI skills, progress management).~~ | **superseded by D24, 2026-11-12** |
-| [D23](../decisions/0023-full-automatic-agent-orchestration.md) | **Allomos may orchestrate agents fully automatically**: scheduling, assigning to agents and accounts, chaining, switching on quota. Outside effects and releases still need the approver's approval. Replaces the non-goal "no automatic orchestration". | **accepted 2026-11-12**; limits (budget, parallel sessions, retries, when to stop) left to later tasks |
-| [D24](../decisions/0024-positioning-switching-not-tied-to-any-agent.md) | **What Allomos is:** switching not tied to any one agent, plus approvals people can read and give on the go; fully automatic assigning and handing on (D23) is the engine, not the selling point; progress management kept as views; AI skills kept as in D14. For small teams of 2–5 and solo developers. | **accepted 2026-11-12**; replaces D14 |
+Every decision, with its status, is in [decisions/](../decisions/README.md). The ones that shape this plan most:
 
-## 5. Data model (first cut)
+- **What Allomos is:** [D24](../decisions/0024-positioning-switching-not-tied-to-any-agent.md), with fully automatic orchestration as its engine ([D23](../decisions/0023-full-automatic-agent-orchestration.md)).
+- **Where the data lives:** readable text files tracked by Git, in `.allomos/taskbag/` ([D7](../decisions/0007-git-like-project-sync.md), [D10](../decisions/0010-project-data-folder.md)); `alm` and the app never commit or push ([D17](../decisions/0017-agents-run-git-not-alm.md)).
+- **How it is built:** our own ([D8](../decisions/0008-build-our-own.md)), a Tauri 2 desktop hub with web companions ([D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md), [D11](../decisions/0011-desktop-framework-and-shared-code.md)).
+- **What it costs:** the local app is free and open source under MIT; only cloud features will be paid ([D12](../decisions/0012-free-local-app-paid-cloud.md)).
+- **What a person sees and approves:** [D25](../decisions/0025-records-shown-by-task-state.md) to [D30](../decisions/0030-approve-many-or-return-with-reason.md).
 
-- **Project** — storage mode (`local | cloud`), taskbag (local projects: any folder the user chooses, standalone or inside an existing project folder — [D10](../decisions/0010-project-data-folder.md)), name, label ladder (configurable; SSR default: `implemented → locally verified → connected → deployed and verified`), forecast settings.
-- **Area** — `id` (e.g. `W07`), title, order, optional estimate (low / likely / high). *What area of work* a task belongs to; stable for the life of the project.
-- **Iteration** (R89) — `id`, title, order, optional start/end dates and the release it produces. *When* a task is planned; optional. A task has one area and at most one iteration. The words "area" and "iteration" can be renamed per project (R90).
-- **Task** — hierarchical id (`A01-01-02`), title, area, parent, and:
-  - `state`: `backlog | ready | in_progress | waiting | done | dropped`
-  - `label`: current step on the project's ladder
-  - `claimed_by`: one actor (agent session or person), with claim time
-  - `waiting_on`: what blocks the next step — `owner_check | approval | task | external` + who + note
-  - `size` (optional), `depends_on[]`, `links[]` (card file, branch, PR, commits, deploy URL)
-  - narrative fields: outcome, done-when (markdown, short)
-- **Approval** — task, exact operation requested, requester, decided by, decision, time.
-- **Event** (append-only) — every change of state, label, claim, size or scope, with actor and timestamp. **Burndown, timeline and "recently finished" are all computed from events**, never maintained by hand.
-- **Member** — person or agent in a project, with a role; **Invitation** — email, role, inviter, expiry, state.
-- **Runner** — a registered machine (local daemon) or cloud connection that can launch agents; owner, allowed projects/repos/members, liveness.
-- **Agent session** — agent (Claude / Codex), runner, task, session id, worktree, branch, resume command or URL, state (running / waiting for input / exited).
-- **Actor** — person or agent session (`codex/w09-help-contact`, `claude/task-w07-01-09-…`), provider, owning person.
+## 5. Data model
+
+The fields and their rules are in [FILE-FORMAT.md](./FILE-FORMAT.md), the contract; this is only the outline.
+
+- **Project**: name, label table, project folders, and the project's settings (handoff, heartbeat, risk, audit and so on).
+- **Area**: *what* part of the product a task belongs to. Every task has exactly one.
+- **Iteration**: *when* a task is planned; optional, with an optional release (R89).
+- **Task**: one outcome, with a state (`backlog`, `ready`, `in_progress`, `waiting`, `done`, `dropped`), any number of labels, one holder at most, the holder's session, what it waits on, its blockers (blocked is worked out from them, [D26](../decisions/0026-blocked-is-computed-not-a-state.md)), a difficulty and a handoff note.
+- **Event**: one signed, append-only record per change: who, what, when ([D21](../decisions/0021-audit-trail.md)). Approvals, AI decisions, risk, check results, outside effects and exceptions are recorded here. Charts and the timeline will be computed from events.
+- **Not built:** members, roles and invitations of cloud projects ([D4](../decisions/0004-team-accounts-and-roles.md)); task sizes for the burndown ([D2](../decisions/0002-burndown-counts-plus-sizes.md)).
 
 ## 6. Views
 
-1. **Area list** — tasks grouped by area, with state, label, claim and waiting-on; filters by state, actor and waiting-on.
-   The same list can be grouped **by iteration** instead, with unplanned tasks last (owner, 2026-10-08; `A01-15`).
-2. **Board** — columns by state (or by label).
-3. **Waiting on me** — every check/approval owed by the signed-in person; one click to approve, reject or mark checked.
-4. **Progress charts** — per-area done/open bars, state distribution, throughput per week.
-5. **Burndown + forecast** — see §7.
-6. **Timeline** — gantt generated from claim and done events.
-7. **Task detail** — a pane beside the list (owner, 2026-10-08): fields, description and links, event history (`A01-16`).
-8. **Sessions** — which agent sessions hold which tasks right now, and whether they are alive (replaces the session registry).
-9. **Start in agent / Open session** — buttons on every task (see [D5](../decisions/0005-start-and-open-agent-sessions.md)).
+**Built:**
 
-### AI-generated project setup
+1. **Task list**: grouped by area or by iteration, with search, filters and sorting.
+2. **Task pane** beside the list: fields, description, links and history; editing and creating tasks.
+3. **For You**: one queue of what needs a person, in order, with approving several at once ([D28](../decisions/0028-one-queue-for-what-needs-a-person.md), [D30](../decisions/0030-approve-many-or-return-with-reason.md)).
+4. **Evidence**: everything needed to review one task on one screen ([D29](../decisions/0029-all-evidence-on-one-screen.md)).
+5. **Agents**: start a task in an agent, reopen its session, take a task over, see each account's quota, and the monitors that are running ([D5](../decisions/0005-start-and-open-agent-sessions.md), [D22](../decisions/0022-task-heartbeat-and-takeover.md)).
+6. **Build a new app…**: from a description to a planned and built project. The older generated-file import was dropped ([AI-GENERATED-PROJECTS.md](./AI-GENERATED-PROJECTS.md)).
 
-**Dropped** (owner, 2026-10-20): **Build a new app…** is enough. An agent sets up a new project through `alm` from the goal prompt; there is no generated-file import. The old proposal is kept in [AI-GENERATED-PROJECTS.md](./AI-GENERATED-PROJECTS.md).
+**Not built:** progress charts (per-area bars, state distribution, throughput), burndown and forecast (§ 7), a timeline, and a board with columns by state.
 
-### Human and agent interfaces
-
-Desktop/mobile human use is accepted; browser and human CLI must be considered. Proposed presentation: task list/detail and review panes on wide screens; My tasks, Waiting on me, quick capture and full-screen task detail on phones. CLI/MCP provide structured discovery, context and task operations for agents. All supported surfaces should use shared project rules and recorded history. [Interface contract](./INTERFACES.md) and [internet investigation](../research/interface-patterns.md) include platform tradeoffs, accessible interaction, agent tool patterns and the distinction between device-local and cloud access. Packaging direction is now set by [D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md): a desktop hub with web and mobile companions. Operating systems, the mobile form and release order remain open.
+The same interface runs in the desktop window and, for a paired phone or browser on the same network, as a web page. What people and agents each need from an interface is in [INTERFACES.md](./INTERFACES.md).
 
 ## 7. Burndown and forecast
+
+**Not built** (task `A02-01`). The design:
 
 - **Lines:** remaining tasks and total scope over time (scope growth is visible, not hidden); the size-weighted variant when sizes exist.
 - **Forecast by throughput:** sample the tasks finished per week over the last N weeks (default 4–6) and run a Monte Carlo simulation of the remaining count → finish dates at **50% / 85%** confidence, drawn as a cone.
@@ -110,54 +87,49 @@ Desktop/mobile human use is accepted; browser and human CLI must be considered. 
 - **Missing history:** for imported tasks without completion dates, reuse Glidelines' reconstructed-band approach instead of inventing dates.
 - Optional target date line and "on track / at risk" indicator.
 
-## 8. Architecture (proposed)
+## 8. Architecture
 
-### At a glance (updated 2026-10-04)
+### At a glance
 
 ```mermaid
 flowchart TD
-    UI["Shared web interface<br/>TypeScript + React<br/>one source code"]
-    UI --> DW["Desktop window<br/>Tauri · macOS + Windows<br/>Iteration 1–2"]
-    UI --> BC["Browser companion<br/>Iteration 4–5"]
-    UI --> PC["Phone companion<br/>phone-friendly web page<br/>Iteration 4–5"]
-    DW -- requests --> HUB
-    BC -- "requests (paired)" --> HUB
-    PC -- "requests (paired)" --> HUB
-    HUB["Allomos desktop app · the one authority (Rust)<br/>project rules · validation · events · burndown and forecast"]
-    HUB --> TB[("Taskbag .allomos/taskbag/<br/>files tracked by Git<br/>Iteration 1")]
-    HUB --> GIT["Runs your git<br/>commit · push · pull<br/>Iteration 8"]
-    HUB --> RUN["Start / open Claude Code and Codex<br/>Iteration 10"]
-    HUB --> SRV["Local server + pairing codes<br/>Iteration 4–5"]
-    CLI["allomos / alm command (Rust)<br/>same rules"] --> TB
-    TB -. "optional cloud copy" .-> CLOUD["Cloud service · optional, paid<br/>Iteration 13–14"]
+    UI["Shared web interface · apps/web<br/>TypeScript + React"]
+    UI --> DW["Desktop window<br/>Tauri · macOS + Windows"]
+    UI --> BC["Companion page<br/>phone or browser, same network"]
+    DW -- "Tauri commands" --> APP
+    BC -- "HTTPS, paired" --> APP
+    APP["Allomos desktop app (Rust)"] --> RULES
+    CLI["allomos / alm command (Rust)"] --> RULES
+    MON["Monitor ready tasks (Rust)<br/>its own process"] --> RULES
+    RULES["Shared rules · core + store<br/>check, lock, write, record the event"] --> TB[("Taskbag .allomos/taskbag/<br/>text files tracked by Git")]
+    APP -- "starts and reopens" --> AG["AI agents"]
+    MON -- "starts" --> AG
+    AG -- "run alm, then commit and push" --> CLI
+    TB -. "not built" .-> CLOUD["Cloud copy · optional, paid"]
 ```
 
-- **One interface code base** runs in the desktop window, a browser and a phone ([D11](../decisions/0011-desktop-framework-and-shared-code.md), [D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md)). It only displays results and sends requests.
-- **The desktop app is the one authority.** Its Rust code checks every change, records it as an event, and owns the native parts. Companions' actions, such as approvals, are requests that the desktop app checks and applies (R77).
-- **The `alm` command** uses the same Rust rules on the same taskbag.
+- **One set of rules.** The app, `alm` and the monitor use the same Rust rules. Each writes the taskbag itself, one at a time, under a file lock; no program has to be running for another to work.
+- **One interface.** It only displays results and sends requests: through Tauri in the desktop window, over HTTPS from a companion. A companion never writes the taskbag; the desktop app checks its request, applies it and records who made it (R77).
+- **Git belongs to the agents.** `alm` and the app never commit, push or merge: `alm` prints the commands and the agent runs them ([D17](../decisions/0017-agents-run-git-not-alm.md)). The one exception is the optional automatic heartbeat, a hook in the agent's own session that shares only the heartbeat. The app only reads Git, for the evidence screen and when a task is taken over.
 
-**Open points:**
-1. **How the interface reaches the Rust side inside the desktop window.** The proposal is the same kind of connection a browser will later use, so the interface never changes. Iteration 1 has no local server yet (it arrives in Iteration 4), so task `A01-01` picks a first connection that can switch over later without rewriting the interface.
-2. **Two writers on one taskbag.** In Iteration 1, both the desktop app and `alm` can change the same `.allomos/taskbag/`. "One writer at a time" (R75) needs a mechanism, for example a lock file or `alm` passing changes through the running desktop app. The `alm` command card decides this.
+### Parts
 
-### Details
+- `crates/core`: the project rules: model, validation, events, approvals, risk. No disk, network or interface code.
+- `crates/store`: reads and writes taskbags, takes the lock.
+- `crates/guides`: what `alm guide` tells agents, prompt templates and the rules for Codex.
+- `crates/monitor`: the loop that gives ready tasks to agents, shared by the app and `alm monitor`.
+- `crates/cli`: the `allomos` / `alm` command.
+- `apps/desktop`: the Tauri 2 app for macOS and Windows, released together, unsigned until v1.0; also serves the companion page.
+- `apps/web`: the interface, TypeScript + React + Vite.
 
-- **Interface separation:** human clients, CLI and generated-file import call shared application commands/queries for permissions, validation and event recording, above local/cloud storage adapters. `crates/core` retains pure model/calculation rules; the application layer owns side effects. Desktop/mobile presentation and platform capabilities adapt around this shared behavior; layout, framework and process boundaries remain open ([INTERFACES.md](./INTERFACES.md)).
-- **Desktop hub** ([D9](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md)): one desktop application holds the local project store, runs the shared commands, and hosts a **local server** for the web and mobile companions. The CLI and agent runner talk to the same local authority. It ships for **macOS and Windows**, and its window shows the **same web interface** that it serves to browser and phone companions; only the desktop adds native parts ([D11](../decisions/0011-desktop-framework-and-shared-code.md)). Framework: **Tauri 2** (owner, 2026-10-04); macOS and Windows released together; unsigned builds until the first public release.
-- **Monorepo — Rust workspace + TypeScript interface** ([D11](../decisions/0011-desktop-framework-and-shared-code.md)). Proposed layout; the first code card confirms it:
-  - `crates/core` — Rust: domain model, validation, events, burndown and forecast (pure, unit-tested; the one authority for project rules)
-  - `crates/store` — Rust: reads and writes the project's user-chosen taskbag ([D10](../decisions/0010-project-data-folder.md)) as Git-tracked JSON/Markdown files (D7); runs the `git` command; keeps the rebuildable index outside the folder
-  - `crates/cli` — Rust: the `allomos` command (alias `alm`, R88) for people and agents (`alm claim`, `alm label`, `alm wait`, `alm done`, `alm release`, `alm next`)
-  - `crates/runner` — Rust: starts and resumes agents, creates worktrees, reports session state
-  - `crates/importer` — Rust: Markdown board → Allomos (first target: the SSR `TASK_BOARD.md` + `workstreams/`; SSR workstreams become areas) and AI-generated bundles
-  - `apps/desktop` — Tauri 2 app for macOS and Windows: wraps the crates above, hosts the local server for companions, shows `apps/web` in its window
-  - `apps/web` — TypeScript + React + Vite + Tailwind interface (charts, lists, inbox); runs in the desktop window and is served to browser and phone companions; displays results and sends requests, holds no project rules
-  - `supabase/` — cloud side (proposed): sign-in, roles, atomic claims and the cloud project index; how it hosts the Git remote is open under D7
-- **Storage modes ([D7](../decisions/0007-git-like-project-sync.md)):** local projects are Git-tracked text files in a user-chosen taskbag, with a rebuildable index outside it. Cloud projects are a hosted copy (a Git remote with server-side permission checks) and require sign-in. The domain model and event rules must work in both modes. Local tracking cannot depend on cloud authentication or hosted services. The index technology remains open.
-- **Cloud backend (proposed):** Supabase — Postgres, Auth (cloud sign-in), Row Level Security per project and role, Realtime for live updates. Cloud agents use scoped project tokens; local agent access must work without a cloud token.
-- **Transfer and sync:** moving/copying a local project to the cloud, offline cloud edits, and two-way synchronization remain open; do not assume automatic uploads.
+The rules for this code are in [CODING_RULES.md](../workflow/CODING_RULES.md).
+
+### Cloud: planned, not built
+
+- **What it is:** a hosted copy of a project's Git-tracked files that requires sign-in, with permission checks on the server ([D6](../decisions/0006-local-and-cloud-projects.md), [D7](../decisions/0007-git-like-project-sync.md)). Local projects never depend on it.
+- **Backend (proposed):** Supabase for sign-in, permissions per project and role, and live updates. Cloud agents use tokens limited to one project.
+- **Transfer and sync:** moving a project to the cloud, offline edits and two-way sync remain open; do not assume automatic uploads.
 - **Hosting:** to decide (Vercel or Cloudflare).
-- **Agent instructions:** a short `AGENTS.md` / `CLAUDE.md` snippet telling sessions to resume with `alm next` and report with `alm` instead of editing board markdown.
 
 ## 9. Roadmap — releases
 
@@ -167,7 +139,7 @@ flowchart TD
 
 ### What the releases are for
 
-The numbers are the original ones (2026-10-04), which older documents, decisions and § 8 refer to. They are names, not the order: iterations were added and reordered since, and the taskbag has the current order.
+The numbers are the original ones (2026-10-04), which older documents and decisions refer to. They are names, not the order: iterations were added and reordered since, and the taskbag has the current order.
 
 | # | Capability | What it lets people do | Requirements |
 |---|---|---|---|
