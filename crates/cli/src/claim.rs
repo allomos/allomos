@@ -117,21 +117,41 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             // (Task-A03-tide388). alm reminds; the agent checks.
             let system: Vec<String> = sys_locale::get_locales().collect();
             // The project's line limit too (Task-A03-dapper008).
-            let (language, limit) = taskbag_of(&root, load(&root))
+            let (language, limit, beats) = taskbag_of(&root, load(&root))
                 .map(|(bag, _)| {
                     (
                         task_language(&bag.project, &system).language,
                         allomos_core::file_size::limit(&bag.project),
+                        allomos_core::heartbeat::applied(&bag.project),
                     )
                 })
-                .unwrap_or_else(|_| ("en".to_string(), allomos_core::file_size::DEFAULT_LIMIT));
+                .unwrap_or_else(|_| {
+                    (
+                        "en".to_string(),
+                        allomos_core::file_size::DEFAULT_LIMIT,
+                        Default::default(),
+                    )
+                });
             let reminder = format!(
                 "{}{}",
                 allomos_guides::claimed_task_steps(&language, limit),
                 allomos_guides::claimed_task_reminder(&language)
             );
             done.fields["before_planning"] = json!(reminder);
-            done.after = reminder;
+            // First the rules for working a held task, which the section in AGENTS.md leaves to
+            // this command (Task-A01-room883).
+            let rules = allomos_guides::held_task_rules(
+                &language,
+                &allomos_guides::HeldTask {
+                    id: &claimed.changed.task.id,
+                    monitored: allomos_core::heartbeat::is_monitored(&claimed.changed.task),
+                    push_work: beats.push_work,
+                    interval: &allomos_core::heartbeat::plain_duration(beats.interval_secs),
+                    lost_after: &allomos_core::heartbeat::plain_duration(beats.lost_after_secs),
+                },
+            );
+            done.fields["holder_rules"] = json!(rules);
+            done.after = format!("{rules}\n{reminder}");
             done.warnings = claimed.changed.warnings;
             done.issues = claimed.changed.issues;
             Ok(done)

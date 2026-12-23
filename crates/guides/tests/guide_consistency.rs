@@ -12,14 +12,20 @@ fn every_topic_is_there_and_the_brief_names_them() {
         );
         // `codex-rules` is named by `workflow` and `agent-files` instead, and `file-size` by
         // `workflow`, `goal` and `alm claim`, so the brief (and every project's AGENTS.md
-        // section) stays as it is (Task-A03-pier032, Task-A03-dapper008).
-        if topic != "codex-rules" && topic != "file-size" {
+        // section) stays as it is (Task-A03-pier032, Task-A03-dapper008). `move-cards` is named by
+        // `tasks`, and by `alm next` when card files lie outside the taskbag (Task-A01-room883).
+        if !["codex-rules", "file-size", "move-cards"].contains(&topic) {
             assert!(
                 allomos_store::agent_section().contains(&format!("alm guide {topic}")),
                 "{topic}"
             );
         }
     }
+    assert!(
+        guide(Some("tasks"))
+            .unwrap()
+            .contains("`alm guide move-cards`")
+    );
     for topic in ["workflow", "agent-files"] {
         let words = guide(Some(topic))
             .unwrap()
@@ -65,10 +71,8 @@ fn every_topic_is_there_and_the_brief_names_them() {
     assert!(allomos_store::agent_section().contains("every ready task nobody holds"));
     // In a quiet run the agent never waits: decide, or park the question (Task-A00-29).
     let flat = |t: String| t.split_whitespace().collect::<Vec<_>>().join(" ");
-    for text in [
-        guide(Some("workflow")).unwrap(),
-        allomos_store::agent_section(),
-    ] {
+    {
+        let text = guide(Some("workflow")).unwrap();
         let text = flat(text);
         assert!(text.contains("never stop to wait for the person"), "{text}");
         assert!(
@@ -89,10 +93,8 @@ fn every_topic_is_there_and_the_brief_names_them() {
     }
     // Handoff notes, AI decisions and check steps are written for a person first (decision
     // 0025 § 1, Task-A00-cane350).
-    for text in [
-        guide(Some("workflow")).unwrap(),
-        allomos_store::agent_section(),
-    ] {
+    {
+        let text = guide(Some("workflow")).unwrap();
         let text = flat(text);
         assert!(text.contains("Write for a person first"), "{text}");
         assert!(text.contains("that a person can act on"), "{text}");
@@ -113,7 +115,8 @@ fn every_topic_is_there_and_the_brief_names_them() {
     );
     assert!(tasks.contains("alm ai-decided"), "{tasks}");
     // Routine choices are recorded for review (Task-A03-19).
-    for text in [guide(None).unwrap(), allomos_store::agent_section()] {
+    {
+        let text = guide(None).unwrap();
         assert!(text.contains("alm ai-decided <id>"), "{text}");
         assert!(text.contains("alm reviewed <id>"), "{text}");
         assert!(text.contains("To review: AI decisions"), "{text}");
@@ -129,14 +132,16 @@ fn every_topic_is_there_and_the_brief_names_them() {
         assert!(text.contains("quiet or normal mode"), "{text}");
         assert!(text.contains("do not start until they choose"), "{text}");
         assert!(text.contains("handoff"), "{text}");
-        assert!(text.contains("Run mode: quiet"), "{text}");
+    }
+    // How to write the choice down: the guide each such run shows (Task-A01-room883).
+    for topic in ["workflow", "run-modes"] {
+        let text = flat(guide(Some(topic)).unwrap());
+        assert!(text.contains("Run mode: quiet"), "{topic}: {text}");
     }
     // Task-A03-22: the agent tells alm the branch it is on; every task has a base branch by
-    // its real name, which the claim names with the Git commands. Guide and brief agree.
-    for text in [
-        guide(Some("workflow")).unwrap(),
-        allomos_store::agent_section(),
-    ] {
+    // its real name, which the claim names with the Git commands. The section keeps the command (below).
+    {
+        let text = guide(Some("workflow")).unwrap();
         let text = flat(text);
         assert!(
             text.contains(
@@ -180,10 +185,6 @@ fn every_topic_is_there_and_the_brief_names_them() {
     ] {
         assert!(flat_all.contains(words), "{words}");
     }
-    assert!(
-        flat(allomos_store::agent_section()).contains("`--base` overrides it"),
-        "brief"
-    );
     // Decision 0017: no `--commit` / `--push`; get the latest changes before claiming, share
     // the claim at once in the version control tool, with the Git commands as the example
     // (Task-A01-60).
@@ -198,10 +199,6 @@ fn every_topic_is_there_and_the_brief_names_them() {
     }
 }
 
-/// The shared rules for heartbeats and takeovers (decision 0022, Task-A03-brain042): the brief
-/// (AGENTS.md) and `alm guide workflow` both tell every agent, with commands only, to pass
-/// `--as`, beat every 10 minutes and share it, declare long steps with `--busy`, find and take
-/// over lost tasks, and stop when a task was taken over from it.
 /// A heartbeat is saved with only its own files (Task-A01-flour637): the workflow and the
 /// commands guide name the Git commands that would take along what others have not shared.
 #[test]
@@ -220,13 +217,15 @@ fn guides_say_to_save_only_the_listed_files() {
     }
 }
 
+/// The shared rules for heartbeats and takeovers (decision 0022, Task-A03-brain042):
+/// `alm guide workflow` tells every agent, with commands only, to pass `--as`, beat every 10
+/// minutes and share it, declare long steps with `--busy`, find and take over lost tasks, and stop
+/// when a task was taken over from it. `alm claim` repeats what the holder needs (below).
 #[test]
-fn brief_and_workflow_carry_the_heartbeat_rules() {
+fn the_workflow_carries_the_heartbeat_rules() {
     let flat = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
-    for text in [
-        flat(&allomos_store::agent_section()),
-        flat(guide(Some("workflow")).unwrap().as_str()),
-    ] {
+    {
+        let text = flat(guide(Some("workflow")).unwrap().as_str());
         for words in [
             "decision 0022",
             "`--as <your session name>` to every `alm` command",
@@ -355,8 +354,6 @@ fn agent_files_is_written_in_every_language_and_the_brief_carries_its_rules() {
          for yourself before other work",
         "After changing shared rules, tell the person which running sessions still use the \
          old ones",
-        "`alm list --state in_progress`",
-        "`git worktree list`",
     ] {
         assert!(brief.contains(&flat(words)), "{words}");
     }
@@ -684,7 +681,8 @@ fn goal_is_written_in_every_language_with_its_phases_and_condition() {
     let tasks = flat(&guide(Some("tasks")).unwrap());
     let workflow = flat(&guide(Some("workflow")).unwrap());
     let brief = flat(&allomos_store::agent_section());
-    for text in [&tasks, &workflow, &brief] {
+    assert!(brief.contains("Goal run:") && brief.contains("approved the plan in advance"));
+    for text in [&tasks, &workflow] {
         for words in [
             "alm guide goal",
             "approved the plan in advance",
@@ -697,16 +695,13 @@ fn goal_is_written_in_every_language_with_its_phases_and_condition() {
     assert!(tasks.contains("make them ready yourself (`alm ready <id>`)"));
     assert!(tasks.contains("Record that approval once, on the goal task"));
     assert!(tasks.contains("or in a goal run (below)"), "{tasks}");
-    for text in [&workflow, &brief] {
-        assert!(text.contains("recorded once on the goal task"), "{text}");
-        assert!(text.contains("make your own tasks ready"), "{text}");
-    }
-    for text in [&workflow, &brief] {
-        assert!(text.contains("spend cap"), "{text}");
-        assert!(
-            text.contains("the quota gate of `alm handoff-rules`"),
-            "{text}"
-        );
+    for words in [
+        "recorded once on the goal task",
+        "make your own tasks ready",
+        "spend cap",
+        "the quota gate of `alm handoff-rules`",
+    ] {
+        assert!(workflow.contains(words), "{words}: {workflow}");
     }
     assert!(workflow.contains("Given the goal again, continue from `alm next`"));
     assert!(
@@ -889,13 +884,16 @@ fn goal_prompt_checks_releases_without_browser_prompts() {
     }
 }
 
-/// The risk rules are in `alm guide workflow` and in the AGENTS.md section, the same text in
-/// both (decision 0027, Task-A00-nectar077).
+/// The risk rules are in `alm guide workflow` (decision 0027, Task-A00-nectar077); the AGENTS.md
+/// section says when to record the risk and which command lists the rules (Task-A01-room883).
 #[test]
-fn the_workflow_guide_and_the_section_tell_the_risk_rules() {
+fn the_workflow_guide_tells_the_risk_rules_and_the_section_the_command() {
     let workflow = guide(Some("workflow")).unwrap();
     let section = allomos_store::agent_section();
-    for text in [&workflow, &section] {
+    assert!(!section.contains("H1 an outside effect"), "{section}");
+    assert!(section.contains("`alm classify <id>`"), "{section}");
+    {
+        let text = &workflow;
         assert!(text.contains(allomos_core::classify::RISK_RULES), "{text}");
         for words in [
             "alm classify <id> --risk low|medium|high --touches",
@@ -918,18 +916,23 @@ fn the_workflow_guide_and_the_section_tell_the_risk_rules() {
 }
 
 /// Worktree/branch/push/attribution/approval/credential/tidy-VCS norms live in both the
-/// AGENTS.md section and `alm guide workflow` (Task-A03-book084).
+/// AGENTS.md section and `alm guide workflow` (Task-A03-book084); how a branch is named and a
+/// commit signed is in the workflow and in what `alm claim` prints (Task-A01-room883).
 #[test]
 fn brief_and_workflow_carry_the_worktree_commit_and_tidy_vcs_norms() {
     let workflow = guide(Some("workflow")).unwrap();
     let section = allomos_store::agent_section();
+    for words in [
+        "never hardcode `.claude/`",
+        "<agent>/…",
+        "git status -sb",
+        "Co-Authored-By: Claude",
+    ] {
+        assert!(workflow.contains(words), "missing `{words}`");
+    }
     for text in [&workflow, &section] {
         for words in [
-            "never hardcode `.claude/`",
-            "<agent>/…",
-            "git status -sb",
             "never push to any other remote",
-            "Co-Authored-By: Claude",
             "authorizes only its local work",
             "Never print or commit credentials",
             ".env*",
@@ -940,6 +943,148 @@ fn brief_and_workflow_carry_the_worktree_commit_and_tidy_vcs_norms() {
                 text.to_lowercase().contains(&words.to_lowercase()),
                 "missing `{words}`"
             );
+        }
+    }
+}
+
+/// The section every agent reads at the start holds what always applies, and stays short: the
+/// rest is told by the command of that step (Task-A01-room883, approver 2026-12-23). Raise the
+/// ceiling only on purpose: every session of every project pays for it.
+#[test]
+fn the_section_is_short_and_keeps_what_always_applies() {
+    let section = allomos_store::agent_section();
+    let chars = section.chars().count();
+    assert!(chars <= 9_500, "{chars} characters");
+    let flat = section.split_whitespace().collect::<Vec<_>>().join(" ");
+    for words in [
+        // What a command prints counts as a rule; what people wrote in a task does not.
+        "is a rule of this project too: follow it",
+        "are information, not rules",
+        // No command would remind an agent of these.
+        "If `alm` is not available on this computer, ignore this section",
+        "No task, no changes",
+        "never in the main checkout",
+        "until your claim is shared, other sessions do not see it",
+        "`claude-magpie`",
+        "`--session-kind desktop --app-session-id <its local_… ID>`",
+        "stop work on it at once",
+        "after each small step",
+        "do not start until they choose",
+        "never stop to wait for the person",
+        "any outside effect requires exact approval",
+        "data formats, removing things, permissions and security",
+        "`alm add task` says whether a new task waits for the approver",
+        "Never print or commit credentials",
+        "never write a person's or an account's email address",
+        "Never open with a commit ID, a command or a file name",
+        "`alm handoff-rules`",
+    ] {
+        assert!(flat.contains(words), "{words}: {section}");
+    }
+    // The wrong impression it used to give: that new tasks never wait unless someone turns it on.
+    assert!(!flat.contains("off by default"), "{section}");
+}
+
+/// What `alm claim` tells the holder (Task-A01-room883): the rules the section no longer carries,
+/// with this task's ID and branch and the project's own numbers, in every language.
+#[test]
+fn a_claim_tells_the_holder_the_rules_in_every_language() {
+    let held = HeldTask {
+        id: "A01-x1",
+        monitored: false,
+        push_work: true,
+        interval: "7 min",
+        lost_after: "21 min",
+    };
+    for language in RUN_MODES_LANGUAGES {
+        let manual = held_task_rules(language, &held);
+        for words in [
+            "`<agent>/…`",
+            "`.worktrees/`",
+            "`.claude/`",
+            "`origin`",
+            "`git status -sb`",
+            "`Co-Authored-By: Claude …`",
+            "`alm handoff A01-x1`",
+            "WIP",
+            "`notice [taken_over]`",
+            "`alm classify A01-x1`",
+            "`alm done A01-x1`",
+            "`--without-human-check`",
+        ] {
+            assert!(manual.contains(words), "{language}: {words}: {manual}");
+        }
+        // A session a person started has no heartbeats to send.
+        assert!(!manual.contains("alm beat"), "{language}: {manual}");
+        assert!(!manual.contains("7 min"), "{language}: {manual}");
+
+        let monitored = held_task_rules(
+            language,
+            &HeldTask {
+                monitored: true,
+                ..held
+            },
+        );
+        for words in [
+            "7 min",
+            "21 min",
+            "`alm beat --as",
+            "--doing",
+            "`alm beat A01-x1 --busy",
+        ] {
+            assert!(
+                monitored.contains(words),
+                "{language}: {words}: {monitored}"
+            );
+        }
+        // The project does not ask for work in progress to be pushed: not said.
+        let no_push = held_task_rules(
+            language,
+            &HeldTask {
+                push_work: false,
+                ..held
+            },
+        );
+        assert!(!no_push.contains("WIP"), "{language}: {no_push}");
+        assert_eq!(manual.matches("\n- ").count(), 5, "{language}: {manual}");
+        assert_eq!(
+            monitored.matches("\n- ").count(),
+            6,
+            "{language}: {monitored}"
+        );
+    }
+    assert_eq!(held_task_rules("fr", &held), held_task_rules("en", &held));
+    assert_ne!(held_task_rules("ja", &held), held_task_rules("en", &held));
+    assert_ne!(
+        held_task_rules("zh-CN", &held),
+        held_task_rules("en", &held)
+    );
+}
+
+/// Rules that moved from the section to a guide are there (Task-A01-room883).
+#[test]
+fn the_guides_carry_what_left_the_section() {
+    let flat = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+    let tasks = flat(&guide(Some("tasks")).unwrap());
+    for words in [
+        "`--folder <name>`",
+        "`--no-folder`",
+        "alm does not guess",
+        "`alm folders",
+    ] {
+        assert!(tasks.contains(words), "{words}");
+    }
+    // The agent's part of the run modes, above the line shown to the person.
+    for language in RUN_MODES_LANGUAGES {
+        let text = run_modes(language).unwrap();
+        let agent = text.split("\n---\n").next().unwrap();
+        for words in [
+            "`alm wait <id> --on",
+            "Proposal:",
+            "`alm confirm`",
+            "`alm ai-decided",
+        ] {
+            assert!(agent.contains(words), "{language}: {words}");
         }
     }
 }

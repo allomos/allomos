@@ -3012,7 +3012,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v52)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v53)"), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
@@ -3029,7 +3029,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v52)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v53)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
@@ -3054,18 +3054,13 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
         "hosted resource or a remote repository",
         "learn a pitfall",
         "a credential moves",
-        "It is a current-state snapshot, never a dated log",
-        "history lives in Git and the task records, not here",
-        "needs no note change, or only its own line updated in place",
-        "Touching the file carries a trimming check with it",
-        "keep every still-valid Running line, Pitfall, credential location and live backup or rollback path",
-        "grown past 5000 lines; that is a safety net, not the check",
+        "a current-state snapshot, never a dated log",
+        "trim the whole file each time you edit it",
         "Change lines in place",
-        "save and share that file with your version control tool yourself",
-        "Personal details are kept out like credentials",
+        "save and share it with your version control tool yourself",
         "email address, account or user name",
         "Write a placeholder such as `<CLOUDFLARE_ACCOUNT_EMAIL>` and how to look it up",
-        "every new piece of work (a new card, a new outcome) gets its own task",
+        "every new piece of work gets its own task",
         "`alm guide tasks`",
     ] {
         assert!(brief.contains(words), "{words}: {brief}");
@@ -3138,6 +3133,15 @@ fn project_notes_are_in_the_brief_next_and_handoff() {
         ),
         "{text}"
     );
+    // How to edit them, and how to write the note (Task-A01-room883).
+    for words in [
+        "merge the whole file back into current state",
+        "every still-valid Running line, Pitfall, credential location and live backup or rollback path",
+        "Write for a person first",
+        "never open with a commit ID, a command or a file name",
+    ] {
+        assert!(text.contains(words), "{words}: {text}");
+    }
 
     // No notes file: said plainly, not an error.
     fs::remove_file(&notes_file).unwrap();
@@ -11523,4 +11527,39 @@ fn manual_claims_do_not_beat_and_handoff_follows_current_session() {
     );
     let v = ok_at(&repo, "2026-11-09T19:00:00Z", &["next"]);
     assert_eq!(v["lost"][0]["id"], "A01-02", "{v}");
+}
+
+/// `alm claim` tells the holder the rules for working the task, with the project's own heartbeat
+/// numbers for a monitored session and none for a manual one, before the reminders on planning
+/// (Task-A01-room883).
+#[test]
+fn claim_tells_the_holder_the_rules() {
+    let repo = filled();
+    ok(&repo, &["task-language", "en"]);
+    ok(&repo, &["heartbeat-settings", "--interval", "7m"]);
+    ok(&repo, &["ready", "A01-01"]);
+    ok(&repo, &["ready", "A01-02"]);
+    let manual = ok(
+        &repo,
+        &["--as", "s1", "claim", "A01-01", "--branch", "main"],
+    );
+    let rules = manual["holder_rules"].as_str().unwrap();
+    assert!(rules.contains("`alm classify A01-01`"), "{rules}");
+    assert!(!rules.contains("alm beat"), "{rules}");
+    let out = alm(
+        &repo,
+        &[
+            "--as",
+            "s2",
+            "claim",
+            "A01-02",
+            "--branch",
+            "main",
+            "--monitored",
+        ],
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let at = |w: &str| text.find(w).unwrap_or_else(|| panic!("{w}: {text}"));
+    assert!(at("Rules while you hold this task") < at("Before you plan this task"));
+    assert!(text.contains("at least every 7 min"), "{text}");
 }

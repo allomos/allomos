@@ -9,6 +9,7 @@ pub mod codex_rules;
 pub mod file_size;
 pub mod github_release;
 mod goal;
+pub mod held_task;
 pub mod move_cards;
 mod run_modes;
 mod topics;
@@ -19,6 +20,7 @@ pub use agent_files::agent_files;
 pub use file_size::{claimed_task_reminder, claimed_task_steps, file_size_guide};
 pub use github_release::github_release;
 pub use goal::{GOAL_PROMPT_VERSION, discuss_request_in, goal, goal_request_in};
+pub use held_task::{HeldTask, held_task_rules};
 pub use run_modes::run_modes;
 
 use agent_files::AGENT_FILES_EN;
