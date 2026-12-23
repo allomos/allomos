@@ -1,7 +1,7 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ComponentProps, CSSProperties, ReactNode, RefObject } from "react";
-import { LANGUAGES, LANGUAGE_NAMES, TaskLanguageProvider, useI18n, useTaskT } from "./i18n";
-import type { Language, Message } from "./i18n";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { TaskLanguageProvider, useI18n, useTaskT } from "./i18n";
+import type { Message } from "./i18n";
 import { usePaced } from "./usePaced";
 import { followPace } from "./paceFlow";
 import type { ConnectResult } from "./AgentsPanel";
@@ -22,10 +22,13 @@ import { AlmOffer, Banner, UpdateOffer } from "./DesktopOffers";
 import { TopActions } from "./SkillsDialog";
 import { SettingsDialog } from "./SettingsDialog";
 import { LanDialog } from "./LanDialog";
+import { LanguagePicker } from "./LanguagePicker";
+import { Welcome } from "./Welcome";
+import { Issues } from "./Issues";
+import { TaskGroup } from "./TaskGroup";
 import { setKeys, toggleKey, visibleItems } from "./foldFlow";
 import { JUMP_EVENT, JUMP_KEY, jumpIsFor, takeJump, type IterationJump } from "./iterationJumpFlow";
 import { TASK_JUMP_EVENT, TASK_JUMP_KEY, taskJumpIsFor, takeTaskJump, type TaskJump } from "./taskJumpFlow";
-import { groupCount } from "./groupCountFlow";
 import { collapsedWhileSearching, searchGroups, searchTerms, taskMatches } from "./searchFlow";
 import { ListBanners, RefreshLine, SearchBox, isSearchShortcut } from "./Search";
 import { whatChanged, type Refreshed } from "./refreshFlow";
@@ -34,18 +37,15 @@ import {
   allTicked,
   filterGroups,
   hiddenByFilter,
-  hiddenText,
   decorated,
   isAll,
   readFilter,
   storeFilter,
   stopFacts,
-  type StopFact,
   tableFilter,
   withBlocked,
   presetFilter,
   taskListBanners,
-  type Hidden,
   type StateFilter,
 } from "./stopFlow";
 import { useFold } from "./useFold";
@@ -62,7 +62,6 @@ import { projectFolder } from "./paths";
 import { RecentDialog } from "./RecentDialog";
 import { keepListed, noteOpened, readRecent, readRecentInfo, RECENT_INFO_KEY, RECENT_KEY, RECENT_MAX, type RecentInfoMap } from "./recentFlow";
 import { TaskPane } from "./TaskPane";
-import { TaskRow, type TreeMark } from "./TaskRow";
 import { CreateForm, type AddRequest } from "./CreateForm";
 import { baseChoice, type Creating } from "./createFlow";
 import { GroupEditForm } from "./GroupEditForm";
@@ -77,7 +76,7 @@ import { evidenceReader } from "./evidenceFlow";
 import { intervalMinutes, lostAfterMinutes } from "./heartbeatFlow";
 import { TabActive } from "./tabActive";
 import type { TabStart } from "./tabsFlow";
-import { isProblem, type Edit, type InstructionFiles, type Issue, type NewIteration, type NextIds, type Opened, type Problem, type SetupState, type Task, type TaskHistory } from "./types";
+import { isProblem, type Edit, type InstructionFiles, type NewIteration, type NextIds, type Opened, type Problem, type SetupState, type Task, type TaskHistory } from "./types";
 
 /** The file manager's name on this computer, for the button's words. */
 const FILE_MANAGER_KEY = /Mac/.test(navigator.userAgent)
@@ -915,164 +914,6 @@ export function App({
       </main>
     </div>
     </TaskLanguageProvider>
-  );
-}
-
-function LanguagePicker() {
-  const { t, choice, setChoice } = useI18n();
-  return (
-    <label className="language">
-      <span className="visually-hidden">{t("language.label")}</span>
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="10" cy="10" r="7.5" />
-        <path d="M2.5 10h15M10 2.5c2.2 2.3 2.2 12.7 0 15M10 2.5c-2.2 2.3-2.2 12.7 0 15" />
-      </svg>
-      <select value={choice ?? ""} onChange={(e) => setChoice((e.target.value || null) as Language | null)}>
-        <option value="">{t("language.system")}</option>
-        {LANGUAGES.map((l) => (
-          <option key={l} value={l} lang={l}>
-            {LANGUAGE_NAMES[l]}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-/** The first screen with nothing open: the road show's opening slide (slogan, a task shifting
- * between agents and a teammate around the taskbag), with three choices inside the card, one row
- * each with its own hint under its title (design A, approver, 2026-11-11; Task-A01-hose447):
- * Create a new project…, which opens the Create a new project dialog (Task-A03-25-02); Set up an
- * existing project…, which opens the setup wizard (Task-A05-03); Open recent…, which opens the
- * recent projects dialog (Task-A01-43). */
-function Welcome({
-  onOpen,
-  onBuild,
-  onRecent,
-  recentRef,
-}: {
-  onOpen: () => void;
-  /** Build a new app… (Task-A03-25-02). */
-  onBuild: () => void;
-  onRecent: () => void;
-  recentRef: RefObject<HTMLButtonElement | null>;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="welcome-wrap">
-      <section className="welcome">
-        <div className="welcome-grid">
-          <div className="welcome-text">
-            {/* Two phrases: Chinese and Japanese break only between them (Safari's engine, which
-                draws the macOS window, will not break a run of CJK text marked keep-all at all). */}
-            <h1>
-              <span className="phrase">{t("welcome.title1")}</span>
-              <em className="phrase">{t("welcome.keep")}</em>
-            </h1>
-            <p className="lede">{t("welcome.lede")}</p>
-            <div className="welcome-choices">
-              <WelcomeChoice icon="plus" title={t("build.button")} hint={t("welcome.build_hint")} onClick={onBuild} />
-              <WelcomeChoice icon="folder" title={t("welcome.open")} hint={t("welcome.open_hint")} onClick={onOpen} />
-              <WelcomeChoice
-                icon="clock"
-                title={t("welcome.open_recent")}
-                hint={t("welcome.recent_hint")}
-                onClick={onRecent}
-                buttonRef={recentRef}
-              />
-            </div>
-          </div>
-          <HopFigure />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-/** One of the start page's choices: an icon, the title, its hint under it, and an arrow; the whole
- * row is the button. Its name is the title; the hint describes it. */
-function WelcomeChoice({
-  icon,
-  title,
-  hint,
-  onClick,
-  buttonRef,
-}: {
-  icon: "plus" | "folder" | "clock";
-  title: string;
-  hint: string;
-  onClick: () => void;
-  buttonRef?: RefObject<HTMLButtonElement | null>;
-}) {
-  const hintId = useId();
-  return (
-    <button type="button" ref={buttonRef} className="welcome-choice" onClick={onClick} aria-label={title} aria-describedby={hintId}>
-      <span className="welcome-choice-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          {icon === "plus" && <path d="M12 5v14M5 12h14" />}
-          {icon === "folder" && <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />}
-          {icon === "clock" && (
-            <>
-              <circle cx="12" cy="12" r="8.5" />
-              <path d="M12 7.5V12l3 2" />
-            </>
-          )}
-        </svg>
-      </span>
-      <span className="welcome-choice-text">
-        <strong>{title}</strong>
-        <span id={hintId} className="muted">
-          {hint}
-        </span>
-      </span>
-      <span className="welcome-choice-arrow" aria-hidden="true">
-        ›
-      </span>
-    </button>
-  );
-}
-
-/** The road show's drawing: a task shifts from one agent to another when a quota runs out, then to
- * a teammate; all of them use the same taskbag. */
-function HopFigure() {
-  const { t } = useI18n();
-  return (
-    <figure className="hop-figure">
-      <svg className="hop" viewBox="0 0 560 330" role="img" aria-labelledby="hop-title">
-        <title id="hop-title">{t("fig.title")}</title>
-        <defs>
-          <marker id="hop-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-            <path className="head" d="M0,0 L10,5 L0,10 z" />
-          </marker>
-        </defs>
-        <path className="arc" d="M120,92 Q187,14 250,92" markerEnd="url(#hop-head)" />
-        <path className="arc" d="M310,92 Q373,14 440,92" markerEnd="url(#hop-head)" />
-        <text className="why" x="185" y="40" textAnchor="middle">{t("fig.quota")}</text>
-        <text className="why" x="375" y="40" textAnchor="middle">{t("fig.handoff")}</text>
-        <line className="tie" x1="95" y1="148" x2="246" y2="242" />
-        <line className="tie" x1="280" y1="148" x2="280" y2="188" />
-        <line className="tie" x1="465" y1="148" x2="314" y2="242" />
-        <rect className="who" x="20" y="96" width="150" height="52" rx="10" />
-        <rect className="who" x="205" y="96" width="150" height="52" rx="10" />
-        <rect className="who person" x="390" y="96" width="150" height="52" rx="10" />
-        <text className="name" x="95" y="119" textAnchor="middle">Claude Code</text>
-        <text className="sub" x="95" y="137" textAnchor="middle">{t("fig.account", { n: 1 })}</text>
-        <text className="name" x="280" y="119" textAnchor="middle">Codex</text>
-        <text className="sub" x="280" y="137" textAnchor="middle">{t("fig.account", { n: 2 })}</text>
-        <text className="name" x="465" y="119" textAnchor="middle">{t("fig.teammate")}</text>
-        <text className="sub" x="465" y="137" textAnchor="middle">{t("fig.their_agents")}</text>
-        <path className="bag" d="M246,226 Q240,262 241,300 C241,320 319,320 319,300 Q320,262 314,226 Q300,218 292,207 L268,207 Q260,218 246,226 Z" />
-        <path className="bag" d="M268,207 Q260,192 273,190 Q280,197 287,190 Q300,192 292,207 Z" />
-        <path className="seam" d="M241,300 C241,310 319,310 319,300" />
-        <path className="cord" d="M252,224 C246,252 246,282 252,310" />
-        <path className="cord" d="M265,208 Q280,214 295,208" />
-        <path className="cord" d="M293,210 Q301,220 298,231" />
-        <rect className="toggle" x="294" y="230" width="8" height="12" rx="3" />
-        <text className="stencil" x="283" y="268" textAnchor="middle">{t("fig.taskbag")}</text>
-        <text className="bagp" x="330" y="268">.allomos/taskbag/</text>
-        <text className="bagp faint" x="330" y="285">{t("fig.in_repo")}</text>
-      </svg>
-    </figure>
   );
 }
 
@@ -1991,210 +1832,5 @@ function TaskbagView({
         />
       )}
     </>
-  );
-}
-
-function Issues({ issues, onDownload }: { issues: Issue[]; onDownload: () => void }) {
-  const { t, rich, problem } = useI18n();
-  // A taskbag from a newer Allomos is not a broken file: same look, but titled "Please update
-  // Allomos" and without the file and field (owner, 2026-10-12).
-  const newer = issues.some((i) => i.problem.code === "taskbag_newer");
-  return (
-    <section className="issues" aria-label={t("issues.label")}>
-      <h2>
-        {newer
-          ? t("update.newer_title")
-          : issues.length === 1
-            ? t("issues.title_one")
-            : t("issues.title_other", { count: issues.length })}
-      </h2>
-      <ul>
-        {issues.map((i, n) => (
-          <li key={n}>
-            {i.problem.code !== "taskbag_newer" && (
-              <>
-                <code>{i.file}</code>
-                {i.field && <> · {rich("issues.field", { field: <code>{i.field}</code> })}</>}
-              </>
-            )}
-            <span>{problem(i.problem)}</span>
-            {/* A newer taskbag: where to get the newer Allomos (owner, 2026-10-12). */}
-            {i.problem.code === "taskbag_newer" && (
-              <button type="button" className="link" onClick={onDownload}>
-                {t("update.download")}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** One group of the task list: an area or an iteration, with its progress and its tasks. */
-function TaskGroup({
-  anchor,
-  id,
-  name,
-  sub,
-  iterationState,
-  place,
-  empty,
-  tasks,
-  tree,
-  counted,
-  hidden,
-  onShowAll,
-  stops,
-  blockerTitle,
-  selectedId,
-  onSelect,
-  terms,
-  modified,
-  lostAfter,
-  collapsed,
-  onToggle,
-  onNewTask,
-  form,
-  onEdit,
-  editForm,
-  onOpenSession,
-  onProceed,
-  onError,
-  stateMenu,
-  monitor,
-}: {
-  /** The section's element ID, so a link can bring it into view (Task-A03-meteor649). */
-  anchor?: string;
-  id: string;
-  name: string;
-  sub?: string;
-  /** An active or closed iteration: a badge and colour of its own (Task-A01-root343). The active
-   * one is the one marked active, or else the first planned one, as alm finds it. */
-  iterationState?: "active" | "closed";
-  place?: number;
-  empty: string;
-  tasks: Task[];
-  /** Each task's place in the dependency tree, when the tree is on (Task-A01-alpine458). */
-  tree?: (id: string) => TreeMark | undefined;
-  /** Every task of the group, for its count and progress, when `tasks` is filtered by state. */
-  counted?: Task[];
-  /** What the state filter hides in this group (Task-A01-42); not given without a filter or while searching. */
-  hidden?: Hidden;
-  /** Turns the state filter off. */
-  onShowAll?: () => void;
-  /** Why a stopped task is stopped: its Waiting on or Blocked by fact (Task-A01-cactus586). */
-  stops?: (task: Task) => StopFact[];
-  blockerTitle?: (id: string) => string;
-  /** When each task last changed (UTC), by task ID (Task-A01-52), one of each row's facts. */
-  modified?: Record<string, string>;
-  /** The project's lost limit, in minutes (Task-A01-kernel761). */
-  lostAfter: number;
-  selectedId: string | null;
-  /** Clicking a task opens it in the task pane; clicking it again closes the pane. */
-  onSelect: (id: string) => void;
-  /** The search's words, marked in each task (Task-A01-36); empty when not searching. */
-  terms: string[];
-  /** Only the header shows: name, count and progress (Task-A01-26). */
-  collapsed: boolean;
-  onToggle: () => void;
-  /** Opens the New task form in this group (Task-A01-19); not given where no task can be added. */
-  onNewTask?: () => void;
-  /** The New task form, when it is open in this group. */
-  form?: ReactNode;
-  /** Opens this area's or iteration's Edit form (Task-A01-29); not given for Unplanned or an unknown area. */
-  onEdit?: () => void;
-  /** The Edit form, when it is open in this group. */
-  editForm?: ReactNode;
-  /** Reopens a task's recorded session from its holder's name (Task-A01-cactus586); the desktop app only. */
-  onOpenSession?: (id: string) => Promise<void>;
-  /** Opens Work on it… for a task nobody holds (Task-A03-galley051), or Take over… for a lost one
-   * (Task-A01-voyage603); the desktop app only. */
-  onProceed?: (task: Task) => void;
-  onError: (e: unknown) => void;
-  /** The rows' state menu (Task-A01-frost005). */
-  stateMenu?: ComponentProps<typeof TaskRow>["stateMenu"];
-  /** The active iteration's Monitor ready tasks button, or its status bar (Task-A03-moth285). */
-  monitor?: ReactNode;
-}) {
-  const { t } = useI18n();
-  const taskT = useTaskT();
-  const all = counted ?? tasks;
-  const { done, total, pct } = groupCount(all.map((t) => t.state));
-  const editButton = onEdit && (
-    <button type="button" className="link small group-edit" onClick={onEdit} aria-label={t("group_edit.edit_aria", { group: name })}>
-      {t(iterationState ? "group_edit.edit_iteration_button" : "group_edit.edit_button")}
-    </button>
-  );
-  return (
-    <section id={anchor} className={["area", collapsed ? "collapsed" : "", iterationState ? `${iterationState}-iteration` : ""].filter(Boolean).join(" ")}>
-      <header className="area-head">
-        {/* Edit sits on the title line, after the name and badge, beside the fold button and
-            outside the heading, so it never folds the group (Task-A01-sorbet602). */}
-        <div className="title-line">
-          <h2>
-            <button type="button" className="fold" aria-expanded={!collapsed} onClick={onToggle}>
-              {place !== undefined && <span className="place">{place}</span>}
-              {id && <span className="id">{id}</span>} {name}
-            </button>
-            {iterationState && <span className={`badge iteration-${iterationState}`}>{t(`iteration.state_${iterationState}`)}</span>}
-          </h2>
-          {onEdit && !editForm && !iterationState && editButton}
-        </div>
-        {/* An iteration's card (A03-yolk481): the count and Edit iteration at the right of the
-            title line, so Edit is not taken for Edit monitor… below. */}
-        <span className="head-end">
-          <span className="count">{t("area.count", { done, total })}</span>
-          {onEdit && !editForm && iterationState && editButton}
-        </span>
-        {sub && <span className="sub">{sub}</span>}
-        <div className="meter" role="img" aria-label={t("area.meter", { pct })}>
-          <div style={{ width: `${pct}%` }} />
-        </div>
-        {/* The Auto-monitor section, or its button, under the progress bar (A03-yolk481). */}
-        {monitor && <div className="group-monitor">{monitor}</div>}
-        {onNewTask && !form && (
-          <span className="group-actions">
-            <button type="button" className="link small new-task" onClick={onNewTask} aria-label={t("create.new_task_aria", { group: name })}>
-              {t("create.new_task_button")}
-            </button>
-          </span>
-        )}
-      </header>
-      {editForm}
-      {form}
-      {collapsed ? null : tasks.length === 0 ? (
-        !hidden?.count && <p className="muted small">{empty}</p>
-      ) : (
-        <ul className="tasks">
-          {tasks.map((task) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              tree={tree?.(task.id)}
-              selected={task.id === selectedId}
-              onSelect={onSelect}
-              terms={terms}
-              stops={stops?.(task) ?? []}
-              blockerTitle={blockerTitle}
-              modified={modified?.[task.id]}
-              lostAfter={lostAfter}
-              onOpenSession={onOpenSession}
-              onProceed={onProceed}
-              onError={onError}
-              stateMenu={stateMenu}
-            />
-          ))}
-        </ul>
-      )}
-      {!collapsed && hidden && hidden.count > 0 && (
-        <p className="filter-hidden small">
-          <span>{hiddenText(hidden, t, taskT)}</span>{" "}
-          <button type="button" className="link small" onClick={onShowAll}>
-            {t("filter.show_all")}
-          </button>
-        </p>
-      )}
-    </section>
   );
 }
