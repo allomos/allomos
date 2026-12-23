@@ -120,4 +120,4 @@ Read [INTERFACES.md](./INTERFACES.md) for the accepted scope and proposed shared
 
 ## Not yet decided
 
-Remote-access method, and which free email service to use ([0009](../decisions/0009-desktop-hub-with-web-and-mobile-companions.md)); hosting target; one-time vs continuous import — see [TASK_BOARD § Waiting on the owner](../TASK_BOARD.md#waiting-on-the-owner).
+The open questions, each with the record where it will be decided, are listed in [PLAN § 10](./PLAN.md#10-open-questions).

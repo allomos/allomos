@@ -107,4 +107,4 @@ Future cards should demonstrate:
 5. A generated bundle uses the same validation/permission rules as interactive creation.
 6. Narrow-screen, keyboard and click/tap workflows work without drag-only actions; unsupported capabilities explain how to continue.
 
-These are proposed checks, not execution evidence. Platform support, packaging and release order remain for owner review on [the board](../TASK_BOARD.md#waiting-on-the-owner).
+These are proposed checks, not execution evidence. Platform support, packaging and release order remain for owner review; open questions are listed in [PLAN § 10](./PLAN.md#10-open-questions).
