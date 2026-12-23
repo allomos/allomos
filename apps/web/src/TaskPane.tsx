@@ -35,10 +35,11 @@ import {
 } from "./editFlow";
 import { canReopen, disagreeText } from "./reopenFlow";
 import { ReturnBox } from "./ReturnBox";
-import { canMakeReady, canWithdraw, expiresValue, hasPlan, withdrawnNotice } from "./approvalFlow";
+import { expiresValue } from "./approvalFlow";
 import { HeartbeatLine, TakeOverButton } from "./Heartbeat";
 import { heldFact, isMonitored } from "./heartbeatFlow";
 import { paneFocus, type FocusPart } from "./paneFocusFlow";
+import { ApprovalsBox, type Approving, type Withdrawing } from "./ApprovalsBox";
 import { FieldControl } from "./FieldControl";
 import { HandoverButton } from "./HandoverDialog";
 import { CodeReviewDialog, type CodeReviewOffer } from "./CodeReviewDialog";
@@ -151,8 +152,8 @@ export function TaskPane({
   const [asking, setAsking] = useState<"checked" | "reviewed" | null>(null);
   // Approve… (Task-A01-baker800): the description it was opened on (what is shown and approved),
   // and the optional expiry; null while closed. Withdraw…: the approval and the reason written.
-  const [approving, setApproving] = useState<{ shown: string; expires: string } | null>(null);
-  const [withdrawing, setWithdrawing] = useState<{ id: string; reason: string } | null>(null);
+  const [approving, setApproving] = useState<Approving | null>(null);
+  const [withdrawing, setWithdrawing] = useState<Withdrawing | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Task-A01-57: the task's version when the change began, and, when a save was refused because
   // the task changed since, the version it has now.
@@ -244,7 +245,6 @@ export function TaskPane({
       setBusy(false);
     }
   };
-  const withdrawnNow = withdrawnNotice(task);
   /** Checked (Task-A03-18): top label, off To check. Reviewed (Task-A03-19): the AI decisions
    * leave To review. Refused in Rust's words like any change. */
   const mark = (which: "checked" | "reviewed") => (which === "checked" ? onEdit({ field: "checked" }) : onReview());
@@ -656,131 +656,21 @@ export function TaskPane({
       )}
       {focus.map(part)}
       {((task.approvals ?? []).length > 0 || onApprove) && (
-        <div className="pane-check pane-approvals">
-          <h3>{t("pane.approvals")}</h3>
-          {withdrawnNow && (
-            <p className="banner error small" role="status">
-              {t("pane.approval_withdrawn_notice", { at: localTime(withdrawnNow.withdrawn_at ?? "") })}
-            </p>
-          )}
-          {(task.approvals ?? []).length > 0 && (
-            <ul className="approvals">
-              {(task.approvals ?? []).map((a) => (
-                <li key={a.id} className={a.status === "applies" ? "" : "muted"}>
-                  {a.words ? `“${a.words}”` : a.id}{" "}
-                  <span className="muted small">
-                    {t("pane.approval_by", {
-                      by: a.approver || t("pane.history_someone"),
-                      channel: t(`pane.approval_channel.${a.channel}` as Key),
-                      at: localTime(a.at),
-                    })}
-                  </span>{" "}
-                  <span className="badge small">
-                    {t(`pane.approval_status.${a.status}` as Key, { at: a.withdrawn_at ? localTime(a.withdrawn_at) : "", expires: a.expires ?? "" })}
-                  </span>
-                  {onWithdraw && canWithdraw(a) && withdrawing?.id !== a.id && (
-                    <>
-                      {" "}
-                      <button
-                        type="button"
-                        className="link small"
-                        onClick={() => {
-                          cancel();
-                          setWithdrawing({ id: a.id, reason: "" });
-                        }}
-                        disabled={busy}
-                      >
-                        {t("pane.withdraw_button")}
-                      </button>
-                    </>
-                  )}
-                  {withdrawing?.id === a.id &&
-                    (!ownerName ? (
-                      nameForm()
-                    ) : (
-                      <div className="editor">
-                        <textarea
-                          value={withdrawing.reason}
-                          rows={2}
-                          placeholder={t("pane.withdraw_placeholder")}
-                          aria-label={t("pane.withdraw_reason")}
-                          onChange={(e) => setWithdrawing({ id: a.id, reason: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                              e.preventDefault();
-                              cancel();
-                            }
-                          }}
-                          disabled={busy}
-                          autoFocus
-                        />
-                        <div className="editor-buttons">
-                          <button type="button" className="primary" onClick={() => void withdraw()} disabled={busy || !withdrawing.reason.trim()}>
-                            {busy ? t("edit.saving") : t("pane.withdraw_save")}
-                          </button>
-                          <button type="button" onClick={cancel} disabled={busy}>
-                            {t("edit.cancel")}
-                          </button>
-                        </div>
-                        <p className="muted small">{t("pane.withdraw_hint")}</p>
-                        {error && <p className="banner error small">{error}</p>}
-                      </div>
-                    ))}
-                </li>
-              ))}
-            </ul>
-          )}
-          {onApprove &&
-            (approving === null ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    cancel();
-                    setApproving({ shown: task.description, expires: "" });
-                  }}
-                  disabled={busy || !hasPlan(task)}
-                >
-                  {t("pane.approve_button")}
-                </button>
-                <p className="muted small">{t(hasPlan(task) ? "pane.approve_hint" : "pane.approve_no_plan")}</p>
-              </>
-            ) : !ownerName ? (
-              nameForm()
-            ) : (
-              <div className="editor approve-confirm">
-                <p className="small">{t("pane.approve_shown")}</p>
-                <pre className="approve-plan" tabIndex={0} aria-label={t("pane.approve_shown")}>
-                  {approving.shown}
-                </pre>
-                {approving.shown !== task.description && <p className="banner error small">{t("pane.approve_plan_changed")}</p>}
-                <label className="small">
-                  {t("pane.approve_expires")}{" "}
-                  <input
-                    type="date"
-                    value={approving.expires}
-                    onChange={(e) => setApproving({ ...approving, expires: e.target.value })}
-                    disabled={busy}
-                  />
-                </label>
-                <div className="editor-buttons">
-                  <button type="button" className="primary" onClick={() => void approve(false)} disabled={busy}>
-                    {busy ? t("edit.saving") : t("pane.approve_save")}
-                  </button>
-                  {canMakeReady(task) && (
-                    <button type="button" onClick={() => void approve(true)} disabled={busy}>
-                      {t("pane.approve_and_ready")}
-                    </button>
-                  )}
-                  <button type="button" onClick={cancel} disabled={busy}>
-                    {t("edit.cancel")}
-                  </button>
-                </div>
-                <p className="muted small">{t("pane.approve_state_hint")}</p>
-                {error && <p className="banner error small">{error}</p>}
-              </div>
-            ))}
-        </div>
+        <ApprovalsBox
+          task={task}
+          canApprove={!!onApprove}
+          canWithdraw={!!onWithdraw}
+          approving={approving}
+          setApproving={setApproving}
+          withdrawing={withdrawing}
+          setWithdrawing={setWithdrawing}
+          onApprove={(ready) => void approve(ready)}
+          onWithdraw={() => void withdraw()}
+          onCancel={cancel}
+          nameForm={ownerName ? null : nameForm}
+          busy={busy}
+          error={error}
+        />
       )}
       {(task.effects ?? []).length > 0 && (
         <div className="pane-check pane-approvals pane-effects">
