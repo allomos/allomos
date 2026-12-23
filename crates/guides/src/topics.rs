@@ -95,6 +95,11 @@ Read this before you add a task, so it fits this project.
    how an existing task is written. Follow what you see.
 2. **Area.** Use an area that exists. Add a new one (`alm add area <id> \"<name>\"`) only when the
    person asks for it or agrees to it, or in a goal run (below).
+   **Folder.** When the taskbag has project folders (several folders, each with its own AGENTS.md),
+   decide which ones the task belongs to, or none, and say so: `--folder <name>` (repeatable) or
+   `--no-folder`; alm does not guess. `alm folders <id> <name>…` (or `--none`) changes them later.
+   Run inside a project folder, `alm next` lists only that folder's tasks (`--all-folders`: every
+   task).
 3. **ID.** Leave it out: `alm add task --area <area> --title \"…\"` gives the task a new ID in the
    area: a random short word and three digits, for example `A01-tiger042`, so tasks added on
    other branches never get the same one. Older numbered IDs (`A01-53`) stay as they are. Give
@@ -331,7 +336,7 @@ Work a task:
   SQL run on a real target) before you make it; it prints its ID (`ef-…`). After it:
   `alm effect <id> --of <effect ID> --result \"<what happened>\"`. Recorded afterwards: all at
   once. alm says when it names no approval, or one that no longer applies; it refuses nothing for
-  that: the approver's exact approval is still needed (Always-on boundaries). `alm effects <id>`
+  that: the approver's exact approval is still needed (AGENTS.md, Approvals). `alm effects <id>`
   lists a task's effects; `alm effects`, every one in the project; `alm show` lists them too.
 - `alm exception <id> --kind check_not_run|without_human_check|other --why \"<why>\" [--check
   \"<the check not run>\"] [--accepted-by \"<pseudonym ID or role>\"]`: record a skipped control in

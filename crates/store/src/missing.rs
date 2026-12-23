@@ -43,7 +43,7 @@ pub fn missing(task: &Task, branches: Option<&Branches>, claimed: bool) -> Vec<M
             out.push(Missing {
                 code: "session",
                 fact: format!(
-                    "Task {id}: {gap}, so the Allomos app cannot reopen the session (no Open in Claude or Resume in terminal)."
+                    "Task {id}: {gap}, so the Allomos app cannot reopen the session (no Open in Claude or Resume in terminal). The agent's id names the client it really runs in: `claude-magpie` for a Magpie session, `claude-code` for a plain Claude one."
                 ),
                 fix: format!(
                     "alm session {id} --session-agent <your agent's id> --session-id <your session's ID> [--session-kind desktop --app-session-id <its local_… ID>]"

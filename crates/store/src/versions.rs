@@ -156,7 +156,10 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// `claude-code`; `alm session` without `--session-agent` corrects an ambiguous `claude` when its
 /// own process ancestry shows a Magpie client, and the Allomos app reopens a Magpie desktop
 /// session in a terminal through Magpie (Task-A03-market195).
-pub const SECTION_VERSION: u32 = 52;
+/// 53: the section keeps only what always applies, about a third of its former length: what one
+/// step needs is told by that step's command (`alm claim`, `alm classify`, `alm handoff`, …) or
+/// guide, and what `alm` prints as a rule counts as one; no rule changed (Task-A01-room883).
+pub const SECTION_VERSION: u32 = 53;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

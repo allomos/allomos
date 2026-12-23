@@ -92,7 +92,8 @@ pub(crate) fn iteration_heading(it: &Iteration) -> String {
     s
 }
 
-/// The line `alm handoff` adds: keep the project notes true too (Task-A03-20).
+/// The lines `alm handoff` adds: keep the project notes true too (Task-A03-20), how to edit them,
+/// and how to write the note itself (Task-A01-room883).
 pub(crate) fn notes_reminder(n: &handoff::ProjectNotes) -> String {
     let when = if n.found {
         format!("last changed {}", n.changed.as_deref().unwrap_or("unknown"))
@@ -100,7 +101,9 @@ pub(crate) fn notes_reminder(n: &handoff::ProjectNotes) -> String {
         "this taskbag has none yet".to_string()
     };
     format!(
-        "If what is running or a pitfall changed, update `{}` too ({when}): {}\n",
+        "If what is running or a pitfall changed, update `{}` too ({when}): {}\n\
+         Each time you edit it, merge the whole file back into current state, by service or topic: drop dated entries and detail Git and the tasks already keep, and keep every still-valid Running line, Pitfall, credential location and live backup or rollback path.\n\
+         Write for a person first: this note opens with one plain sentence on where the work stands, then what the person has to do (or that there is nothing to do), then the one next step and the technical detail; never open with a commit ID, a command or a file name. Not so? Set it again.\n",
         n.file,
         plain_path(&n.path).display()
     )

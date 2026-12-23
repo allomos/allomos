@@ -70,7 +70,7 @@ pub(crate) fn classify(cli: &Cli, cwd: &Path, id: &str, given: &Given) -> Result
     }
     if !c.touches.is_empty() && c.change_type.as_deref() != Some(classify::EMERGENCY) {
         out.push_str(
-            "Fact: it touches production or other people's data, an outside effect: it needs the approver's exact approval first (AGENTS.md § Always-on boundaries); record it with `alm approve`.\n",
+            "Fact: it touches production or other people's data, an outside effect: it needs the approver's exact approval first (AGENTS.md, Approvals); record it with `alm approve`.\n",
         );
     }
     // Decision 0027 § 3 (Task-A01-steam844): without options, the rules to judge by, the fixed

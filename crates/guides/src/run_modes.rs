@@ -10,6 +10,12 @@ quiet or normal mode. Do not start until they choose. Write the choice in your h
 task's handoff note: \"Run mode: quiet\" or \"Run mode: normal\", who chose it and when) and
 follow it until the run ends.
 
+In a quiet run, never stop to wait for the person. Park a real question with
+`alm wait <id> --on \"<the question> Proposal: <what you would do>\"` and go on with the next ready
+task. Do not use `alm confirm`: it would wait until it times out. Record every choice you make with
+`alm ai-decided <id> \"<what and why>\"`. Merge finished work that does not depend on the answer
+first. Details: `alm guide workflow`, step 8.
+
 ---
 
 Before this run starts, please choose how I will work: **quiet mode** or **normal mode**.
@@ -76,6 +82,12 @@ const RUN_MODES_JA: &str = "# 実行モード：静かモードか通常モー�
 選ばれるまで始めません。選ばれたモードはハンドオフに書き（タスクの引き継ぎメモに
 「Run mode: quiet」または「Run mode: normal」と、誰がいつ選んだか）、実行が終わるまでそれに従います。
 
+静かモードの実行では、人を待って止まることはしません。本当に聞くべき質問は
+`alm wait <id> --on \"<質問> Proposal: <あなたならどうするか>\"` で残し、次の準備完了のタスクへ進みます。
+`alm confirm` は使いません：時間切れまで待ち続けます。自分で決めたことは
+`alm ai-decided <id> \"<何を、なぜ>\"` で一つずつ記録します。回答によらない、終わった作業は先に
+マージします。詳しくは `alm guide workflow` の手順 8。
+
 ---
 
 この実行を始める前に、私の進め方を選んでください：**静かモード**か**通常モード**か。
@@ -136,6 +148,11 @@ const RUN_MODES_ZH_CN: &str = "# 运行模式：安静模式还是普通模式
 分隔线之后的内容原样给对方看，请对方选择安静模式或普通模式。对方选定之前不要开始。把选择写进
 你的交接（在任务的交接备注里写「Run mode: quiet」或「Run mode: normal」，以及谁、何时选的），
 并一直照此运行到结束。
+
+安静运行中，绝不停下来等人。真正的问题用 `alm wait <id> --on \"<问题> Proposal: <你会怎么做>\"`
+搁置，接着做下一个就绪的任务。不要用 `alm confirm`：它会一直等到超时。你做的每个选择都用
+`alm ai-decided <id> \"<决定了什么，为什么>\"` 记下来。不依赖回答、已经做完的工作先合入。详见
+`alm guide workflow` 第 8 步。
 
 ---
 
