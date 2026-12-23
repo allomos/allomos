@@ -11,6 +11,7 @@ import { useI18n } from "./i18n";
 import type { AgentMessenger, MonitorMessenger, MonitorRequest } from "./messengerPorts";
 import { monitorAgentName } from "./AgentPicker";
 import { localTime } from "./timeFlow";
+import { useMagpieApp } from "./magpieApp";
 import { sessionPlace } from "./sessionFlow";
 import { toCheck } from "./stopFlow";
 import {
@@ -773,7 +774,8 @@ function SessionRow({
 }) {
   const { t } = useI18n();
   const task = tasks.find((x) => x.id === cur.id);
-  const place = task ? sessionPlace(task) : null;
+  const magpieApp = useMagpieApp();
+  const place = task ? sessionPlace(task, magpieApp) : null;
   const quiet = cur.awaitingApproval === null && now - cur.changed >= STALL_MS;
   const time = forText(cur.at, now, t);
   return (

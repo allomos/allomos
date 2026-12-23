@@ -374,6 +374,7 @@
   "problem.clipboard_failed": "无法把文本放到剪贴板上：{detail}。请自己选中上面的文本再复制。",
   "problem.no_session": "任务 {id} 没有记录可打开的会话。",
   "problem.session_open_failed": "无法打开会话：{detail}。",
+  "problem.magpie_not_started": "Magpie Claude 应用在 {seconds} 秒内没有准备好，所以没有打开会话。请先自己打开 Claude Magpie，再试一次。",
   "problem.update_failed": "「换肩」无法安装更新：{detail}。你仍在使用原来的版本。",
   "problem.agent_not_found": "在这台电脑上找不到 AI 智能体 {agent}。请重新查找智能体。",
   "problem.confirm_declined": "用户在「换肩」中选择了取消，因此不应做任何改动。",

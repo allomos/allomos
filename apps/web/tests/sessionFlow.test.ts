@@ -14,70 +14,71 @@ const now = new Date("2026-10-22T10:00:00Z");
 test("the session is active while its holder changed the taskbag in the last 30 minutes", () => {
   const h = (at: string) => history({ seen: [{ by: "claude/x", at, agent: "claude" }] });
   const held = task({ holder: "claude/x" });
-  assert.deepEqual(session(held, h("2026-10-22T09:31:00Z"), now), { kind: "active", at: "2026-10-22T09:31:00Z" });
-  assert.deepEqual(session(held, h("2026-10-22T09:30:00Z"), now), { kind: "active", at: "2026-10-22T09:30:00Z" });
-  assert.deepEqual(session(held, h("2026-10-22T09:29:00Z"), now), { kind: "last_seen", at: "2026-10-22T09:29:00Z" });
+  assert.deepEqual(session(held, h("2026-10-22T09:31:00Z"), now, false), { kind: "active", at: "2026-10-22T09:31:00Z" });
+  assert.deepEqual(session(held, h("2026-10-22T09:30:00Z"), now, false), { kind: "active", at: "2026-10-22T09:30:00Z" });
+  assert.deepEqual(session(held, h("2026-10-22T09:29:00Z"), now, false), { kind: "last_seen", at: "2026-10-22T09:29:00Z" });
   // A holder with no recorded change (copied from an old board) is not shown as working.
-  assert.deepEqual(session(held, history(), now), { kind: "unknown" });
-  assert.deepEqual(session(held, null, now), { kind: "unknown" });
+  assert.deepEqual(session(held, history(), now, false), { kind: "unknown" });
+  assert.deepEqual(session(held, null, now, false), { kind: "unknown" });
   // Nobody holds it: no session row.
-  assert.equal(session(task(), h("2026-10-22T09:59:00Z"), now), null);
+  assert.equal(session(task(), h("2026-10-22T09:59:00Z"), now, false), null);
 });
 
 test("a recorded session says where it runs and is kept as the last session after release", () => {
   // Task-A03-hive049: the app session ID wins; a session ID alone resumes in a terminal.
-  assert.equal(sessionPlace(task({ session: { id: "s1", kind: "desktop", app_session_id: "local_1" } })), "app");
-  assert.equal(sessionPlace(task({ session: { id: "s1" } })), "terminal");
-  assert.equal(sessionPlace(task({ session: { agent: "claude-code" } })), null);
-  assert.equal(sessionPlace(task()), null);
-  // Task-A03-market195: a Magpie desktop session resumes in a terminal through Magpie.
-  assert.equal(
-    sessionPlace(task({ session: { agent: "claude-magpie", kind: "desktop", id: "s1", app_session_id: "local_1" } })),
-    "terminal",
-  );
-  // A Magpie terminal session is a terminal either way.
-  assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", kind: "terminal", id: "s1" } })), "terminal");
-  // The same with an app session ID, whatever the kind and however the agent is spelled: what the
-  // button says is what `sessions.rs` does.
-  for (const kind of ["terminal", "cli", undefined]) {
-    assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", kind, id: "s1", app_session_id: "local_1" } })), "terminal");
-  }
-  for (const agent of ["magpie", "Claude-Magpie", "claude_magpie_cli", "magpie-claude", "claude-magpie/a03-folk304"]) {
-    assert.equal(sessionPlace(task({ session: { agent, kind: "desktop", id: "s1", app_session_id: "local_1" } })), "terminal", agent);
-  }
-  // Another agent keeps the app link.
-  assert.equal(sessionPlace(task({ session: { agent: "claude-code", kind: "desktop", id: "s1", app_session_id: "local_1" } })), "app");
-  // An ID that cannot go in a command line is not resumed.
-  assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", id: "a b", app_session_id: "local_1" } })), "app");
-  // Without a plain session ID there is nothing to resume: the app link stays when recorded.
-  assert.equal(
-    sessionPlace(task({ session: { agent: "claude-magpie", kind: "desktop", app_session_id: "local_1" } })),
-    "app",
-  );
+  assert.equal(sessionPlace(task({ session: { id: "s1", kind: "desktop", app_session_id: "local_1" } }), false), "app");
+  assert.equal(sessionPlace(task({ session: { id: "s1" } }), false), "terminal");
+  assert.equal(sessionPlace(task({ session: { agent: "claude-code" } }), false), null);
+  assert.equal(sessionPlace(task(), false), null);
   const h = history({ seen: [{ by: "claude/x", at: "2026-10-22T08:00:00Z", agent: "claude" }] });
   const released = task({ state: "ready", holder: null, session: { by: "claude/x", id: "s1" } });
-  assert.deepEqual(session(released, h, now), { kind: "last_session", at: "2026-10-22T08:00:00Z" });
-  assert.deepEqual(session(released, null, now), { kind: "last_session", at: null });
+  assert.deepEqual(session(released, h, now, false), { kind: "last_session", at: "2026-10-22T08:00:00Z" });
+  assert.deepEqual(session(released, null, now, false), { kind: "last_session", at: null });
   // Held: the row reads as before (active, last seen).
-  assert.deepEqual(session({ ...released, holder: "claude/x" }, h, now), { kind: "last_seen", at: "2026-10-22T08:00:00Z" });
+  assert.deepEqual(session({ ...released, holder: "claude/x" }, h, now, false), { kind: "last_seen", at: "2026-10-22T08:00:00Z" });
   // Nothing to reopen and nobody holds it: no row.
-  assert.equal(session(task({ holder: null, session: { agent: "claude-code" } }), h, now), null);
+  assert.equal(session(task({ holder: null, session: { agent: "claude-code" } }), h, now, false), null);
+});
+
+test("a Magpie desktop session opens in the Magpie app when this computer has it, else in a terminal", () => {
+  const place = (session: Task["session"], magpieApp: boolean) => sessionPlace(task({ session }), magpieApp);
+  const desktop = { agent: "claude-magpie", kind: "desktop", id: "s1", app_session_id: "local_1" };
+  // Task-A03-owl401: the button says what `reopen` in `sessions.rs` does.
+  assert.equal(place(desktop, true), "app");
+  assert.equal(place({ ...desktop, id: undefined }, true), "app");
+  assert.equal(titleOpen(task({ session: desktop }), true, true), "app");
+  for (const agent of ["magpie", "Claude-Magpie", "claude_magpie_cli", "magpie-claude", "claude-magpie/a03-folk304"]) {
+    assert.equal(place({ ...desktop, agent }, true), "app", agent);
+    assert.equal(place({ ...desktop, agent }, false), "terminal", agent);
+  }
+  // No Magpie app here (or Windows): a terminal, and the button says so.
+  assert.equal(place(desktop, false), "terminal");
+  assert.equal(titleOpen(task({ session: desktop }), true, false), "terminal");
+  // No app session ID that can go in a link: a terminal.
+  for (const app_session_id of [undefined, " ", "local_x&y=1"]) assert.equal(place({ ...desktop, app_session_id }, true), "terminal");
+  // A Magpie terminal session is a terminal either way.
+  for (const kind of ["terminal", "cli", undefined]) assert.equal(place({ ...desktop, kind }, true), "terminal");
+  // Nothing to resume and no Magpie app: no button; the plain Claude app does not hold the session.
+  assert.equal(place({ ...desktop, id: undefined }, false), null);
+  assert.equal(place({ ...desktop, id: "a b" }, false), null);
+  // A plain Claude session keeps its app link, with the Magpie app or without.
+  for (const has of [true, false]) assert.equal(place({ ...desktop, agent: "claude-code" }, has), "app");
 });
 
 test("the title shows the open button whenever a session is recorded, on the desktop app", () => {
   // Task-A03-smile488: the Session row's button, after the title's Change, whatever the task's state.
   const app = { id: "s1", kind: "desktop", app_session_id: "local_1" };
   // To check, with a Claude app session: Open in Claude.
-  assert.equal(titleOpen(task({ state: "done", without_human_check: "look", session: app }), true), "app");
+  assert.equal(titleOpen(task({ state: "done", without_human_check: "look", session: app }), true, false), "app");
   // In progress, with a terminal session: Resume in terminal.
-  assert.equal(titleOpen(task({ holder: "claude/x", session: { id: "s1" } }), true), "terminal");
+  assert.equal(titleOpen(task({ holder: "claude/x", session: { id: "s1" } }), true, false), "terminal");
   // Released: the last session still opens.
-  assert.equal(titleOpen(task({ state: "ready", holder: null, session: app }), true), "app");
+  assert.equal(titleOpen(task({ state: "ready", holder: null, session: app }), true, false), "app");
   // No session info: no button.
-  assert.equal(titleOpen(task(), true), null);
-  assert.equal(titleOpen(task({ session: { agent: "claude-code" } }), true), null);
+  assert.equal(titleOpen(task(), true, false), null);
+  assert.equal(titleOpen(task({ session: { agent: "claude-code" } }), true, false), null);
   // The web and phone companions cannot open sessions: no button.
-  assert.equal(titleOpen(task({ session: app }), false), null);
+  assert.equal(titleOpen(task({ session: app }), false, false), null);
 });
 
 test("the agent is the holder, else the last session that changed the task through alm", () => {

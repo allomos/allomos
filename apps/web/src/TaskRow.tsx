@@ -17,6 +17,7 @@ import { isMonitored } from "./heartbeatFlow";
 import { LabelChips } from "./LabelChips";
 import { DescriptionHit, Highlight } from "./Search";
 import { canProceed } from "./proceedFlow";
+import { useMagpieApp } from "./magpieApp";
 import { sessionPlace } from "./sessionFlow";
 import { chipLabels, decisionsToReview, humanCheckNote, isBlocked, toCheck, toReview, type BlockerPart, type StopFact } from "./stopFlow";
 import { localTime } from "./timeFlow";
@@ -271,7 +272,8 @@ function TreeNotes({ tree, onOpenTask }: { tree: TreeMark; onOpenTask: (id: stri
 function Holder({ task, onOpenSession, onError }: { task: Task; onOpenSession?: (id: string) => Promise<void>; onError: (e: unknown) => void }) {
   const { t } = useI18n();
   const [asked, setAsked] = useState(false);
-  const place = onOpenSession ? sessionPlace(task) : null;
+  const magpieApp = useMagpieApp();
+  const place = onOpenSession ? sessionPlace(task, magpieApp) : null;
   if (!place || !onOpenSession) return <>{task.holder}</>;
   const open = () => {
     setAsked(false);

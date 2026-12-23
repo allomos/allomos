@@ -86,6 +86,11 @@ fn find_magpie_app(home: &Path) -> Option<PathBuf> {
     find_magpie_app_in(&dirs)
 }
 
+/// The Magpie Claude desktop app on this computer; `None` when there is none, or not on macOS.
+pub(crate) fn magpie_app() -> Option<PathBuf> {
+    find_magpie_app(&home())
+}
+
 /// Apps known to open each agent's links, checked first: reading every app's `Info.plist` takes
 /// about two seconds on a full Applications folder.
 const KNOWN_APPS: &[(&str, &[&str])] = &[

@@ -112,6 +112,7 @@ export const desktopMessenger: Messenger = {
   showInFileManager: (root) => invoke<void>("show_in_file_manager", { root }),
   openTaskLink: (root, task, link) => invoke<void>("open_task_link", { root, task, link }),
   openAgentSession: (root, task) => invoke<void>("open_agent_session", { root, task }),
+  hasMagpieApp: () => invoke<boolean>("has_magpie_app"),
   createTaskbag: (root, name, language) => invoke<Opened>("create_taskbag", { root, name, language }),
   // Each tab's messenger reports it to its window, which tells the app (`WindowTabs`).
   setWindowProject: () => Promise.resolve(),

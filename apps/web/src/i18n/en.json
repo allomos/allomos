@@ -374,6 +374,7 @@
   "problem.clipboard_failed": "Could not put the text on the clipboard: {detail}. Select the text above yourself and copy it.",
   "problem.no_session": "Task {id} records no session to open.",
   "problem.session_open_failed": "Could not open the session: {detail}.",
+  "problem.magpie_not_started": "The Magpie Claude app was not ready within {seconds} seconds, so the session was not opened. Open Claude Magpie yourself, then try again.",
   "problem.update_failed": "Allomos could not install the update: {detail}. You still have the version you had.",
   "problem.agent_not_found": "The AI agent {agent} was not found on this computer. Look for agents again.",
   "problem.confirm_declined": "The person chose Cancel in Allomos, so nothing should change.",

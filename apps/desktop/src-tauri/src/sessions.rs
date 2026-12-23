@@ -3,9 +3,10 @@
 //! what the agent passed at `alm claim`; it never reads the Claude app's or Claude Code's own
 //! files, so it cannot know whether the session still exists or opened (approver, 2026-10-26).
 //!
-//! A Magpie session resumes through Magpie in a terminal (Task-A03-market195): the Magpie Claude
-//! desktop app has no session link of its own, so its sessions resume with `CLAUDE_CONFIG_DIR`
-//! pointing at Magpie's own config directory, where they live instead of the default `~/.claude`.
+//! A session in the Magpie Claude desktop app opens there, on macOS (Task-A03-owl401,
+//! `magpie_app.rs`). Without that app, or for a Magpie terminal session, it resumes through Magpie
+//! in a terminal (Task-A03-market195); a desktop one with `CLAUDE_CONFIG_DIR` pointing at Magpie's
+//! own config directory, where it lives instead of the default `~/.claude`.
 
 use std::path::{Path, PathBuf};
 
@@ -20,6 +21,9 @@ use crate::agents::{
 pub enum Reopen {
     /// The Claude desktop app's link for its `local_…` session.
     App(String),
+    /// The same link, for the Magpie Claude desktop app at `app`, which is started first when it
+    /// is not running (Task-A03-owl401). Never handed to the plain Claude app.
+    MagpieApp { app: PathBuf, url: String },
     /// `<resume> <id>` in a terminal, in this folder: `claude --resume`, or Antigravity's
     /// `agy --conversation` (Task-A03-queen969). With `config_dir`, `CLAUDE_CONFIG_DIR` is set
     /// to it first (Task-A03-market195).
@@ -68,35 +72,55 @@ fn claim_folder(session: &AgentSession, base: &Path) -> PathBuf {
         .unwrap_or_else(|| base.to_path_buf())
 }
 
+/// The Claude app's link for its session `id`.
+pub(crate) fn claude_link(id: &str) -> String {
+    format!("claude://code/continue?session={id}")
+}
+
+fn is_magpie(session: &AgentSession) -> bool {
+    let agent = session.agent.as_deref().map(allomos_store::quota_agent_id);
+    agent.as_deref() == Some("claude-magpie")
+}
+
+fn is_desktop(session: &AgentSession) -> bool {
+    let kind = session.kind.as_deref();
+    kind.is_some_and(|k| k.trim().eq_ignore_ascii_case("desktop"))
+}
+
+/// Whether `session` opens in the Magpie Claude desktop app when this computer has it.
+pub fn wants_magpie_app(session: &AgentSession) -> bool {
+    is_magpie(session)
+        && is_desktop(session)
+        && (session.app_session_id.as_deref())
+            .and_then(plain_id)
+            .is_some()
+}
+
 /// What the button does for `session`: the app's link when an app session ID is recorded, else a
 /// terminal when a session ID is; `None` when neither (no button). `base` is the folder holding
 /// `.allomos/`; the terminal opens in the folder `alm claim` ran in when it is still there.
-pub fn reopen(session: &AgentSession, base: &Path) -> Option<Reopen> {
-    // Task-A03-market195: a Magpie session resumes through Magpie in a terminal — the Magpie
-    // app has no session link of its own — and a desktop one additionally points
-    // `CLAUDE_CONFIG_DIR` at Magpie's own config directory, where its sessions live.
-    let magpie = session
-        .agent
-        .as_deref()
-        .map(allomos_store::quota_agent_id)
-        .as_deref()
-        == Some("claude-magpie");
-    if magpie {
-        if let Some(id) = session.id.as_deref().and_then(plain_id) {
-            let desktop = session
-                .kind
-                .as_deref()
-                .is_some_and(|k| k.trim().eq_ignore_ascii_case("desktop"));
-            return Some(Reopen::Terminal {
-                id: id.to_string(),
-                folder: claim_folder(session, base),
-                resume: "magpie claude run --resume",
-                config_dir: desktop.then_some(MAGPIE_DESKTOP_CONFIG_DIR),
+/// `magpie_app` is the Magpie Claude desktop app, when this computer has it. `sessionPlace` in
+/// `sessionFlow.ts` names the button and must agree with this.
+pub fn reopen(session: &AgentSession, base: &Path, magpie_app: Option<&Path>) -> Option<Reopen> {
+    let app_id = session.app_session_id.as_deref().and_then(plain_id);
+    if is_magpie(session) {
+        if let (true, Some(app), Some(id)) = (wants_magpie_app(session), magpie_app, app_id) {
+            return Some(Reopen::MagpieApp {
+                app: app.to_path_buf(),
+                url: claude_link(id),
             });
         }
+        // With no session ID there is nothing to resume, and the plain Claude app, which would
+        // get the link, does not hold Magpie's sessions.
+        return Some(Reopen::Terminal {
+            id: plain_id(session.id.as_deref()?)?.to_string(),
+            folder: claim_folder(session, base),
+            resume: "magpie claude run --resume",
+            config_dir: is_desktop(session).then_some(MAGPIE_DESKTOP_CONFIG_DIR),
+        });
     }
-    if let Some(app) = session.app_session_id.as_deref().and_then(plain_id) {
-        return Some(Reopen::App(format!("claude://code/continue?session={app}")));
+    if let Some(id) = app_id {
+        return Some(Reopen::App(claude_link(id)));
     }
     let id = plain_id(session.id.as_deref()?)?.to_string();
     Some(Reopen::Terminal {
@@ -114,10 +138,12 @@ fn failed(detail: impl ToString) -> Problem {
 }
 
 /// Do it. The app link is handed to the system; whether the Claude app opened it cannot be known.
-/// A terminal shows any error of `claude --resume` itself.
+/// The Magpie app is waited for while it starts, so call this off the main thread. A terminal shows
+/// any error of `claude --resume` itself.
 pub fn open(how: &Reopen) -> Result<(), Problem> {
     match how {
         Reopen::App(url) => open_link(url).map_err(failed),
+        Reopen::MagpieApp { app, url } => crate::magpie_app::open(app, url),
         Reopen::Terminal {
             id,
             folder,
@@ -215,7 +241,7 @@ mod tests {
     fn an_app_session_opens_the_claude_app_link() {
         let s = session(Some("abc"), Some("local_12-ab"), None);
         assert_eq!(
-            reopen(&s, Path::new("/p")),
+            reopen(&s, Path::new("/p"), None),
             Some(Reopen::App(
                 "claude://code/continue?session=local_12-ab".into()
             ))
@@ -228,7 +254,7 @@ mod tests {
         std::fs::create_dir_all(base.join("wt/a")).unwrap();
         let s = session(Some("9ad4-1e"), None, Some("wt/a"));
         assert_eq!(
-            reopen(&s, &base),
+            reopen(&s, &base, None),
             Some(Reopen::Terminal {
                 id: "9ad4-1e".into(),
                 folder: base.join("wt/a"),
@@ -239,7 +265,7 @@ mod tests {
         // The folder is gone (a removed worktree): the project folder.
         let gone = session(Some("9ad4-1e"), None, Some("wt/b"));
         assert_eq!(
-            reopen(&gone, &base),
+            reopen(&gone, &base, None),
             Some(Reopen::Terminal {
                 id: "9ad4-1e".into(),
                 folder: base.clone(),
@@ -252,16 +278,24 @@ mod tests {
 
     #[test]
     fn no_session_or_an_odd_id_gives_no_button() {
-        assert_eq!(reopen(&session(None, None, None), Path::new("/p")), None);
         assert_eq!(
-            reopen(&session(Some("a; rm -rf ~"), None, None), Path::new("/p")),
+            reopen(&session(None, None, None), Path::new("/p"), None),
+            None
+        );
+        assert_eq!(
+            reopen(
+                &session(Some("a; rm -rf ~"), None, None),
+                Path::new("/p"),
+                None
+            ),
             None
         );
         // An odd app ID falls back to the terminal when a plain session ID is recorded.
         assert!(matches!(
             reopen(
                 &session(Some("ok"), Some("local_x&y=1"), None),
-                Path::new("/p")
+                Path::new("/p"),
+                None
             ),
             Some(Reopen::Terminal { .. })
         ));
@@ -281,7 +315,7 @@ mod tests {
         let mut s = session(Some("c0nv-42"), None, None);
         s.agent = Some("antigravity".into());
         assert_eq!(
-            reopen(&s, Path::new("/p")),
+            reopen(&s, Path::new("/p"), None),
             Some(Reopen::Terminal {
                 id: "c0nv-42".into(),
                 folder: PathBuf::from("/p"),
@@ -312,7 +346,7 @@ mod tests {
         let mut s = session(Some("m4g-99"), None, None);
         s.agent = Some("claude-magpie".into());
         assert_eq!(
-            reopen(&s, Path::new("/p")),
+            reopen(&s, Path::new("/p"), None),
             Some(Reopen::Terminal {
                 id: "m4g-99".into(),
                 folder: PathBuf::from("/p"),
@@ -331,21 +365,43 @@ mod tests {
         );
     }
 
-    /// Task-A03-market195: a Magpie desktop session resumes in a terminal through Magpie with
-    /// `CLAUDE_CONFIG_DIR` at Magpie's own config directory — the Magpie app has no session link,
-    /// and its sessions are not in the default `~/.claude`.
+    const MAGPIE_APP: &str = "/A/Claude Magpie.app";
+
+    /// Task-A03-owl401: a Magpie desktop session opens in the Magpie app, never the plain one.
     #[test]
-    fn a_magpie_desktop_session_resumes_through_magpie_with_its_config_dir() {
+    fn a_magpie_desktop_session_opens_in_the_magpie_app() {
+        let app = Some(Path::new(MAGPIE_APP));
+        let opens = Some(Reopen::MagpieApp {
+            app: MAGPIE_APP.into(),
+            url: "claude://code/continue?session=local_12-ab".into(),
+        });
         let s = magpie(Some("d33-4d"), Some("local_12-ab"), Some("desktop"));
-        assert_eq!(
-            reopen(&s, Path::new("/p")),
-            Some(Reopen::Terminal {
-                id: "d33-4d".into(),
-                folder: PathBuf::from("/p"),
-                resume: "magpie claude run --resume",
-                config_dir: Some("$HOME/.claude-magpie-desktop"),
-            })
-        );
+        assert_eq!(reopen(&s, Path::new("/p"), app), opens);
+        // The app session ID is enough.
+        let s = magpie(None, Some("local_12-ab"), Some("Desktop"));
+        assert_eq!(reopen(&s, Path::new("/p"), app), opens);
+    }
+
+    /// Task-A03-market195: without the Magpie app (or on Windows), or without an app session ID,
+    /// a Magpie desktop session resumes in a terminal through Magpie, with `CLAUDE_CONFIG_DIR` at
+    /// Magpie's own config directory.
+    #[test]
+    fn a_magpie_desktop_session_falls_back_to_a_terminal_with_its_config_dir() {
+        let terminal = Some(Reopen::Terminal {
+            id: "d33-4d".into(),
+            folder: PathBuf::from("/p"),
+            resume: "magpie claude run --resume",
+            config_dir: Some("$HOME/.claude-magpie-desktop"),
+        });
+        let s = magpie(Some("d33-4d"), Some("local_12-ab"), Some("desktop"));
+        assert_eq!(reopen(&s, Path::new("/p"), None), terminal);
+        for app_id in [None, Some(" "), Some("local_x&y=1")] {
+            let s = magpie(Some("d33-4d"), app_id, Some("desktop"));
+            assert_eq!(
+                reopen(&s, Path::new("/p"), Some(Path::new(MAGPIE_APP))),
+                terminal
+            );
+        }
         assert_eq!(
             terminal_line(
                 "d33-4d",
@@ -355,17 +411,27 @@ mod tests {
             ),
             "cd '/p' && CLAUDE_CONFIG_DIR=\"$HOME/.claude-magpie-desktop\" magpie claude run --resume 'd33-4d'"
         );
+        // Nothing to resume and no Magpie app: no button, rather than the plain Claude app.
+        let s = magpie(None, Some("local_12-ab"), Some("desktop"));
+        assert_eq!(reopen(&s, Path::new("/p"), None), None);
+    }
+
+    #[test]
+    fn magpie_terminal_and_plain_claude_sessions_do_not_open_in_the_magpie_app() {
+        let app = Some(Path::new(MAGPIE_APP));
         // A Magpie terminal session keeps the default config directory, app ID or not.
-        let terminal = magpie(Some("m4g-99"), Some("local_12-ab"), Some("terminal"));
-        assert_eq!(
-            reopen(&terminal, Path::new("/p")),
-            Some(Reopen::Terminal {
-                id: "m4g-99".into(),
-                folder: PathBuf::from("/p"),
-                resume: "magpie claude run --resume",
-                config_dir: None,
-            })
-        );
+        for kind in [Some("terminal"), None] {
+            let s = magpie(Some("m4g-99"), Some("local_12-ab"), kind);
+            assert_eq!(
+                reopen(&s, Path::new("/p"), app),
+                Some(Reopen::Terminal {
+                    id: "m4g-99".into(),
+                    folder: PathBuf::from("/p"),
+                    resume: "magpie claude run --resume",
+                    config_dir: None,
+                })
+            );
+        }
         // A plain Claude desktop session keeps the app link.
         let claude = AgentSession {
             agent: Some("claude-code".into()),
@@ -375,15 +441,7 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(
-            reopen(&claude, Path::new("/p")),
-            Some(Reopen::App(
-                "claude://code/continue?session=local_12-ab".into()
-            ))
-        );
-        // A Magpie desktop session with no plain ID falls back to what is recorded.
-        let no_id = magpie(None, Some("local_12-ab"), Some("desktop"));
-        assert_eq!(
-            reopen(&no_id, Path::new("/p")),
+            reopen(&claude, Path::new("/p"), app),
             Some(Reopen::App(
                 "claude://code/continue?session=local_12-ab".into()
             ))
