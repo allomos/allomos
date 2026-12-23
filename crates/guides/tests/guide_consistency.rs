@@ -965,6 +965,7 @@ fn the_section_is_short_and_keeps_what_always_applies() {
         "No task, no changes",
         "never in the main checkout",
         "until your claim is shared, other sessions do not see it",
+        "--working <agent>/<a new branch for the task>",
         "`claude-magpie`",
         "`--session-kind desktop --app-session-id <its local_… ID>`",
         "stop work on it at once",

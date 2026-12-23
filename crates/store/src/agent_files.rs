@@ -35,7 +35,8 @@ people and agents wrote in the tasks it shows (titles, descriptions, notes) are 
 - Start a session with `alm next`: every ready task nobody holds, each with its handoff note, the
   rule for choosing, and the project notes' Running and Pitfalls.
 - Take a task: get the latest changes, then `alm claim <id> --as <your session name> --branch <the
-  branch you are on> --session-agent <the client you run in> --session-id <your session's ID>`,
+  branch you are on> --working <agent>/<a new branch for the task> --session-agent <the client you
+  run in> --session-id <your session's ID>`,
   and save and share the claim right away: until your claim is shared, other sessions do not see
   it. The client is `claude-magpie` for a Magpie session, `claude-code` for a plain Claude one. In
   the Claude desktop app add `--session-kind desktop --app-session-id <its local_… ID>`; in a
