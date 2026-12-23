@@ -19,22 +19,14 @@ import { useI18n, useTaskT, type Key } from "./i18n";
 import { WhoForm } from "./WhoForm";
 import { Markdown } from "./Markdown";
 import { localTime } from "./timeFlow";
-import { changeLine, linkText } from "./historyFlow";
 import {
   EMPTY_NEW_ITERATION,
   NEW_ITERATION,
-  blockerChoices,
   draftChanged,
-  iterationChoices,
   iterationSavable,
   startDraft,
-  stateChoices,
-  stateDisabled,
-  backlogBlocked,
   toEdit,
   toPaneIteration,
-  toggleBlocker,
-  toggleLabel,
   type Draft,
   type EditField,
   changedVersion,
@@ -42,10 +34,13 @@ import {
 } from "./editFlow";
 import { canReopen, disagreeText } from "./reopenFlow";
 import { ReturnBox } from "./ReturnBox";
-import { canMakeReady, canWithdraw, expiresValue, hasPlan, withdrawnNotice } from "./approvalFlow";
+import { expiresValue } from "./approvalFlow";
 import { HeartbeatLine, TakeOverButton } from "./Heartbeat";
 import { heldFact, isMonitored } from "./heartbeatFlow";
 import { paneFocus, type FocusPart } from "./paneFocusFlow";
+import { ApprovalsBox, type Approving, type Withdrawing } from "./ApprovalsBox";
+import { FieldControl } from "./FieldControl";
+import { EffectsBox, HistoryBox, LinksBox } from "./PaneRecords";
 import { HandoverButton } from "./HandoverDialog";
 import { CodeReviewDialog, type CodeReviewOffer } from "./CodeReviewDialog";
 import { AiDecidedBadge, HumanCheckBadge } from "./TaskBadges";
@@ -54,9 +49,8 @@ import { agentId, agentName } from "./quotaFlow";
 import { blockerParts, check, checkedLabel, chipLabels, decisionDetails, decisionsToReview, humanCheckNote, labelText, stopText, toCheck, toReview } from "./stopFlow";
 import { LabelChips } from "./LabelChips";
 import { BlockerList } from "./TaskRow";
-import { BlockedByPicker } from "./BlockedByPicker";
-import { toggleFolder, type FolderInfo } from "./folderFlow";
-import { LEVELS, difficultyOf, difficultyText, levelText } from "./difficultyFlow";
+import type { FolderInfo } from "./folderFlow";
+import { difficultyOf, difficultyText } from "./difficultyFlow";
 import { riskClass, riskText } from "./taskRiskFlow";
 import { isProblem, type Area, type Edit, type Iteration, type NewIteration, type Task, type TaskHistory } from "./types";
 import { isPlainEnter } from "./enterKey";
@@ -158,8 +152,8 @@ export function TaskPane({
   const [asking, setAsking] = useState<"checked" | "reviewed" | null>(null);
   // Approve… (Task-A01-baker800): the description it was opened on (what is shown and approved),
   // and the optional expiry; null while closed. Withdraw…: the approval and the reason written.
-  const [approving, setApproving] = useState<{ shown: string; expires: string } | null>(null);
-  const [withdrawing, setWithdrawing] = useState<{ id: string; reason: string } | null>(null);
+  const [approving, setApproving] = useState<Approving | null>(null);
+  const [withdrawing, setWithdrawing] = useState<Withdrawing | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Task-A01-57: the task's version when the change began, and, when a save was refused because
   // the task changed since, the version it has now.
@@ -251,7 +245,6 @@ export function TaskPane({
       setBusy(false);
     }
   };
-  const withdrawnNow = withdrawnNotice(task);
   /** Checked (Task-A03-18): top label, off To check. Reviewed (Task-A03-19): the AI decisions
    * leave To review. Refused in Rust's words like any change. */
   const mark = (which: "checked" | "reviewed") => (which === "checked" ? onEdit({ field: "checked" }) : onReview());
@@ -331,188 +324,6 @@ export function TaskPane({
           : (`pane.${field}` as "pane.state"),
     );
 
-  /** The Folders picker: one checkbox per bound folder, with its path, and "not found" when
-   * Allomos cannot find it (Task-A01-sketch327). Nothing to choose until a folder is bound. */
-  const folderPicker = (): ReactNode =>
-    folders.length === 0 ? (
-      <p className="muted small">{t("edit.no_folders")}</p>
-    ) : (
-      <fieldset className="folder-picker" disabled={busy}>
-        <legend className="small">{t("edit.folders_legend")}</legend>
-        {folders.map((f) => (
-          <label key={f.name} className="small">
-            <input
-              type="checkbox"
-              checked={draft.folders.includes(f.name)}
-              onChange={() => setDraft((d) => ({ ...d, folders: toggleFolder(d.folders, f.name, folders) }))}
-            />{" "}
-            {f.name} <span className="muted">{f.path}</span>
-            {!f.exists && <span className="muted"> · {t("edit.folder_missing")}</span>}
-          </label>
-        ))}
-      </fieldset>
-    );
-
-  /** The "Blocked by" task picker: every other task, ticked when it blocks this one, with a
-   * search box over the list (Task-A01-monk912). */
-  const picker = (): ReactNode => (
-    <BlockedByPicker
-      choices={blockerChoices(task, tasks)}
-      blockedBy={draft.blockedBy}
-      onToggle={(id) => setDraft((d) => toggleBlocker(d, id))}
-      stateText={(x) => taskT(`state.${x.state}`)}
-      onCancel={cancel}
-      busy={busy}
-    />
-  );
-
-  /** The control for the field being changed. */
-  const control = (field: EditField): ReactNode => {
-    const set = (value: string) => setDraft((d) => ({ ...d, value }));
-    const label = t("edit.field_aria", { field: fieldName(field) });
-    switch (field) {
-      case "state":
-        return (
-          <>
-            <select value={draft.value} onChange={(e) => set(e.target.value)} disabled={busy} aria-label={label} autoFocus>
-              {stateChoices(task).map((s) => (
-                <option key={s} value={s} disabled={stateDisabled(task, s)}>
-                  {taskT(`state.${s}`)}
-                </option>
-              ))}
-            </select>
-            {/* Task-A01-lotus143: why backlog is greyed out. */}
-            {backlogBlocked(task) && (
-              <p className="muted small">
-                {backlogBlocked(task)!.why === "held"
-                  ? t("edit.backlog_held", { holder: (backlogBlocked(task) as { holder: string }).holder })
-                  : t("edit.backlog_done")}
-              </p>
-            )}
-            {draft.value === "waiting" && (
-              <input
-                type="text"
-                value={draft.waitingOn}
-                placeholder={t("edit.waiting_on_placeholder")}
-                aria-label={t("pane.waiting_on")}
-                onChange={(e) => setDraft((d) => ({ ...d, waitingOn: e.target.value }))}
-                onKeyDown={(e) => keys(e, true)}
-                disabled={busy}
-              />
-            )}
-            {draft.value === "waiting" && (
-              <input
-                type="text"
-                value={draft.who}
-                placeholder={t("edit.who_placeholder")}
-                aria-label={t("pane.who")}
-                onChange={(e) => setDraft((d) => ({ ...d, who: e.target.value }))}
-                onKeyDown={(e) => keys(e, true)}
-                disabled={busy}
-              />
-            )}
-          </>
-        );
-      case "blocked_by":
-        return picker();
-      case "folders":
-        return folderPicker();
-      case "difficulty":
-        // 1 to 5, or none (it then counts as 3; Task-A01-actor813).
-        return (
-          <select value={draft.value} onChange={(e) => set(e.target.value)} disabled={busy} aria-label={label} autoFocus>
-            <option value="">{t("edit.difficulty_none")}</option>
-            {LEVELS.map((n) => (
-              <option key={n} value={String(n)}>
-                {levelText(n, t)}
-              </option>
-            ))}
-          </select>
-        );
-      case "label":
-        // Every label in the table, ticked when the task carries it (decision 0020).
-        return labels.length === 0 ? (
-          <p className="muted small">{t("edit.labels_none")}</p>
-        ) : (
-          <fieldset className="label-picker" disabled={busy}>
-            <legend className="small">{t("edit.labels_legend")}</legend>
-            {labels.map((l) => (
-              <label key={l} className="small">
-                <input type="checkbox" checked={draft.labels.includes(l)} onChange={() => setDraft((d) => toggleLabel(d, l))} /> {labelText(l, taskT)}
-              </label>
-            ))}
-          </fieldset>
-        );
-      case "iteration":
-        return (
-          <>
-            <select value={draft.value} onChange={(e) => set(e.target.value)} disabled={busy} aria-label={label} autoFocus>
-              {iterationChoices(task, iterations).map((c) => (
-                <option key={c.kind + c.value} value={c.value}>
-                  {c.kind === "new"
-                    ? t("edit.new_iteration")
-                    : c.kind === "none"
-                      ? t("edit.no_iteration")
-                      : [c.id, c.name, c.release && `(${c.release})`].filter(Boolean).join(" ")}
-                </option>
-              ))}
-            </select>
-            {draft.value === NEW_ITERATION && (
-              <div className="new-iteration">
-                <label className="small">
-                  <span>{t("create.name")}</span>
-                  <input
-                    type="text"
-                    value={created.name}
-                    onChange={(e) => setCreated((c) => ({ ...c, name: e.target.value }))}
-                    onKeyDown={(e) => keys(e, true)}
-                    disabled={busy}
-                    autoFocus
-                  />
-                </label>
-                <label className="small">
-                  <span>{t("create.start")}</span>
-                  <input type="date" value={created.start} onChange={(e) => setCreated((c) => ({ ...c, start: e.target.value }))} disabled={busy} />
-                </label>
-                <label className="small">
-                  <span>{t("create.end")}</span>
-                  <input type="date" value={created.end} onChange={(e) => setCreated((c) => ({ ...c, end: e.target.value }))} disabled={busy} />
-                </label>
-                <p className="muted small">
-                  {nextIterationId ? t("edit.new_iteration_hint_id", { id: nextIterationId }) : t("edit.new_iteration_hint")}
-                </p>
-              </div>
-            )}
-          </>
-        );
-      case "description":
-      case "handoff_note":
-        return (
-          <textarea
-            value={draft.value}
-            rows={field === "description" ? 12 : 3}
-            onChange={(e) => set(e.target.value)}
-            onKeyDown={(e) => keys(e, false)}
-            disabled={busy}
-            aria-label={label}
-            autoFocus
-          />
-        );
-      default:
-        return (
-          <input
-            type="text"
-            value={draft.value}
-            onChange={(e) => set(e.target.value)}
-            onKeyDown={(e) => keys(e, true)}
-            disabled={busy}
-            aria-label={label}
-            autoFocus
-          />
-        );
-    }
-  };
-
   /** The editor in place of a field's value: the name asked once first, then the control, Save and Cancel. */
   const nameForm = (): ReactNode => (
     <WhoForm
@@ -531,7 +342,23 @@ export function TaskPane({
       nameForm()
     ) : (
       <div className="editor">
-        {control(field)}
+        <FieldControl
+          field={field}
+          label={t("edit.field_aria", { field: fieldName(field) })}
+          task={task}
+          tasks={tasks}
+          labels={labels}
+          iterations={iterations}
+          folders={folders}
+          nextIterationId={nextIterationId}
+          draft={draft}
+          setDraft={setDraft}
+          created={created}
+          setCreated={setCreated}
+          busy={busy}
+          onKeys={keys}
+          onCancel={cancel}
+        />
         {field === "waiting_on" && task.state !== "waiting" && <p className="muted small">{t("edit.waiting_on_hint")}</p>}
         <div className="editor-buttons">
           <button type="button" className="primary" onClick={() => void save()} disabled={busy || !savable(field)}>
@@ -807,7 +634,9 @@ export function TaskPane({
             {onHandOver && <> <HandoverButton task={task} onHandOver={onHandOver} /></>}
             {/* Code Review… (Task-A03-oar836): always available, whatever the task's state. */}
             {codeReview && (
-              <button type="button" className="link small" onClick={() => setReviewing(true)}> {t("pane.code_review")} </button>
+              <button type="button" className="link small" onClick={() => setReviewing(true)}>
+                {t("pane.code_review")}
+              </button>
             )}
           </h2>
         )}
@@ -815,7 +644,11 @@ export function TaskPane({
           ×
         </button>
       </header>
-      {reviewNote && <p className="banner update small" role="status">{reviewNote}</p>}
+      {reviewNote && (
+        <p className="banner update small" role="status">
+          {reviewNote}
+        </p>
+      )}
       {toCheck(task) ? (
         <EvidenceScreen task={task} ask={ask} onLink={onLink} decisions={(reviewBox || detailsBox) && <>{reviewBox}{detailsBox}</>} actions={<>{checkBox}{returnBox}</>} reader={reader} />
       ) : (
@@ -823,187 +656,24 @@ export function TaskPane({
       )}
       {focus.map(part)}
       {((task.approvals ?? []).length > 0 || onApprove) && (
-        <div className="pane-check pane-approvals">
-          <h3>{t("pane.approvals")}</h3>
-          {withdrawnNow && (
-            <p className="banner error small" role="status">
-              {t("pane.approval_withdrawn_notice", { at: localTime(withdrawnNow.withdrawn_at ?? "") })}
-            </p>
-          )}
-          {(task.approvals ?? []).length > 0 && (
-            <ul className="approvals">
-              {(task.approvals ?? []).map((a) => (
-                <li key={a.id} className={a.status === "applies" ? "" : "muted"}>
-                  {a.words ? `“${a.words}”` : a.id}{" "}
-                  <span className="muted small">
-                    {t("pane.approval_by", {
-                      by: a.approver || t("pane.history_someone"),
-                      channel: t(`pane.approval_channel.${a.channel}` as Key),
-                      at: localTime(a.at),
-                    })}
-                  </span>{" "}
-                  <span className="badge small">
-                    {t(`pane.approval_status.${a.status}` as Key, { at: a.withdrawn_at ? localTime(a.withdrawn_at) : "", expires: a.expires ?? "" })}
-                  </span>
-                  {onWithdraw && canWithdraw(a) && withdrawing?.id !== a.id && (
-                    <>
-                      {" "}
-                      <button
-                        type="button"
-                        className="link small"
-                        onClick={() => {
-                          cancel();
-                          setWithdrawing({ id: a.id, reason: "" });
-                        }}
-                        disabled={busy}
-                      >
-                        {t("pane.withdraw_button")}
-                      </button>
-                    </>
-                  )}
-                  {withdrawing?.id === a.id &&
-                    (!ownerName ? (
-                      nameForm()
-                    ) : (
-                      <div className="editor">
-                        <textarea
-                          value={withdrawing.reason}
-                          rows={2}
-                          placeholder={t("pane.withdraw_placeholder")}
-                          aria-label={t("pane.withdraw_reason")}
-                          onChange={(e) => setWithdrawing({ id: a.id, reason: e.target.value })}
-                          onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                              e.preventDefault();
-                              cancel();
-                            }
-                          }}
-                          disabled={busy}
-                          autoFocus
-                        />
-                        <div className="editor-buttons">
-                          <button type="button" className="primary" onClick={() => void withdraw()} disabled={busy || !withdrawing.reason.trim()}>
-                            {busy ? t("edit.saving") : t("pane.withdraw_save")}
-                          </button>
-                          <button type="button" onClick={cancel} disabled={busy}>
-                            {t("edit.cancel")}
-                          </button>
-                        </div>
-                        <p className="muted small">{t("pane.withdraw_hint")}</p>
-                        {error && <p className="banner error small">{error}</p>}
-                      </div>
-                    ))}
-                </li>
-              ))}
-            </ul>
-          )}
-          {onApprove &&
-            (approving === null ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    cancel();
-                    setApproving({ shown: task.description, expires: "" });
-                  }}
-                  disabled={busy || !hasPlan(task)}
-                >
-                  {t("pane.approve_button")}
-                </button>
-                <p className="muted small">{t(hasPlan(task) ? "pane.approve_hint" : "pane.approve_no_plan")}</p>
-              </>
-            ) : !ownerName ? (
-              nameForm()
-            ) : (
-              <div className="editor approve-confirm">
-                <p className="small">{t("pane.approve_shown")}</p>
-                <pre className="approve-plan" tabIndex={0} aria-label={t("pane.approve_shown")}>
-                  {approving.shown}
-                </pre>
-                {approving.shown !== task.description && <p className="banner error small">{t("pane.approve_plan_changed")}</p>}
-                <label className="small">
-                  {t("pane.approve_expires")}{" "}
-                  <input
-                    type="date"
-                    value={approving.expires}
-                    onChange={(e) => setApproving({ ...approving, expires: e.target.value })}
-                    disabled={busy}
-                  />
-                </label>
-                <div className="editor-buttons">
-                  <button type="button" className="primary" onClick={() => void approve(false)} disabled={busy}>
-                    {busy ? t("edit.saving") : t("pane.approve_save")}
-                  </button>
-                  {canMakeReady(task) && (
-                    <button type="button" onClick={() => void approve(true)} disabled={busy}>
-                      {t("pane.approve_and_ready")}
-                    </button>
-                  )}
-                  <button type="button" onClick={cancel} disabled={busy}>
-                    {t("edit.cancel")}
-                  </button>
-                </div>
-                <p className="muted small">{t("pane.approve_state_hint")}</p>
-                {error && <p className="banner error small">{error}</p>}
-              </div>
-            ))}
-        </div>
+        <ApprovalsBox
+          task={task}
+          canApprove={!!onApprove}
+          canWithdraw={!!onWithdraw}
+          approving={approving}
+          setApproving={setApproving}
+          withdrawing={withdrawing}
+          setWithdrawing={setWithdrawing}
+          onApprove={(ready) => void approve(ready)}
+          onWithdraw={() => void withdraw()}
+          onCancel={cancel}
+          nameForm={ownerName ? null : nameForm}
+          busy={busy}
+          error={error}
+        />
       )}
-      {(task.effects ?? []).length > 0 && (
-        <div className="pane-check pane-approvals pane-effects">
-          <h3>{t("pane.effects")}</h3>
-          <ul className="approvals effects">
-            {(task.effects ?? []).map((e) => (
-              <li key={e.id}>
-                <strong>{e.target}</strong>: {e.action}{" "}
-                <span className="muted small">{t("pane.effect_by", { by: e.by || t("pane.history_someone"), at: localTime(e.at) })}</span>{" "}
-                {!e.result && <span className="badge small">{t("pane.effect_under_way")}</span>}
-                <dl className="small">
-                  <dt>{t("pane.effect_rollback")}</dt>
-                  <dd>{e.rollback}</dd>
-                  <dt>{t("pane.effect_approval")}</dt>
-                  <dd>{e.approval || t("pane.effect_no_approval")}</dd>
-                  {e.result && (
-                    <>
-                      <dt>{t("pane.effect_result")}</dt>
-                      <dd>
-                        {e.result}
-                        {e.result_at && <span className="muted"> ({localTime(e.result_at)})</span>}
-                      </dd>
-                    </>
-                  )}
-                </dl>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {(task.links ?? []).length > 0 && (
-        <div className="pane-check pane-approvals pane-links">
-          <h3>{t("pane.links")}</h3>
-          <ul className="approvals links">
-            {(task.links ?? []).map((l) => (
-              <li key={`${l.kind}-${l.ref}`}>
-                {l.url ? (
-                  <a
-                    href={l.url}
-                    title={l.url}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onLink(l.url!);
-                    }}
-                  >
-                    {linkText(l, t)}
-                  </a>
-                ) : (
-                  <span title={t("pane.link_no_url")}>{linkText(l, t)}</span>
-                )}{" "}
-                <span className="muted small">{t("pane.link_by", { by: l.by || t("pane.history_someone"), at: localTime(l.at) })}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <EffectsBox task={task} />
+      <LinksBox task={task} onLink={onLink} />
       {!toCheck(task) && returnBox}
       <details className="pane-more">
         <summary>{t("pane.details")}</summary>
@@ -1030,35 +700,18 @@ export function TaskPane({
           {descriptionBody}
         </details>
       )}
-      <details className="pane-more">
-        <summary>{t("pane.history")}</summary>
-        {!history?.since ? (
-          <p className="muted small">{t("pane.history_none")}</p>
-        ) : history.events.length === 0 ? (
-          <p className="muted small">{t("pane.history_empty", { date: localTime(history.since) })}</p>
-        ) : (
-          <>
-            <ol className="history">
-              {history.events.map((e, i) => (
-                <li key={`${e.at}-${i}`} className="small">
-                  <span className="muted">
-                    {/* Your own pseudonym with your name beside it: joined on this computer only (Task-A01-frolic587). */}
-                    {localTime(e.at)} · {e.by && e.by === history.you && ownerName ? t("pane.history_you", { name: ownerName, id: e.by }) : e.by || t("pane.history_someone")}
-                    {e.agent && ` · ${agentName(agentId(e.agent))}`}
-                  </span>
-                  {e.changes.map((c, j) => (
-                    <div key={`${c.field}-${j}`}>{changeLine(c, t, taskT)}</div>
-                  ))}
-                </li>
-              ))}
-            </ol>
-            <p className="muted small">{t("pane.history_since", { date: localTime(history.since) })}</p>
-          </>
-        )}
-      </details>
+      <HistoryBox history={history} ownerName={ownerName} />
       {/* Code Review… (Task-A03-oar836): its report shows as the note under the header. */}
       {reviewing && codeReview && (
-        <CodeReviewDialog messenger={codeReview.messenger} root={codeReview.root} task={task} onClose={(message) => { setReviewing(false); setReviewNote(message); }} />
+        <CodeReviewDialog
+          messenger={codeReview.messenger}
+          root={codeReview.root}
+          task={task}
+          onClose={(message) => {
+            setReviewing(false);
+            setReviewNote(message);
+          }}
+        />
       )}
     </aside>
   );
