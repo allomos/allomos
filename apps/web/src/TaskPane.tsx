@@ -19,7 +19,6 @@ import { useI18n, useTaskT, type Key } from "./i18n";
 import { WhoForm } from "./WhoForm";
 import { Markdown } from "./Markdown";
 import { localTime } from "./timeFlow";
-import { changeLine, linkText } from "./historyFlow";
 import {
   EMPTY_NEW_ITERATION,
   NEW_ITERATION,
@@ -41,6 +40,7 @@ import { heldFact, isMonitored } from "./heartbeatFlow";
 import { paneFocus, type FocusPart } from "./paneFocusFlow";
 import { ApprovalsBox, type Approving, type Withdrawing } from "./ApprovalsBox";
 import { FieldControl } from "./FieldControl";
+import { EffectsBox, HistoryBox, LinksBox } from "./PaneRecords";
 import { HandoverButton } from "./HandoverDialog";
 import { CodeReviewDialog, type CodeReviewOffer } from "./CodeReviewDialog";
 import { AiDecidedBadge, HumanCheckBadge } from "./TaskBadges";
@@ -49,7 +49,7 @@ import { agentId, agentName } from "./quotaFlow";
 import { blockerParts, check, checkedLabel, chipLabels, decisionDetails, decisionsToReview, humanCheckNote, labelText, stopText, toCheck, toReview } from "./stopFlow";
 import { LabelChips } from "./LabelChips";
 import { BlockerList } from "./TaskRow";
-import { type FolderInfo } from "./folderFlow";
+import type { FolderInfo } from "./folderFlow";
 import { difficultyOf, difficultyText } from "./difficultyFlow";
 import { riskClass, riskText } from "./taskRiskFlow";
 import { isProblem, type Area, type Edit, type Iteration, type NewIteration, type Task, type TaskHistory } from "./types";
@@ -672,61 +672,8 @@ export function TaskPane({
           error={error}
         />
       )}
-      {(task.effects ?? []).length > 0 && (
-        <div className="pane-check pane-approvals pane-effects">
-          <h3>{t("pane.effects")}</h3>
-          <ul className="approvals effects">
-            {(task.effects ?? []).map((e) => (
-              <li key={e.id}>
-                <strong>{e.target}</strong>: {e.action}{" "}
-                <span className="muted small">{t("pane.effect_by", { by: e.by || t("pane.history_someone"), at: localTime(e.at) })}</span>{" "}
-                {!e.result && <span className="badge small">{t("pane.effect_under_way")}</span>}
-                <dl className="small">
-                  <dt>{t("pane.effect_rollback")}</dt>
-                  <dd>{e.rollback}</dd>
-                  <dt>{t("pane.effect_approval")}</dt>
-                  <dd>{e.approval || t("pane.effect_no_approval")}</dd>
-                  {e.result && (
-                    <>
-                      <dt>{t("pane.effect_result")}</dt>
-                      <dd>
-                        {e.result}
-                        {e.result_at && <span className="muted"> ({localTime(e.result_at)})</span>}
-                      </dd>
-                    </>
-                  )}
-                </dl>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {(task.links ?? []).length > 0 && (
-        <div className="pane-check pane-approvals pane-links">
-          <h3>{t("pane.links")}</h3>
-          <ul className="approvals links">
-            {(task.links ?? []).map((l) => (
-              <li key={`${l.kind}-${l.ref}`}>
-                {l.url ? (
-                  <a
-                    href={l.url}
-                    title={l.url}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onLink(l.url!);
-                    }}
-                  >
-                    {linkText(l, t)}
-                  </a>
-                ) : (
-                  <span title={t("pane.link_no_url")}>{linkText(l, t)}</span>
-                )}{" "}
-                <span className="muted small">{t("pane.link_by", { by: l.by || t("pane.history_someone"), at: localTime(l.at) })}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <EffectsBox task={task} />
+      <LinksBox task={task} onLink={onLink} />
       {!toCheck(task) && returnBox}
       <details className="pane-more">
         <summary>{t("pane.details")}</summary>
@@ -753,32 +700,7 @@ export function TaskPane({
           {descriptionBody}
         </details>
       )}
-      <details className="pane-more">
-        <summary>{t("pane.history")}</summary>
-        {!history?.since ? (
-          <p className="muted small">{t("pane.history_none")}</p>
-        ) : history.events.length === 0 ? (
-          <p className="muted small">{t("pane.history_empty", { date: localTime(history.since) })}</p>
-        ) : (
-          <>
-            <ol className="history">
-              {history.events.map((e, i) => (
-                <li key={`${e.at}-${i}`} className="small">
-                  <span className="muted">
-                    {/* Your own pseudonym with your name beside it: joined on this computer only (Task-A01-frolic587). */}
-                    {localTime(e.at)} · {e.by && e.by === history.you && ownerName ? t("pane.history_you", { name: ownerName, id: e.by }) : e.by || t("pane.history_someone")}
-                    {e.agent && ` · ${agentName(agentId(e.agent))}`}
-                  </span>
-                  {e.changes.map((c, j) => (
-                    <div key={`${c.field}-${j}`}>{changeLine(c, t, taskT)}</div>
-                  ))}
-                </li>
-              ))}
-            </ol>
-            <p className="muted small">{t("pane.history_since", { date: localTime(history.since) })}</p>
-          </>
-        )}
-      </details>
+      <HistoryBox history={history} ownerName={ownerName} />
       {/* Code Review… (Task-A03-oar836): its report shows as the note under the header. */}
       {reviewing && codeReview && (
         <CodeReviewDialog
