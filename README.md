@@ -127,9 +127,9 @@ Allomos is built with Allomos, and so are the projects below. Allomos's own task
 
 ## For developers
 
-- Run the app from source: [docs/workflow/CODING_RULES.md § Running the app](docs/workflow/CODING_RULES.md#running-the-app).
+- Run the app from source: [docs/workflow/RUN_AND_PUBLISH.md § Running the app](docs/workflow/RUN_AND_PUBLISH.md#running-the-app).
 - Product plan: [docs/product/PLAN.md](docs/product/PLAN.md) · requirements: [docs/product/REQUIREMENTS.md](docs/product/REQUIREMENTS.md) · what Allomos is: [decision 0024](docs/decisions/0024-positioning-switching-not-tied-to-any-agent.md).
-- What is being worked on now, and the approver's open questions: [docs/TASK_BOARD.md](docs/TASK_BOARD.md). The full task list lives in Allomos's own taskbag, kept in a separate private repository (see [Built with Allomos](#built-with-allomos)). Maintainers with access clone it beside this one (`../allomos-taskbag`) and run `alm list --taskbag "../allomos-taskbag/.allomos/taskbag"`, or open this repository in the Allomos app.
+- Open questions for the approver: [PLAN § 10](docs/product/PLAN.md#10-open-questions). What is being worked on now, and the full task list, live in Allomos's own taskbag, kept in a separate private repository (see [Built with Allomos](#built-with-allomos)). Maintainers with access clone it beside this one (`../allomos-taskbag`) and run `alm list --taskbag "../allomos-taskbag/.allomos/taskbag"`, or open this repository in the Allomos app.
 - All documentation: [docs/README.md](docs/README.md). AI agents start at [AGENTS.md](AGENTS.md).
 
 ## License
