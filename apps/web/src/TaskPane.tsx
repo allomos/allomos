@@ -23,18 +23,11 @@ import { changeLine, linkText } from "./historyFlow";
 import {
   EMPTY_NEW_ITERATION,
   NEW_ITERATION,
-  blockerChoices,
   draftChanged,
-  iterationChoices,
   iterationSavable,
   startDraft,
-  stateChoices,
-  stateDisabled,
-  backlogBlocked,
   toEdit,
   toPaneIteration,
-  toggleBlocker,
-  toggleLabel,
   type Draft,
   type EditField,
   changedVersion,
@@ -46,6 +39,7 @@ import { canMakeReady, canWithdraw, expiresValue, hasPlan, withdrawnNotice } fro
 import { HeartbeatLine, TakeOverButton } from "./Heartbeat";
 import { heldFact, isMonitored } from "./heartbeatFlow";
 import { paneFocus, type FocusPart } from "./paneFocusFlow";
+import { FieldControl } from "./FieldControl";
 import { HandoverButton } from "./HandoverDialog";
 import { CodeReviewDialog, type CodeReviewOffer } from "./CodeReviewDialog";
 import { AiDecidedBadge, HumanCheckBadge } from "./TaskBadges";
@@ -54,9 +48,8 @@ import { agentId, agentName } from "./quotaFlow";
 import { blockerParts, check, checkedLabel, chipLabels, decisionDetails, decisionsToReview, humanCheckNote, labelText, stopText, toCheck, toReview } from "./stopFlow";
 import { LabelChips } from "./LabelChips";
 import { BlockerList } from "./TaskRow";
-import { BlockedByPicker } from "./BlockedByPicker";
-import { toggleFolder, type FolderInfo } from "./folderFlow";
-import { LEVELS, difficultyOf, difficultyText, levelText } from "./difficultyFlow";
+import { type FolderInfo } from "./folderFlow";
+import { difficultyOf, difficultyText } from "./difficultyFlow";
 import { riskClass, riskText } from "./taskRiskFlow";
 import { isProblem, type Area, type Edit, type Iteration, type NewIteration, type Task, type TaskHistory } from "./types";
 import { isPlainEnter } from "./enterKey";
@@ -331,188 +324,6 @@ export function TaskPane({
           : (`pane.${field}` as "pane.state"),
     );
 
-  /** The Folders picker: one checkbox per bound folder, with its path, and "not found" when
-   * Allomos cannot find it (Task-A01-sketch327). Nothing to choose until a folder is bound. */
-  const folderPicker = (): ReactNode =>
-    folders.length === 0 ? (
-      <p className="muted small">{t("edit.no_folders")}</p>
-    ) : (
-      <fieldset className="folder-picker" disabled={busy}>
-        <legend className="small">{t("edit.folders_legend")}</legend>
-        {folders.map((f) => (
-          <label key={f.name} className="small">
-            <input
-              type="checkbox"
-              checked={draft.folders.includes(f.name)}
-              onChange={() => setDraft((d) => ({ ...d, folders: toggleFolder(d.folders, f.name, folders) }))}
-            />{" "}
-            {f.name} <span className="muted">{f.path}</span>
-            {!f.exists && <span className="muted"> · {t("edit.folder_missing")}</span>}
-          </label>
-        ))}
-      </fieldset>
-    );
-
-  /** The "Blocked by" task picker: every other task, ticked when it blocks this one, with a
-   * search box over the list (Task-A01-monk912). */
-  const picker = (): ReactNode => (
-    <BlockedByPicker
-      choices={blockerChoices(task, tasks)}
-      blockedBy={draft.blockedBy}
-      onToggle={(id) => setDraft((d) => toggleBlocker(d, id))}
-      stateText={(x) => taskT(`state.${x.state}`)}
-      onCancel={cancel}
-      busy={busy}
-    />
-  );
-
-  /** The control for the field being changed. */
-  const control = (field: EditField): ReactNode => {
-    const set = (value: string) => setDraft((d) => ({ ...d, value }));
-    const label = t("edit.field_aria", { field: fieldName(field) });
-    switch (field) {
-      case "state":
-        return (
-          <>
-            <select value={draft.value} onChange={(e) => set(e.target.value)} disabled={busy} aria-label={label} autoFocus>
-              {stateChoices(task).map((s) => (
-                <option key={s} value={s} disabled={stateDisabled(task, s)}>
-                  {taskT(`state.${s}`)}
-                </option>
-              ))}
-            </select>
-            {/* Task-A01-lotus143: why backlog is greyed out. */}
-            {backlogBlocked(task) && (
-              <p className="muted small">
-                {backlogBlocked(task)!.why === "held"
-                  ? t("edit.backlog_held", { holder: (backlogBlocked(task) as { holder: string }).holder })
-                  : t("edit.backlog_done")}
-              </p>
-            )}
-            {draft.value === "waiting" && (
-              <input
-                type="text"
-                value={draft.waitingOn}
-                placeholder={t("edit.waiting_on_placeholder")}
-                aria-label={t("pane.waiting_on")}
-                onChange={(e) => setDraft((d) => ({ ...d, waitingOn: e.target.value }))}
-                onKeyDown={(e) => keys(e, true)}
-                disabled={busy}
-              />
-            )}
-            {draft.value === "waiting" && (
-              <input
-                type="text"
-                value={draft.who}
-                placeholder={t("edit.who_placeholder")}
-                aria-label={t("pane.who")}
-                onChange={(e) => setDraft((d) => ({ ...d, who: e.target.value }))}
-                onKeyDown={(e) => keys(e, true)}
-                disabled={busy}
-              />
-            )}
-          </>
-        );
-      case "blocked_by":
-        return picker();
-      case "folders":
-        return folderPicker();
-      case "difficulty":
-        // 1 to 5, or none (it then counts as 3; Task-A01-actor813).
-        return (
-          <select value={draft.value} onChange={(e) => set(e.target.value)} disabled={busy} aria-label={label} autoFocus>
-            <option value="">{t("edit.difficulty_none")}</option>
-            {LEVELS.map((n) => (
-              <option key={n} value={String(n)}>
-                {levelText(n, t)}
-              </option>
-            ))}
-          </select>
-        );
-      case "label":
-        // Every label in the table, ticked when the task carries it (decision 0020).
-        return labels.length === 0 ? (
-          <p className="muted small">{t("edit.labels_none")}</p>
-        ) : (
-          <fieldset className="label-picker" disabled={busy}>
-            <legend className="small">{t("edit.labels_legend")}</legend>
-            {labels.map((l) => (
-              <label key={l} className="small">
-                <input type="checkbox" checked={draft.labels.includes(l)} onChange={() => setDraft((d) => toggleLabel(d, l))} /> {labelText(l, taskT)}
-              </label>
-            ))}
-          </fieldset>
-        );
-      case "iteration":
-        return (
-          <>
-            <select value={draft.value} onChange={(e) => set(e.target.value)} disabled={busy} aria-label={label} autoFocus>
-              {iterationChoices(task, iterations).map((c) => (
-                <option key={c.kind + c.value} value={c.value}>
-                  {c.kind === "new"
-                    ? t("edit.new_iteration")
-                    : c.kind === "none"
-                      ? t("edit.no_iteration")
-                      : [c.id, c.name, c.release && `(${c.release})`].filter(Boolean).join(" ")}
-                </option>
-              ))}
-            </select>
-            {draft.value === NEW_ITERATION && (
-              <div className="new-iteration">
-                <label className="small">
-                  <span>{t("create.name")}</span>
-                  <input
-                    type="text"
-                    value={created.name}
-                    onChange={(e) => setCreated((c) => ({ ...c, name: e.target.value }))}
-                    onKeyDown={(e) => keys(e, true)}
-                    disabled={busy}
-                    autoFocus
-                  />
-                </label>
-                <label className="small">
-                  <span>{t("create.start")}</span>
-                  <input type="date" value={created.start} onChange={(e) => setCreated((c) => ({ ...c, start: e.target.value }))} disabled={busy} />
-                </label>
-                <label className="small">
-                  <span>{t("create.end")}</span>
-                  <input type="date" value={created.end} onChange={(e) => setCreated((c) => ({ ...c, end: e.target.value }))} disabled={busy} />
-                </label>
-                <p className="muted small">
-                  {nextIterationId ? t("edit.new_iteration_hint_id", { id: nextIterationId }) : t("edit.new_iteration_hint")}
-                </p>
-              </div>
-            )}
-          </>
-        );
-      case "description":
-      case "handoff_note":
-        return (
-          <textarea
-            value={draft.value}
-            rows={field === "description" ? 12 : 3}
-            onChange={(e) => set(e.target.value)}
-            onKeyDown={(e) => keys(e, false)}
-            disabled={busy}
-            aria-label={label}
-            autoFocus
-          />
-        );
-      default:
-        return (
-          <input
-            type="text"
-            value={draft.value}
-            onChange={(e) => set(e.target.value)}
-            onKeyDown={(e) => keys(e, true)}
-            disabled={busy}
-            aria-label={label}
-            autoFocus
-          />
-        );
-    }
-  };
-
   /** The editor in place of a field's value: the name asked once first, then the control, Save and Cancel. */
   const nameForm = (): ReactNode => (
     <WhoForm
@@ -531,7 +342,23 @@ export function TaskPane({
       nameForm()
     ) : (
       <div className="editor">
-        {control(field)}
+        <FieldControl
+          field={field}
+          label={t("edit.field_aria", { field: fieldName(field) })}
+          task={task}
+          tasks={tasks}
+          labels={labels}
+          iterations={iterations}
+          folders={folders}
+          nextIterationId={nextIterationId}
+          draft={draft}
+          setDraft={setDraft}
+          created={created}
+          setCreated={setCreated}
+          busy={busy}
+          onKeys={keys}
+          onCancel={cancel}
+        />
         {field === "waiting_on" && task.state !== "waiting" && <p className="muted small">{t("edit.waiting_on_hint")}</p>}
         <div className="editor-buttons">
           <button type="button" className="primary" onClick={() => void save()} disabled={busy || !savable(field)}>
@@ -807,7 +634,9 @@ export function TaskPane({
             {onHandOver && <> <HandoverButton task={task} onHandOver={onHandOver} /></>}
             {/* Code Review… (Task-A03-oar836): always available, whatever the task's state. */}
             {codeReview && (
-              <button type="button" className="link small" onClick={() => setReviewing(true)}> {t("pane.code_review")} </button>
+              <button type="button" className="link small" onClick={() => setReviewing(true)}>
+                {t("pane.code_review")}
+              </button>
             )}
           </h2>
         )}
@@ -815,7 +644,11 @@ export function TaskPane({
           ×
         </button>
       </header>
-      {reviewNote && <p className="banner update small" role="status">{reviewNote}</p>}
+      {reviewNote && (
+        <p className="banner update small" role="status">
+          {reviewNote}
+        </p>
+      )}
       {toCheck(task) ? (
         <EvidenceScreen task={task} ask={ask} onLink={onLink} decisions={(reviewBox || detailsBox) && <>{reviewBox}{detailsBox}</>} actions={<>{checkBox}{returnBox}</>} reader={reader} />
       ) : (
@@ -1058,7 +891,15 @@ export function TaskPane({
       </details>
       {/* Code Review… (Task-A03-oar836): its report shows as the note under the header. */}
       {reviewing && codeReview && (
-        <CodeReviewDialog messenger={codeReview.messenger} root={codeReview.root} task={task} onClose={(message) => { setReviewing(false); setReviewNote(message); }} />
+        <CodeReviewDialog
+          messenger={codeReview.messenger}
+          root={codeReview.root}
+          task={task}
+          onClose={(message) => {
+            setReviewing(false);
+            setReviewNote(message);
+          }}
+        />
       )}
     </aside>
   );
