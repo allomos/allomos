@@ -104,46 +104,37 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             session_kind,
             app_session_id,
         } => {
-            // Task-A03-market195: with no `--session-agent` and an ambiguous recorded agent
-            // (`claude`), look at this process's own ancestry: under a Magpie client, record
-            // `claude-magpie` so the Allomos app reopens the session through Magpie. Alm tells;
-            // it never refuses, and an agent that gave `--session-agent` keeps what it gave.
-            let mut agent = non_blank(session_agent);
-            let mut corrected = false;
-            if agent.is_none() && crate::magpie::runs_under_magpie() {
-                if let Ok(root) = locate(cli, cwd) {
-                    let recorded = load(&root)
-                        .taskbag
-                        .and_then(|bag| {
-                            bag.tasks
-                                .iter()
-                                .find(|t| &t.id == id)
-                                .and_then(|t| t.session.clone())
-                        })
-                        .and_then(|s| s.agent);
-                    let ambiguous = recorded
-                        .as_deref()
-                        .map(allomos_store::quota_agent_id)
-                        .as_deref()
-                        == Some("claude-code");
-                    if ambiguous {
-                        agent = Some("claude-magpie".into());
-                        corrected = true;
-                    }
-                }
-            }
-            let given = allomos_core::AgentSession {
-                agent,
+            let mut given = allomos_core::AgentSession {
+                agent: non_blank(session_agent),
                 id: non_blank(session_id),
                 kind: non_blank(session_kind),
                 app_session_id: non_blank(app_session_id),
                 ..Default::default()
             };
+            // Task-A03-market195: this session's own record, with no `--session-agent`, that says
+            // plain Claude although the session runs under a Magpie client.
+            let recorded = locate(cli, cwd)
+                .ok()
+                .and_then(|root| load(&root).taskbag)
+                .and_then(|bag| bag.tasks.into_iter().find(|t| &t.id == id))
+                .and_then(|t| t.session);
+            let own = allomos_core::event::session_from_env("claude", |k| std::env::var(k).ok());
+            let corrected =
+                crate::magpie::says_plain_claude(&given, recorded.as_ref(), own.as_deref())
+                    && crate::magpie::runs_under_magpie();
+            if corrected {
+                given.agent = Some("claude-magpie".into());
+            }
             let mut done = change(cli, cwd, |bag| ops::set_session(bag, id, me, given.clone()))?;
             if corrected {
-                done.text.push_str(
-                    "  Fact: no `--session-agent` was given and this session runs under a Magpie client, so the recorded agent was corrected to `claude-magpie`; the Allomos app reopens the session through Magpie, not plain Claude.\n",
-                );
+                let fact = "no `--session-agent` was given and this session runs under a Magpie client, so the recorded agent was corrected to `claude-magpie`; the Allomos app reopens the session through Magpie, not plain Claude.";
+                done.text.push_str(&format!("  Fact: {fact}\n"));
+                done.fields["corrected"] = json!([{
+                    "code": "session_agent",
+                    "from": recorded.and_then(|s| s.agent),
+                    "to": "claude-magpie",
+                    "fact": fact,
+                }]);
             }
             Ok(done)
         }

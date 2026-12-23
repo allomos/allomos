@@ -6814,19 +6814,7 @@ fn task_commands_list_what_the_task_is_missing() {
         ],
     );
     assert_eq!(v["missing"], json!([]), "{v}");
-    // Task-A03-market195: with no `--session-agent` and the ambiguous `claude-code` recorded,
-    // `alm` corrects it to `claude-magpie` when its own ancestry shows a Magpie client; elsewhere
-    // the recorded agent stays.
-    let corrected = allomos_cli::magpie::runs_under_magpie();
-    assert_eq!(
-        v["task"]["session"]["agent"],
-        if corrected {
-            "claude-magpie"
-        } else {
-            "claude-code"
-        },
-        "{v}"
-    );
+    assert_eq!(v["task"]["session"]["agent"], "claude-code", "{v}");
     assert_eq!(v["task"]["session"]["id"], "s2");
     // Someone else's task, or nothing to record: refused.
     refused(
@@ -6865,6 +6853,92 @@ fn task_commands_list_what_the_task_is_missing() {
             "--session-kind",
             "cli",
         ],
+    );
+}
+
+/// Task-A03-market195: under a Magpie client, `alm session` without `--session-agent` corrects this
+/// session's own plain-Claude record and says so, in `--json` too; another session's record stays.
+#[cfg(unix)]
+#[test]
+fn a_magpie_session_corrects_only_its_own_record() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = filled();
+    // A stand-in `ps` that says `alm`'s parent is Magpie.
+    let bin = repo.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let ps = bin.join("ps");
+    std::fs::write(
+        &ps,
+        "#!/bin/sh\necho \"$PPID 7 alm\"\necho \"7 1 /Applications/magpie.app/Contents/MacOS/magpie\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&ps, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    let under_magpie = |own: &str, args: &[&str]| {
+        alm_command()
+            .current_dir(&repo)
+            .env("PATH", &path)
+            .env("CLAUDE_CODE_SESSION_ID", own)
+            .env_remove("ALLOMOS_HOLDER")
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let record = |agent: &str| {
+        ok(
+            &repo,
+            &[
+                "--as",
+                "claude/x",
+                "session",
+                "A01-01",
+                "--session-agent",
+                agent,
+                "--session-id",
+                "mine",
+            ],
+        )
+    };
+    ok(
+        &repo,
+        &["--as", "claude/x", "claim", "A01-01", "--branch", "main"],
+    );
+    let kind = [
+        "--as",
+        "claude/x",
+        "session",
+        "A01-01",
+        "--session-kind",
+        "terminal",
+    ];
+    let json: Vec<&str> = std::iter::once("--json").chain(kind).collect();
+
+    // Another session's record: unchanged, and nothing said.
+    record("claude-code");
+    let v: Value = serde_json::from_slice(&under_magpie("other", &json).stdout).unwrap();
+    assert_eq!(v["task"]["session"]["agent"], "claude-code", "{v}");
+    assert!(v.get("corrected").is_none(), "{v}");
+
+    // Its own: corrected, and said in `--json`.
+    let v: Value = serde_json::from_slice(&under_magpie("mine", &json).stdout).unwrap();
+    assert_eq!(v["task"]["session"]["agent"], "claude-magpie", "{v}");
+    assert_eq!(v["corrected"][0]["code"], "session_agent", "{v}");
+    assert_eq!(v["corrected"][0]["from"], "claude-code", "{v}");
+    assert_eq!(v["corrected"][0]["to"], "claude-magpie", "{v}");
+    assert!(
+        v["corrected"][0]["fact"]
+            .as_str()
+            .unwrap()
+            .contains("Magpie"),
+        "{v}"
+    );
+
+    // And in the text.
+    record("claude");
+    let text = String::from_utf8(under_magpie("mine", &kind).stdout).unwrap();
+    assert!(
+        text.contains("the recorded agent was corrected to `claude-magpie`"),
+        "{text}"
     );
 }
 

@@ -555,7 +555,7 @@ mod command;
 mod command_args;
 mod command_meta;
 mod confirm;
-pub mod magpie;
+mod magpie;
 mod plan;
 mod project;
 mod settings;

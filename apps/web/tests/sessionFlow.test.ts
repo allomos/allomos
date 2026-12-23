@@ -37,6 +37,18 @@ test("a recorded session says where it runs and is kept as the last session afte
   );
   // A Magpie terminal session is a terminal either way.
   assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", kind: "terminal", id: "s1" } })), "terminal");
+  // The same with an app session ID, whatever the kind and however the agent is spelled: what the
+  // button says is what `sessions.rs` does.
+  for (const kind of ["terminal", "cli", undefined]) {
+    assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", kind, id: "s1", app_session_id: "local_1" } })), "terminal");
+  }
+  for (const agent of ["magpie", "Claude-Magpie", "claude_magpie_cli", "magpie-claude", "claude-magpie/a03-folk304"]) {
+    assert.equal(sessionPlace(task({ session: { agent, kind: "desktop", id: "s1", app_session_id: "local_1" } })), "terminal", agent);
+  }
+  // Another agent keeps the app link.
+  assert.equal(sessionPlace(task({ session: { agent: "claude-code", kind: "desktop", id: "s1", app_session_id: "local_1" } })), "app");
+  // An ID that cannot go in a command line is not resumed.
+  assert.equal(sessionPlace(task({ session: { agent: "claude-magpie", id: "a b", app_session_id: "local_1" } })), "app");
   // Without a plain session ID there is nothing to resume: the app link stays when recorded.
   assert.equal(
     sessionPlace(task({ session: { agent: "claude-magpie", kind: "desktop", app_session_id: "local_1" } })),

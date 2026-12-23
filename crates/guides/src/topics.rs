@@ -238,9 +238,10 @@ Work a task:
 - `alm session <id> [--session-agent <agent>] [--session-id <id>] [--session-kind <kind>]
   [--app-session-id <id>]`: fill in or correct the session a task records, afterwards: each option
   given replaces that part, the others stay. Any state, by the holder or after done
-  (`session_missing` when nothing is given). With no `--session-agent` and an ambiguous recorded
-  agent (`claude`), `alm` looks at its own process ancestry: under a Magpie client it records
-  `claude-magpie` and says so (Task-A03-market195).
+  (`session_missing` when nothing is given). With no `--session-agent`, when the record is the
+  session you run it in and says plain Claude (`claude`, `claude-code`), `alm` looks at its own
+  process ancestry: under a Magpie client it records `claude-magpie` and says so (`--json`:
+  `corrected`). Another session's record is never corrected (Task-A03-market195).
 - `alm beat [<id>] [--busy <length>] [--doing \"<text>\"]` (with `--as`): a heartbeat, the sign that the session
   holding an in-progress task is still at work (decision 0022). It writes the time into the task's
   file and no event; it counts once shared, so save and share it as `alm` prints. Without an ID,

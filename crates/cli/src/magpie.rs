@@ -5,11 +5,35 @@
 
 use std::process::Command;
 
+use allomos_core::AgentSession;
+
 /// Whether an executable path names a Magpie client: the launcher execs Magpie's own binary and
 /// the Magpie Claude desktop app runs under an app whose path contains its name, so any ancestor
 /// whose path contains `magpie` means this session runs under Magpie.
 fn names_magpie(comm: &str) -> bool {
     comm.to_ascii_lowercase().contains("magpie")
+}
+
+/// Whether `alm session` (what it was given, and what the task records) is about the session it runs
+/// in, `own`, gives no agent, and leaves the record saying plain Claude. Another session's record is
+/// never corrected: this process's ancestry says nothing about that one. `own` or the record's ID
+/// unknown: false.
+pub fn says_plain_claude(
+    given: &AgentSession,
+    recorded: Option<&AgentSession>,
+    own: Option<&str>,
+) -> bool {
+    let id = given
+        .id
+        .as_deref()
+        .or_else(|| recorded.and_then(|s| s.id.as_deref()));
+    let agent = recorded
+        .and_then(|s| s.agent.as_deref())
+        .map(allomos_store::quota_agent_id);
+    given.agent.is_none()
+        && own.is_some()
+        && id.map(str::trim) == own
+        && agent.as_deref() == Some("claude-code")
 }
 
 /// True when this process runs under a Magpie client: walk its parent chain and look for an
@@ -77,6 +101,58 @@ mod tests {
         assert!(under_magpie(CHAIN, 800, 24));
         // The Magpie app's own process.
         assert!(under_magpie(CHAIN, 500, 24));
+    }
+
+    #[test]
+    fn only_this_sessions_own_plain_claude_record_is_corrected() {
+        let s = |agent: Option<&str>, id: Option<&str>| AgentSession {
+            agent: agent.map(str::to_string),
+            id: id.map(str::to_string),
+            ..Default::default()
+        };
+        let none = s(None, None);
+        for agent in ["claude", "claude-code"] {
+            let mine = s(Some(agent), Some("me"));
+            assert!(says_plain_claude(&none, Some(&mine), Some("me")));
+            // The ID given now is this session's, whatever was recorded.
+            let old = s(Some(agent), Some("old"));
+            assert!(says_plain_claude(
+                &s(None, Some("me")),
+                Some(&old),
+                Some("me")
+            ));
+            // Another session's record, or no way to tell whose it is.
+            assert!(!says_plain_claude(&none, Some(&old), Some("me")));
+            assert!(!says_plain_claude(
+                &s(None, Some("x")),
+                Some(&mine),
+                Some("me")
+            ));
+            assert!(!says_plain_claude(&none, Some(&mine), None));
+            assert!(!says_plain_claude(
+                &none,
+                Some(&s(Some(agent), None)),
+                Some("me")
+            ));
+            // The agent was given: it stays.
+            assert!(!says_plain_claude(
+                &s(Some("claude-code"), None),
+                Some(&mine),
+                Some("me")
+            ));
+        }
+        // Not plain Claude, or nothing recorded.
+        assert!(!says_plain_claude(
+            &none,
+            Some(&s(Some("codex"), Some("me"))),
+            Some("me")
+        ));
+        assert!(!says_plain_claude(
+            &none,
+            Some(&s(Some("claude-magpie"), Some("me"))),
+            Some("me")
+        ));
+        assert!(!says_plain_claude(&none, None, Some("me")));
     }
 
     #[test]
