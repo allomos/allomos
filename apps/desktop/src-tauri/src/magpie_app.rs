@@ -30,7 +30,8 @@ fn claude_copy(app: &Path) -> PathBuf {
 enum State {
     NotRunning,
     Starting,
-    /// It has finished launching, so it takes links.
+    /// It has finished launching, so it takes links: one sent at this very moment, before its window
+    /// showed anything, opened the session (tried by hand, 2026-12-23).
     Ready,
 }
 
