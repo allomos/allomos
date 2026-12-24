@@ -14,6 +14,7 @@ import { MoveCardsDialog } from "./MoveCardsDialog";
 import { cardRows, cardsNotice, oldHandoffs, tasksInStart } from "./moveCardsFlow";
 import type { MoveIn } from "./moveCardsFlow";
 import { directStep, neverConnected, newFiles, stillMissing } from "./setupFlow";
+import { offersDownload } from "./updateFlow";
 import { outdatedFiles, upgradeFrom } from "./versionFlow";
 import { UpdateTaskbagNotice } from "./UpdateTaskbagNotice";
 import { AlmOffer, Banner, UpdateOffer } from "./DesktopOffers";
@@ -685,6 +686,14 @@ export function App({
         {error && (
           <Banner kind="error" onClose={() => setError(null)}>
             {noteText(error)}
+            {desktop && "problem" in error && offersDownload(error.problem) && (
+              <>
+                {" "}
+                <button type="button" className="link" onClick={() => desktop.openDownloadPage().catch((e) => setError(errorNote(e)))}>
+                  {t("update.download")}
+                </button>
+              </>
+            )}
           </Banner>
         )}
         {notices.map((n, i) => (

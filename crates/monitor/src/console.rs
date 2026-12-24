@@ -1,15 +1,35 @@
 //! Console windows of their own on Windows, for the person to use: the app's terminal agents
 //! ([`new_console`]) and the sessions automatic monitoring starts ([`open_powershell_window`]).
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Default Windows Terminal window name when no project-specific name is provided.
 pub const DEFAULT_WT_WINDOW: &str = "allomos";
 
+/// Windows PowerShell by its full path (Task-A07-yacht040). It sits in a folder of its own, which
+/// Windows finds only through `PATH`; on a computer whose `PATH` lost that folder,
+/// `powershell.exe` alone is "program not found". When the file is not there, the bare name, so
+/// `PATH` still decides.
+pub fn powershell() -> PathBuf {
+    powershell_in(std::env::var_os("SystemRoot").map(PathBuf::from))
+}
+
+fn powershell_in(system_root: Option<PathBuf>) -> PathBuf {
+    system_root
+        .map(|root| {
+            ["System32", "WindowsPowerShell", "v1.0", "powershell.exe"]
+                .iter()
+                .fold(root, |p, part| p.join(part))
+        })
+        .filter(|p| p.is_file())
+        .unwrap_or_else(|| "powershell.exe".into())
+}
+
 /// A program started in a console window of its own, for the person to use (Windows). Its
 /// standard input and output are the parent's: right for the app, whose own are not files.
-pub fn new_console(program: &str) -> Command {
+pub fn new_console(program: impl AsRef<OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(program);
     #[cfg(windows)]
@@ -212,7 +232,7 @@ pub fn wt_args(window: &str, encoded: &str) -> Vec<String> {
         target.to_string(),
         "new-tab".to_string(),
         "--".to_string(),
-        "powershell.exe".to_string(),
+        powershell().display().to_string(),
         "-NoExit".to_string(),
         "-NoLogo".to_string(),
         "-EncodedCommand".to_string(),
@@ -267,7 +287,17 @@ pub fn bootstrap_with_pid(script_file: &Path, pid_file: &Path) -> String {
 /// `cmd`'s arguments: `start` with an empty title, then PowerShell with the encoded bootstrap.
 /// Base64 holds no character `cmd` treats specially.
 pub fn start_line(encoded: &str) -> String {
-    format!("/d /c start \"\" powershell.exe -NoExit -NoLogo -EncodedCommand {encoded}")
+    start_line_with(&powershell().display().to_string(), encoded)
+}
+
+/// Quoted only when it holds a space, as `start` needs then.
+fn start_line_with(powershell: &str, encoded: &str) -> String {
+    let program = if powershell.contains(' ') {
+        format!("\"{powershell}\"")
+    } else {
+        powershell.to_string()
+    };
+    format!("/d /c start \"\" {program} -NoExit -NoLogo -EncodedCommand {encoded}")
 }
 
 /// PowerShell's `-EncodedCommand`: the command as UTF-16LE, in Base64.
@@ -324,7 +354,7 @@ mod tests {
             "[IO.File]::WriteAllText('C:\\Users\\O''Brien & Co\\AppData\\Local\\Temp\\allomos-pid-1.txt', \"$PID`n\"); "
         ));
         assert!(boot_pid.ends_with(&boot));
-        let line = start_line(&encoded_command(&boot));
+        let line = start_line_with("powershell.exe", &encoded_command(&boot));
         // `start` opens the window (a fresh console, not the monitor's log file), PowerShell
         // stays open, and nothing `cmd` would interpret (quotes, &, |, ^, %) reaches it.
         assert!(
@@ -336,6 +366,34 @@ mod tests {
                 .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
         );
         assert_eq!(line.matches('"').count(), 2);
+    }
+
+    #[test]
+    fn powershell_is_named_by_its_full_path_and_by_its_name_only_when_missing() {
+        // Task-A07-yacht040.
+        let root = std::env::temp_dir().join(format!("allomos-sysroot-{}", std::process::id()));
+        assert_eq!(
+            powershell_in(Some(root.clone())),
+            Path::new("powershell.exe")
+        );
+        assert_eq!(powershell_in(None), Path::new("powershell.exe"));
+        let dir = root.join("System32").join("WindowsPowerShell").join("v1.0");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("powershell.exe"), b"").unwrap();
+        assert_eq!(
+            powershell_in(Some(root.clone())),
+            dir.join("powershell.exe")
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+        // `start` takes a program path with a space only in quotes.
+        assert!(
+            start_line_with(r"C:\Windows\p.exe", "eA==")
+                .contains(r#"start "" C:\Windows\p.exe -NoExit"#)
+        );
+        assert!(
+            start_line_with(r"D:\My Win\p.exe", "eA==")
+                .contains(r#"start "" "D:\My Win\p.exe" -NoExit"#)
+        );
     }
 
     #[test]
@@ -380,7 +438,7 @@ mod tests {
                 window.as_str(),
                 "new-tab",
                 "--",
-                "powershell.exe",
+                powershell().display().to_string().as_str(),
                 "-NoExit",
                 "-NoLogo",
                 "-EncodedCommand",

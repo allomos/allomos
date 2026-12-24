@@ -654,6 +654,13 @@ pub fn restart_to_update() -> Result<Restart, String> {
     run_installer(&ready.path)
 }
 
+/// Why a program did not start, with its name: the system's own text ("program not found") does
+/// not say which (Task-A07-yacht040).
+#[cfg(any(windows, test))]
+fn not_started(program: &Path, error: &io::Error) -> String {
+    format!("{}: {error}", program.display())
+}
+
 #[cfg(target_os = "macos")]
 fn run_installer(pkg: &Path) -> Result<Restart, String> {
     // The path is handed over as an argument, so no character in it can change the command.
@@ -701,7 +708,8 @@ fn run_installer(setup: &Path) -> Result<Restart, String> {
     // app's own path. Paths are handed over in environment variables, so a quote in them cannot
     // break the command.
     let app = std::env::current_exe().map_err(|e| e.to_string())?;
-    crate::agents::command("powershell.exe")
+    let powershell = crate::agents::powershell();
+    crate::agents::command(&powershell)
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -719,7 +727,7 @@ fn run_installer(setup: &Path) -> Result<Restart, String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| not_started(&powershell, &e))?;
     Ok(Restart::Quit)
 }
 
@@ -859,6 +867,25 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_program_that_did_not_start_is_named() {
+        let error = io::Error::new(io::ErrorKind::NotFound, "program not found");
+        assert_eq!(
+            not_started(Path::new("powershell.exe"), &error),
+            "powershell.exe: program not found"
+        );
+    }
+
+    /// By hand, in the Windows test VM (Task-A07-yacht040): the real installer, started the way
+    /// **Restart to Update** does, with whatever `PATH` this process has.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "installs Allomos: set ALLOMOS_TEST_SETUP to an installer"]
+    fn the_installer_is_started() {
+        let setup = std::env::var_os("ALLOMOS_TEST_SETUP").expect("ALLOMOS_TEST_SETUP");
+        assert_eq!(run_installer(Path::new(&setup)), Ok(Restart::Quit));
+    }
 
     #[test]
     fn sha256_matches_the_standard_examples() {

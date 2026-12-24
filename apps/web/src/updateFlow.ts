@@ -61,3 +61,9 @@ export function updateNote(
   if (status.failed) return { kind: "failed" };
   return { kind: "current", current: status.current };
 }
+
+/** Whether an error's notice offers the download page: when Restart to Update could not install the
+ * new version, the person can still install it by hand (Task-A07-yacht040). */
+export function offersDownload(problem: { code: string }): boolean {
+  return problem.code === "update_failed";
+}
