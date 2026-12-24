@@ -4,7 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { updateMenuItem, updateNote } from "../src/updateFlow.ts";
+import { offersDownload, updateMenuItem, updateNote } from "../src/updateFlow.ts";
 import type { UpdateStatus } from "../src/types.ts";
 
 const status = (s: Partial<UpdateStatus>): UpdateStatus => ({ current: "0.1.5", latest: "0.1.5", newer: null, available: null, failed: false, ready: null, preparing: null, ...s });
@@ -94,4 +94,9 @@ test("a download of another version does not make Download wait (A07-glove300)",
     waiting: false,
     percent: null,
   });
+});
+
+test("only an update that could not be installed offers the download page (Task-A07-yacht040)", () => {
+  assert.equal(offersDownload({ code: "update_failed" }), true);
+  assert.equal(offersDownload({ code: "open_failed" }), false);
 });

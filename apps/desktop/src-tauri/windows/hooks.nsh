@@ -16,13 +16,14 @@
 ; as written): NSIS strings stop at 1024 characters, which would cut a long PATH short. Only the
 ; app's own entry is added or removed; the rest of PATH is left exactly as it was. The folder is
 ; passed in an environment variable, so a quote in it cannot break the command. `$$` is NSIS's
-; way of writing PowerShell's `$`.
+; way of writing PowerShell's `$`. PowerShell is named by its full path, so it runs on a computer
+; whose PATH lost its folder too (Task-A07-yacht040).
 
 ; Runs PowerShell `SCRIPT` with $$d (the app's folder), $$k (the person's Environment key),
 ; $$p (their raw PATH) and $$parts (its entries) set, then announces the change.
 !macro ALLOMOS_PATH SCRIPT
   System::Call 'kernel32::SetEnvironmentVariable(t "ALLOMOS_DIR", t "$INSTDIR")'
-  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d = $$env:ALLOMOS_DIR.TrimEnd('\'); $$k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $$p = [string]$$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); $$parts = @($$p -split ';'); ${SCRIPT}; $$k.Close()"`
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d = $$env:ALLOMOS_DIR.TrimEnd('\'); $$k = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment'); $$p = [string]$$k.GetValue('Path', '', 'DoNotExpandEnvironmentNames'); $$parts = @($$p -split ';'); ${SCRIPT}; $$k.Close()"`
   Pop $0
   ; Tell running programs (Explorer, so new terminals) that the environment changed.
   SendMessage 0xFFFF 0x001A 0 "STR:Environment" /TIMEOUT=5000

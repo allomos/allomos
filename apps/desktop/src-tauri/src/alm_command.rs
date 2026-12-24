@@ -329,7 +329,7 @@ pub fn windows_terminal() -> (Terminal, usize) {
     let script = format!(
         "foreach ($t in 'Machine', 'User') {{ Write-Output ('{MARK}' + [Environment]::GetEnvironmentVariable('Path', $t)) }}"
     );
-    let out = crate::agents::command("powershell.exe")
+    let out = crate::agents::command(crate::agents::powershell())
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -382,7 +382,7 @@ fn parse_windows_paths(out: &str, mark: &str) -> (Vec<PathBuf>, usize) {
 /// `%USERPROFILE%\bin` stay as written, and only the app's own entry moves.
 pub fn install_windows(own: &Path) -> Result<(), String> {
     let dir = own.parent().ok_or("the app's alm has no folder")?;
-    let out = crate::agents::command("powershell.exe")
+    let out = crate::agents::command(crate::agents::powershell())
         .args([
             "-NoProfile",
             "-NonInteractive",

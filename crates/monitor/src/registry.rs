@@ -550,7 +550,7 @@ pub fn recent_processes(max_age: std::time::Duration) -> Vec<Process> {
 /// Each process as `<number> <command line>`.
 fn process_lines() -> Vec<String> {
     let out = if cfg!(windows) {
-        crate::terminal::command("powershell.exe")
+        crate::terminal::command(crate::terminal::powershell())
             .args([
                 "-NoProfile",
                 "-Command",

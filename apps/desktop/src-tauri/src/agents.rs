@@ -16,7 +16,7 @@ use allomos_monitor::terminal::{
     powershell_script, session_command_with_quiet, tool_dirs, workspace_dirs,
 };
 pub use allomos_monitor::terminal::{
-    applescript_string, command, new_console, powershell_quote, shell_quote,
+    applescript_string, command, new_console, powershell, powershell_quote, shell_quote,
 };
 
 /// One agent the person can ask.
@@ -456,7 +456,7 @@ pub fn ask_with_terminal(
         quiet,
         Some(taskbag),
     );
-    new_console("powershell.exe")
+    new_console(powershell())
         .args(["-NoExit", "-NoLogo", "-Command", &script])
         .spawn()
         .map(|_| None)

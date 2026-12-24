@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use allomos_core::{AgentSession, Problem};
 
 use crate::agents::{
-    applescript_string, command, new_console, open_link, powershell_quote, shell_quote,
+    applescript_string, command, new_console, open_link, powershell, powershell_quote, shell_quote,
 };
 
 /// How a recorded session is reopened.
@@ -172,7 +172,7 @@ fn open_terminal(
             powershell_quote(&folder.display().to_string()),
             powershell_quote(id)
         );
-        return new_console("powershell.exe")
+        return new_console(powershell())
             .args(["-NoExit", "-NoLogo", "-Command", &script])
             .spawn()
             .map(drop)

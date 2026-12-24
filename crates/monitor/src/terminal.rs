@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-pub use crate::console::new_console;
+pub use crate::console::{new_console, powershell};
 use crate::flow::Choice;
 use crate::permissions::{
     ClaudeEnv, ClaudeLaunchMode, add_dirs, antigravity_quiet_settings_arg,

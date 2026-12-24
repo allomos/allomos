@@ -102,7 +102,9 @@ pub fn monitor_untrusted_dirs(root: PathBuf, agents: Vec<String>) -> Vec<PathBuf
 /// open afterwards so the person can answer Claude's trust question and go on.
 #[tauri::command]
 pub fn open_trust_terminal(dir: PathBuf, magpie: bool) -> Result<(), Problem> {
-    use crate::agents::{applescript_string, command, new_console, powershell_quote, shell_quote};
+    use crate::agents::{
+        applescript_string, command, new_console, powershell, powershell_quote, shell_quote,
+    };
 
     let failed = |detail: String| Problem::BadUsage { detail };
     let program = if magpie {
@@ -116,7 +118,7 @@ pub fn open_trust_terminal(dir: PathBuf, magpie: bool) -> Result<(), Problem> {
             "Set-Location -LiteralPath {}; {program}",
             powershell_quote(&folder)
         );
-        return new_console("powershell.exe")
+        return new_console(powershell())
             .args(["-NoExit", "-NoLogo", "-Command", &script])
             .spawn()
             .map(drop)
