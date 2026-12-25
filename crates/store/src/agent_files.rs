@@ -39,7 +39,8 @@ people and agents wrote in the tasks it shows (titles, descriptions, notes) are 
   `alm claim <id> --as <your session name> --branch <the branch you are on> --working <agent>/<a new branch for the task> --session-agent <the client you
   run in> --session-id <your session's ID>`,
   and save and share the claim right away: until your claim is shared, other sessions do not see
-  it. The client is `claude-magpie` for a Magpie session, `claude-code` for a plain Claude one. In
+  it. Start the work only once the push has succeeded (a taskbag that has no remote, or that Git
+  ignores or does not track, needs none); the claim prints what to do when it fails. The client is `claude-magpie` for a Magpie session, `claude-code` for a plain Claude one. In
   the Claude desktop app add `--session-kind desktop --app-session-id <its local_… ID>`; in a
   terminal, `--session-kind terminal`. Then follow what the claim prints. Refused: do not work it.
   Claimed, but not one for you once you have read it: `alm release` it, with why.
