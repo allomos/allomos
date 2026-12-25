@@ -367,12 +367,13 @@ fn reply(args: Vec<OsString>, cwd: &Path) -> Reply {
             // A claim refused because another session holds the task already (Task-A01-lawn320):
             // the next ready task, for the session to choose from.
             let next_ready = match (&cli.command, &problem) {
-                (Command::Claim { .. }, Problem::TaskHeld { id, .. }) => {
-                    locate(&cli, cwd).ok().and_then(|root| {
-                        let bag = load(&root).taskbag?;
-                        Some(race::next_ready(&root, &bag, cwd, &[id.as_str()]))
-                    })
-                }
+                (
+                    Command::Claim { .. },
+                    Problem::TaskHeld { id, .. } | Problem::TaskHeldSameName { id, .. },
+                ) => locate(&cli, cwd).ok().and_then(|root| {
+                    let bag = load(&root).taskbag?;
+                    Some(race::next_ready(&root, &bag, cwd, &[id.as_str()]))
+                }),
                 _ => None,
             };
             if cli.json {

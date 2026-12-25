@@ -353,6 +353,7 @@
   "problem.holder_missing": "Say who you are with --as <name> or the ALLOMOS_HOLDER environment variable.",
   "problem.session_missing": "Say what to record: --session-agent, --session-id, --session-kind or --app-session-id.",
   "problem.task_held": "Task {id} is held by {holder}.",
+  "problem.task_held_same_name": "Task {id} is held by another session with the same name, {holder}.",
   "problem.not_held": "Task {id} is {state} and held by no working session, so it gets no heartbeat. Only the session holding an in-progress task beats (`alm claim` it first).",
   "problem.heartbeat_minutes_invalid": "\"{value}\" is not a length of whole minutes for {field}. Write it like 10m, 30m, 1h or 45 (minutes); at least 1 minute.",
   "problem.file_size_limit_invalid": "\"{value}\" is not a line limit. Write a whole number of lines, at least 1, such as 1000.",

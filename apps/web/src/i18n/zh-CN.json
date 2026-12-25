@@ -353,6 +353,7 @@
   "problem.holder_missing": "请用 --as <name> 或环境变量 ALLOMOS_HOLDER 说明你是谁。",
   "problem.session_missing": "请说明要记录什么：--session-agent、--session-id、--session-kind 或 --app-session-id。",
   "problem.task_held": "任务 {id} 由 {holder} 担当。",
+  "problem.task_held_same_name": "任务 {id} 由另一个同名的会话 {holder} 担当。",
   "problem.not_held": "任务 {id} 现在是 {state}，没有正在工作的会话担当它，所以不写心跳。只有担当进行中任务的会话才写心跳（先 `alm claim` 它）。",
   "problem.heartbeat_minutes_invalid": "“{value}”不是 {field} 能用的整分钟时长。请写成 10m、30m、1h 或 45（分钟）这样，至少 1 分钟。",
   "problem.file_size_limit_invalid": "“{value}”不是行数上限。请写一个整数行数，至少 1，例如 1000。",

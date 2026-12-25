@@ -83,7 +83,8 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    find differs from what the request lists); on another computer, go by the working branch and the
    handoff note, and by what the holder last said it was doing (`alm show`, `alm next`; the claim
    repeats it). A held task that is not lost is still
-   refused unless you pass `--take`, and `--take` is only for a holder that has stopped or when
+   refused (also when its holder has your name but another session ID, `task_held_same_name`: choose
+   another name and another task) unless you pass `--take`, and `--take` is only for a holder that has stopped or when
    a person asks for the takeover (the Allomos app's Take over… writes that in its request); on
    your own, take over only lost tasks. Two sessions taking over at once: as with two claims at once (above), the claim
    you push second is refused by your version control tool; get the latest changes

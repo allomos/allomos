@@ -190,10 +190,22 @@ pub fn claim_task(
     // One held by someone else and not lost is refused as before, unless `--take`.
     let now = now_secs();
     let found = bag.tasks.iter().find(|t| t.id == id);
+    // The holder's own name, but surely another session (Task-A01-spring333): as anyone else's.
+    let same_name = found.is_some_and(|t| {
+        t.holder.is_some()
+            && t.holder.as_deref() == actor.by.map(str::trim)
+            && t.session
+                .as_ref()
+                .is_some_and(|held| held.by.is_none() || held.by == t.holder)
+            && t.session
+                .as_ref()
+                .zip(session.as_ref())
+                .is_some_and(|(held, mine)| held.is_another(mine))
+    });
     let former = found
         .filter(|t| !matches!(t.state, State::Done | State::Dropped))
         .and_then(|t| t.holder.clone())
-        .filter(|h| Some(h.as_str()) != actor.by.map(str::trim));
+        .filter(|h| same_name || Some(h.as_str()) != actor.by.map(str::trim));
     let lost = match (found, &former) {
         (Some(t), Some(_)) => {
             let applied = heartbeat::applied(&bag.project);
@@ -208,6 +220,19 @@ pub fn claim_task(
         _ => None,
     };
     let mut outcome = ops::claim(&bag, id, actor.by, take || lost.is_some())?;
+    if let Some(holder) = former.as_ref().filter(|_| same_name) {
+        if !take && lost.is_none() {
+            return Err(Problem::TaskHeldSameName {
+                id: outcome.task.id.clone(),
+                holder: holder.clone(),
+            });
+        }
+        // The core rule goes by names, so it saw no takeover.
+        outcome.warnings.push(Problem::TookOver {
+            id: outcome.task.id.clone(),
+            previous: holder.clone(),
+        });
+    }
     if let Some(l) = &lost {
         for w in outcome.warnings.iter_mut() {
             if let Problem::TookOver { id, previous } = w {
