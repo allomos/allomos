@@ -37,8 +37,8 @@ test("a ready task's request, word for word", () => {
     proceedRequest(task({}), TB, "en"),
     `Work on task A01-41 ("Search finds words in the handoff note") in this project's taskbag. Run every alm command with --taskbag "../allomos-taskbag/.allomos/taskbag".
 
-1. Read it: alm show A01-41 (its description and latest handoff note).
-2. Claim it as AGENTS.md says (alm claim A01-41 --as <your session name> --branch <your branch> ...), and share the claim.
+1. Claim it before anything else, as AGENTS.md says (alm claim A01-41 --as <your session name> --branch <your branch> ...), and share the claim. If the claim is refused, another session got it first: do not work it, tell me.
+2. Read it: alm show A01-41 (its description and latest handoff note).
 3. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 4. Report progress with alm label; finish with alm done, or stop with alm release --note.`,
   );
@@ -49,9 +49,9 @@ test("a backlog task's request makes it ready first", () => {
     proceedRequest(task({ id: "A01-44", title: "A task row offers to proceed with an AI agent", state: "backlog" }), TB, "en"),
     `Work on task A01-44 ("A task row offers to proceed with an AI agent") in this project's taskbag. Run every alm command with --taskbag "../allomos-taskbag/.allomos/taskbag".
 
-1. Read it: alm show A01-44 (its description and latest handoff note).
-2. It is in backlog. I chose Work on it in Allomos, which approves it: make it ready (alm ready A01-44).
-3. Claim it as AGENTS.md says (alm claim A01-44 --as <your session name> --branch <your branch> ...), and share the claim.
+1. It is in backlog. I chose Work on it in Allomos, which approves it: make it ready (alm ready A01-44).
+2. Claim it before anything else, as AGENTS.md says (alm claim A01-44 --as <your session name> --branch <your branch> ...), and share the claim. If the claim is refused, another session got it first: do not work it, tell me.
+3. Read it: alm show A01-44 (its description and latest handoff note).
 4. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 5. Report progress with alm label; finish with alm done, or stop with alm release --note.`,
   );
@@ -121,8 +121,8 @@ test("a lost task's take-over request, word for word", () => {
 
 claude/s1 holds it, but has sent no heartbeat for over 30 minutes and has no busy window running: it is lost.
 
-1. Read it: alm show A01-50 (its description and latest handoff note).
-2. Claim it as AGENTS.md says; that is the takeover (alm claim A01-50 --as <your session name> --branch <your branch> ...), and share the claim.
+1. Claim it before anything else, as AGENTS.md says; that is the takeover (alm claim A01-50 --as <your session name> --branch <your branch> ...), and share the claim.
+2. Read it: alm show A01-50 (its description and latest handoff note).
 3. Go on on its working branch, claude/one: open a worktree of your own for it under the current project's .worktrees/ directory (git worktree add .worktrees/<short-name> claude/one, without -b).
 4. Only what was pushed counts: go on from the commits on the working branch and the handoff note. The former session's worktree (the claim prints where) may hold changes it never committed, but that folder is of use only on its own computer: on the same computer, look at them if you need to, but do not change, commit or delete anything there; on another computer, go by the working branch and the handoff note. If unsure, ask me.
 5. Report progress with alm label; finish with alm done, or stop with alm release --note.`,
@@ -158,8 +158,8 @@ test("taking over a holder that is not lost, word for word", () => {
 
 claude/s1 holds it and is not lost: its session may still be at work. I asked for this takeover in Allomos, so you may use --take.
 
-1. Read it: alm show A01-50 (its description and latest handoff note).
-2. Claim it as AGENTS.md says, with --take; that is the takeover (alm claim A01-50 --take --as <your session name> --branch <your branch> ...), and share the claim.
+1. Claim it before anything else, as AGENTS.md says, with --take; that is the takeover (alm claim A01-50 --take --as <your session name> --branch <your branch> ...), and share the claim.
+2. Read it: alm show A01-50 (its description and latest handoff note).
 3. Go on on its working branch, claude/one: open a worktree of your own for it under the current project's .worktrees/ directory (git worktree add .worktrees/<short-name> claude/one, without -b).
 4. Only what was pushed counts: go on from the commits on the working branch and the handoff note. The former session's worktree (the claim prints where) may hold changes it never committed, but that folder is of use only on its own computer: on the same computer, look at them if you need to, but do not change, commit or delete anything there; on another computer, go by the working branch and the handoff note. If unsure, ask me.
 5. That session learns of the takeover only the next time it runs alm, so it may still push to the branch until then: get the latest changes before you commit, and if its commits collide with yours, tell me.
@@ -199,8 +199,8 @@ test("a lost task's request with the former worktree's changes saved first, word
 
 claude/s1 holds it, but has sent no heartbeat for over 30 minutes and has no busy window running: it is lost.
 
-1. Read it: alm show A01-50 (its description and latest handoff note).
-2. Claim it as AGENTS.md says; that is the takeover (alm claim A01-50 --as <your session name> --branch <your branch> ...), and share the claim.
+1. Claim it before anything else, as AGENTS.md says; that is the takeover (alm claim A01-50 --as <your session name> --branch <your branch> ...), and share the claim.
+2. Read it: alm show A01-50 (its description and latest handoff note).
 3. I chose "Commit and push these changes for it first" in Allomos, so this once you may change the former holder's worktree: /work/project/.claude/worktrees/one. There, commit the files it has not committed (src/a.ts, notes.md) as one WIP commit (git -C "/work/project/.claude/worktrees/one" add -A, then git -C "/work/project/.claude/worktrees/one" commit -m "WIP: changes saved for claude/s1 before the takeover (A01-50)", with your attribution line), then push the working branch claude/one with the 1 commit it committed but did not push to origin (git -C "/work/project/.claude/worktrees/one" push origin claude/one), and make sure it is not "ahead" (git -C "/work/project/.claude/worktrees/one" status -sb). Apart from that, change or delete nothing there. If the changes you find differ from what I saw in Allomos, ask me first.
 4. Go on on its working branch, claude/one: open a worktree of your own for it under the current project's .worktrees/ directory (git worktree add .worktrees/<short-name> claude/one, without -b).
 5. Only what was pushed counts: go on from the commits on the working branch and the handoff note. Step 3 pushed what the former session's worktree had not; apart from step 3, do not change, commit or delete anything there. If unsure, ask me.
@@ -259,4 +259,18 @@ test("quiet mode puts the run-mode paragraph after the opening line", () => {
   }
   // A request without a blank line still gets the paragraph, appended.
   assert.equal(withRunMode("Do it.", paragraph), `Do it.\n\n${paragraph}`);
+});
+
+test("the claim comes before reading in every language", () => {
+  for (const language of ["en", "zh-CN", "ja"] as const) {
+    for (const state of ["ready", "backlog"] as const) {
+      const text = proceedRequest(task({ state }), TB, language);
+      assert.ok(text.indexOf("alm claim A01-41") < text.indexOf("alm show A01-41"), `${language} ${state}`);
+      if (state === "backlog") assert.ok(text.indexOf("alm ready A01-41") < text.indexOf("alm claim A01-41"), language);
+    }
+    for (const lostAfter of [30, null]) {
+      const text = takeOverRequest(lostTask(), TB, language, { lostAfter, working: "claude/one" });
+      assert.ok(text.indexOf("alm claim A01-50") < text.indexOf("alm show A01-50"), `${language} ${lostAfter}`);
+    }
+  }
 });

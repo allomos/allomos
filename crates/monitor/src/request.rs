@@ -156,13 +156,13 @@ fn takeover_paragraph(t: &Takeover, language: &str) -> String {
 fn reopened_paragraph(id: &str, language: &str) -> String {
     match lang(language) {
         "zh-CN" => format!(
-            "这是一个被退回的任务：做完后，检查的人觉得不行，把它退了回来。先读退回理由：alm show {id} 在交接说明前面列出的 reopen reasons（谁、什么时候、原话），照它们改；交接说明还是上一次做完时写的。\n\n"
+            "这是一个被退回的任务：做完后，检查的人觉得不行，把它退了回来。认领之后，先读退回理由：alm show {id} 在交接说明前面列出的 reopen reasons（谁、什么时候、原话），照它们改；交接说明还是上一次做完时写的。\n\n"
         ),
         "ja" => format!(
-            "これは差し戻されたタスクです：終わったあと、確認した人が足りないと判断して差し戻しました。まず差し戻しの理由を読んでください：alm show {id} が引き継ぎメモの前に挙げる reopen reasons（だれが、いつ、その言葉）です。それに沿って直してください。引き継ぎメモは前回終えたときのままです。\n\n"
+            "これは差し戻されたタスクです：終わったあと、確認した人が足りないと判断して差し戻しました。引き受けたら、まず差し戻しの理由を読んでください：alm show {id} が引き継ぎメモの前に挙げる reopen reasons（だれが、いつ、その言葉）です。それに沿って直してください。引き継ぎメモは前回終えたときのままです。\n\n"
         ),
         _ => format!(
-            "This task was sent back: it was finished, and the person who checked it returned it. Read the reasons first: the reopen reasons alm show {id} lists ahead of the handoff note (who, when, their words), and work from them; the handoff note is still the one written when it was last finished.\n\n"
+            "This task was sent back: it was finished, and the person who checked it returned it. Once you have claimed it, read the reasons first: the reopen reasons alm show {id} lists ahead of the handoff note (who, when, their words), and work from them; the handoff note is still the one written when it was last finished.\n\n"
         ),
     }
 }
@@ -206,8 +206,8 @@ pub fn monitor_request(
 
 {mode}
 
-{task_context}1. 阅读：alm show {id}（它的说明和最新的交接）。
-2. 按 AGENTS.md 的说法认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。
+{task_context}1. 先认领，再做别的：按 AGENTS.md 的说法认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。认领被拒绝，就是别的会话先拿到了：不要做它，直接结束这个会话。
+2. 阅读：alm show {id}（它的说明和最新的交接）。
 3. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
 4. 做事期间按项目的心跳间隔（默认每 10 分钟，见 alm heartbeat-settings）发一次心跳：alm beat {id} --as <你的会话名> --doing "<正在做什么>"，把心跳提交推送到任务袋，并按提示把进行中的工作（WIP）提交推送到工作分支（推送用 git push origin refs/heads/<分支名>）；长时间步骤开始前用 alm beat {id} --as <你的会话名> --busy <时长> 声明。
 5. 用 alm label 报告进度；做完用 alm done，中途停下用 alm release --note。
@@ -229,8 +229,8 @@ pub fn monitor_request(
 
 {mode}
 
-{task_context}1. 読む：alm show {id}（説明と最新の引き継ぎ）。
-2. AGENTS.md のとおりに、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。
+{task_context}1. ほかのことより先に、AGENTS.md のとおりに、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。断られたら、別のセッションが先に引き受けています：進めずに、このセッションを終えてください。
+2. 読む：alm show {id}（説明と最新の引き継ぎ）。
 3. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
 4. 作業中はプロジェクトのハートビート間隔（既定は 10 分ごと、alm heartbeat-settings を参照）で alm beat {id} --as <あなたのセッション名> --doing "<作業内容>" を送り、タスクバッグにコミット・プッシュして、案内に従い進行中の作業（WIP）も作業ブランチへプッシュしてください（push は git push origin refs/heads/<ブランチ名> で）。長い手順の前には alm beat {id} --as <あなたのセッション名> --busy <時間> で知らせてください。
 5. 進み具合は alm label で知らせ、終わったら alm done、途中でやめるなら alm release --note を使ってください。
@@ -252,8 +252,8 @@ pub fn monitor_request(
 
 {mode}
 
-{task_context}1. Read it: alm show {id} (its description and latest handoff note).
-2. Claim it as AGENTS.md says, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim.
+{task_context}1. Claim it before anything else, as AGENTS.md says, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim. If the claim is refused, another session got it first: do not work it, end this session.
+2. Read it: alm show {id} (its description and latest handoff note).
 3. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 4. While working, send a heartbeat at least every project heartbeat interval (10 min by default; see alm heartbeat-settings): run alm beat {id} --as <your session name> --doing "<what you are doing>", commit and push the heartbeat to the taskbag, and push work in progress (WIP) to the working branch as prompted (push with git push origin refs/heads/<branch>); declare long steps ahead of time with alm beat {id} --as <your session name> --busy <length>.
 5. Report progress with alm label; finish with alm done, or stop with alm release --note.
@@ -795,6 +795,12 @@ mod tests {
             );
             assert!(text.contains(words), "{language}");
             assert!(text.contains("alm show A01-1"), "{language}");
+            // The claim is step 1, before reading (Task-A03-axe811).
+            let steps = &text[text.find("\n1. ").unwrap()..];
+            assert!(
+                steps.find("alm claim A01-1") < steps.find("alm show A01-1"),
+                "{language}"
+            );
             assert!(text.contains("reopen reasons"), "{language}");
             let plain = monitor_request(
                 "A01-1",

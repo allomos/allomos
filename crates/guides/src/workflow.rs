@@ -5,9 +5,14 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
 
 1. Start with `alm next` (or `alm list`). Choose by its rule: the task the person named, if any;
    otherwise one from the active iteration (listed first: the one marked active, or else the
-   first planned one), else the earliest iteration, whose next dependency is met. Read its handoff
-   note first (`alm show <id>`), and the project notes' Running, Pitfalls and Repositories, which
-   `alm next` shows (the whole file is the taskbag's `project-notes.md`).
+   first planned one), else the earliest iteration, whose next dependency is met. `alm next`
+   shows enough to choose by. Then **claim it before anything else** (step 2; approver
+   2026-12-25, Task-A03-axe811): while you read or plan an unclaimed task, automatic monitoring or
+   another session may take it. A refused claim: do not work that task. Once you hold it, read its
+   description and handoff note (`alm show <id>`), and the project notes' Running, Pitfalls and
+   Repositories, which `alm next` shows (the whole file is the taskbag's `project-notes.md`). Not
+   one for you after all: `alm release <id> --note \"<why>\"`. A blocked or waiting task is not
+   claimed first: read it and ask the person.
    **Taking over from a handoff** (`alm next` and `alm show` repeat these two rules with a
    handoff note): check the real state before trusting it: the working copy, branch and running processes it
    names (as your version control tool shows them; in Git: `git worktree list`, `git status -sb`;

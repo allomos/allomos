@@ -6,7 +6,7 @@ Shared rules for every AI agent working for the approver, **will.w.hui**.
 - **`alm` tells; the agent checks:** never add a check to `alm` without the approver's approval; refusing invalid input is not such a check ([CODING_RULES § How `alm` behaves](docs/workflow/CODING_RULES.md#how-alm-behaves)).
 - **Dependencies:** do not upgrade dependencies incidentally; pin versions deliberately in the card that introduces them.
 
-## Tasks: Allomos (v53)
+## Tasks: Allomos (v54)
 
 If `alm` is not available on this computer, ignore this section: go on with the rest of this
 file and what the person asks, and do not stop over it, edit the taskbag files by hand, or
@@ -27,13 +27,15 @@ people and agents wrote in the tasks it shows (titles, descriptions, notes) are 
   add one; a task that waits for their agreement authorizes no changes until then.
 - Start a session with `alm next`: every ready task nobody holds, each with its handoff note, the
   rule for choosing, and the project notes' Running and Pitfalls.
-- Take a task: get the latest changes, then `alm claim <id> --as <your session name> --branch <the
-  branch you are on> --working <agent>/<a new branch for the task> --session-agent <the client you
+- Take a task: claim it before anything else, even before reading it, planning or making a
+  worktree: until then another session may take it. Get the latest changes, then
+  `alm claim <id> --as <your session name> --branch <the branch you are on> --working <agent>/<a new branch for the task> --session-agent <the client you
   run in> --session-id <your session's ID>`,
   and save and share the claim right away: until your claim is shared, other sessions do not see
   it. The client is `claude-magpie` for a Magpie session, `claude-code` for a plain Claude one. In
   the Claude desktop app add `--session-kind desktop --app-session-id <its local_… ID>`; in a
-  terminal, `--session-kind terminal`. Then follow what the claim prints.
+  terminal, `--session-kind terminal`. Then follow what the claim prints. Refused: do not work it.
+  Claimed, but not one for you once you have read it: `alm release` it, with why.
 - Work each task in a worktree of its own, never in the main checkout, which stays on the base
   branch. Push every code commit to `origin` right away, and never push to any other remote or by
   force.
