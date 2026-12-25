@@ -3012,7 +3012,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v53)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v54)"), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
@@ -3029,7 +3029,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v53)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v54)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
