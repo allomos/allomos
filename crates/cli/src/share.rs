@@ -149,6 +149,15 @@ pub(crate) fn git_commands(
     out
 }
 
+/// What `alm claim` says about when the work may start (Task-A03-raft452, approver 2026-12-25). The
+/// agent finds out which case applies: `alm` reads no Git (decision 0017).
+const START_AFTER_PUSH: &str = "When to start the work (look at the taskbag itself, not at the code's repository):
+- The taskbag has a remote: only once the push has succeeded.
+- It has none (in Git: `git remote` prints nothing): once the claim is committed.
+- It is not in version control, or is ignored by it (in Git: `git check-ignore <the taskbag folder>` prints it): now; there is nothing to save, and never force it in (`git add -f`).
+Push rejected: get the latest changes, make sure the task is still yours, and push again; if it is another session's, give it up. Remote not reached, or sign-in expired: try a few times, then do not start: tell the person, or, in a session automatic monitoring opened, park the task (`alm wait <id> --on \"The claim cannot be pushed: <why>\"`) and end; do not release it, or monitoring opens the next session at once. The person may say to start without the push. Once the work has started, a push that fails does not stop it: push again later.
+";
+
 /// After a change (decision 0017): `alm` runs no Git; it tells the agent the exact commands that
 /// share this change, naming only the files it wrote (`changed_files`, `git_commands`), and
 /// any changes made in the app that are not shared yet (`app_changes`), to commit as the
@@ -236,6 +245,10 @@ pub(crate) fn share(cli: &Cli, cwd: &Path, before: &Before, written: &[PathBuf],
             text.push_str(SAVE_AS_PRINTED);
             if plain {
                 text.push_str(CODEX_ON_ITS_OWN);
+            }
+            if matches!(cli.command, Command::Claim { .. }) {
+                text.push_str(START_AFTER_PUSH);
+                done.fields["start_after_push"] = json!(START_AFTER_PUSH.trim_end());
             }
             if let Some(copy) = worktree_copy(cwd, &root) {
                 text.push_str(&main_checkout_note(&copy, &root));

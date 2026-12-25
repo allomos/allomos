@@ -68,7 +68,7 @@ export function proceedRequest(task: Task, taskbag: string, language: Language):
     const n = backlog ? 3 : 2;
     return `请执行这个项目任务袋里的任务 ${id}（“${task.title}”）。每条 alm 命令都加上 ${tb}。
 
-${backlog ? `1. 它在储备中。我在「换肩」里选了「执行」，这就是批准：先把它设为就绪（alm ready ${id}）。\n` : ""}${n - 1}. 先认领，再做别的：按 AGENTS.md 的说法认领它（alm claim ${id} --as <你的会话名> --branch <你的分支> ...），并把认领分享出去。认领被拒绝，就是别的会话先拿到了：不要做它，告诉我。
+${backlog ? `1. 它在储备中。我在「换肩」里选了「执行」，这就是批准：先把它设为就绪（alm ready ${id}）。\n` : ""}${n - 1}. 先认领，再做别的：按 AGENTS.md 的说法认领它（alm claim ${id} --as <你的会话名> --branch <你的分支> ...），并把认领分享出去。认领推送成功后才开工；任务袋没连远程、被 Git 忽略或没用 Git 时，不用推送。试几次仍推送不了，就先不开工，告诉我。认领被拒绝，就是别的会话先拿到了：不要做它，告诉我。
 ${n}. 阅读：alm show ${id}（它的说明和最新的交接）。
 ${n + 1}. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
 ${n + 2}. 用 alm label 报告进度；做完用 alm done，中途停下用 alm release --note。`;
@@ -97,7 +97,7 @@ ${n + 2}. 用 alm label 报告进度；做完用 alm done，中途停下用 alm 
     const n = backlog ? 3 : 2;
     return `このプロジェクトのタスクバッグにあるタスク ${id}（「${task.title}」）を進めてください。alm コマンドはすべて ${tb} を付けて実行してください。
 
-${backlog ? `1. このタスクはバックログにあります。私が「肩代」で「取りかかる」を選んだので、これは承認です：まず準備完了にしてください（alm ready ${id}）。\n` : ""}${n - 1}. ほかのことより先に、AGENTS.md のとおりに引き受け（alm claim ${id} --as <あなたのセッション名> --branch <あなたのブランチ> ...）、その引き受けを共有してください。断られたら、別のセッションが先に引き受けています：進めずに私に知らせてください。
+${backlog ? `1. このタスクはバックログにあります。私が「肩代」で「取りかかる」を選んだので、これは承認です：まず準備完了にしてください（alm ready ${id}）。\n` : ""}${n - 1}. ほかのことより先に、AGENTS.md のとおりに引き受け（alm claim ${id} --as <あなたのセッション名> --branch <あなたのブランチ> ...）、その引き受けを共有してください。引き受けのプッシュが成功してから作業を始めてください。タスクバッグにリモートがない、Git に無視されている、または Git を使っていないときは、プッシュはいりません。何度か試してもプッシュできないときは、始めずに私に知らせてください。断られたら、別のセッションが先に引き受けています：進めずに私に知らせてください。
 ${n}. 読む：alm show ${id}（説明と最新の引き継ぎ）。
 ${n + 1}. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
 ${n + 2}. 進み具合は alm label で知らせ、終わったら alm done、途中でやめるなら alm release --note を使ってください。`;
@@ -125,7 +125,7 @@ It cannot start now: it is waiting on: ${task.waiting_on ?? ""}. Do not claim it
   const n = backlog ? 3 : 2;
   return `Work on task ${id} ("${task.title}") in this project's taskbag. Run every alm command with ${tb}.
 
-${backlog ? `1. It is in backlog. I chose Work on it in Allomos, which approves it: make it ready (alm ready ${id}).\n` : ""}${n - 1}. Claim it before anything else, as AGENTS.md says (alm claim ${id} --as <your session name> --branch <your branch> ...), and share the claim. If the claim is refused, another session got it first: do not work it, tell me.
+${backlog ? `1. It is in backlog. I chose Work on it in Allomos, which approves it: make it ready (alm ready ${id}).\n` : ""}${n - 1}. Claim it before anything else, as AGENTS.md says (alm claim ${id} --as <your session name> --branch <your branch> ...), and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: tell me. If the claim is refused, another session got it first: do not work it, tell me.
 ${n}. Read it: alm show ${id} (its description and latest handoff note).
 ${n + 1}. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 ${n + 2}. Report progress with alm label; finish with alm done, or stop with alm release --note.`;
@@ -236,7 +236,7 @@ export function takeOverRequest(task: Task, taskbag: string, language: Language,
 
 ${held ? `它由 ${holder} 持有，没有失联：原会话可能还在工作。这次接手是我在「换肩」里要求的，所以可以用 --take。` : `它由 ${holder} 持有，但超过 ${take.lostAfter} 分钟没有心跳，也没有未到期的忙碌窗口：它失联了。`}
 
-1. 先认领，再做别的：按 AGENTS.md 的说法认领它${held ? "，带上 --take" : ""}，这就是接手（alm claim ${id}${flag} --as <你的会话名> --branch <你的分支> ...），并把认领分享出去。
+1. 先认领，再做别的：按 AGENTS.md 的说法认领它${held ? "，带上 --take" : ""}，这就是接手（alm claim ${id}${flag} --as <你的会话名> --branch <你的分支> ...），并把认领分享出去。认领推送成功后才开工；任务袋没连远程、被 Git 忽略或没用 Git 时，不用推送。试几次仍推送不了，就先不开工，告诉我。
 2. 阅读：alm show ${id}（它的说明和最新的交接）。
 ${save ? saveStep(3, id, holder, w!, save, language) : ""}${n}. 在原工作分支${w ? ` ${w}` : "（认领时列出）"}上继续：在当前项目路径的 .worktrees/ 下为它开一个你自己的工作树（git worktree add .worktrees/<短名> ${w ?? "<工作分支>"}，不带 -b）。
 ${n + 1}. 只有推送过的东西才算数：从工作分支上的提交和交接说明接着做。${save ? `前一个会话的工作树里没推送的改动，第 3 步已经推送；除了第 3 步，不要改动、提交或删除那里的东西。` : `前一个会话的工作树（认领时列出）里可能有它没提交的改动，但那个文件夹只在它所在的电脑上有用：在同一台电脑上可以去看，但不要改动、提交或删除那里的东西；在另一台电脑上就看工作分支和交接说明。`}拿不准就问我。
@@ -247,7 +247,7 @@ ${held ? `${n + 2}. 原会话要到下一次运行 alm 才知道任务被接手�
 
 ${held ? `${holder} が引き受けていて、応答なしではありません：元のセッションはまだ作業中かもしれません。この引き継ぎは私が「肩代」で頼んだものなので、--take を使ってかまいません。` : `${holder} が引き受けていますが、${take.lostAfter} 分を超えてハートビートがなく、作業中の期間もありません：応答なしです。`}
 
-1. ほかのことより先に、AGENTS.md のとおりに${held ? "、--take を付けて" : ""}引き受けてください。それが引き継ぎになります（alm claim ${id}${flag} --as <あなたのセッション名> --branch <あなたのブランチ> ...）。その引き受けを共有してください。
+1. ほかのことより先に、AGENTS.md のとおりに${held ? "、--take を付けて" : ""}引き受けてください。それが引き継ぎになります（alm claim ${id}${flag} --as <あなたのセッション名> --branch <あなたのブランチ> ...）。その引き受けを共有してください。引き受けのプッシュが成功してから作業を始めてください。タスクバッグにリモートがない、Git に無視されている、または Git を使っていないときは、プッシュはいりません。何度か試してもプッシュできないときは、始めずに私に知らせてください。
 2. 読む：alm show ${id}（説明と最新の引き継ぎ）。
 ${save ? saveStep(3, id, holder, w!, save, language) : ""}${n}. 元の作業ブランチ${w ? ` ${w}` : "（引き受けたときに表示されます）"}で続けてください：現在のプロジェクト直下の .worktrees/ 配下に自分専用のワークツリーを作ります（git worktree add .worktrees/<短い名前> ${w ?? "<作業ブランチ>"}、-b なし）。
 ${n + 1}. プッシュされたものだけが引き継げます：作業ブランチのコミットと引き継ぎメモから続けてください。${save ? `前のセッションのワークツリーにあったまだプッシュされていない変更は、手順 3 でプッシュ済みです。手順 3 のほかは、そこにあるものを変更・コミット・削除しないでください。` : `前のセッションのワークツリー（引き受けたときに表示されます）にはコミットされていない変更があるかもしれませんが、そのフォルダーが役に立つのは同じコンピューターの上だけです。同じコンピューターでは見てもかまいませんが、そこにあるものを変更・コミット・削除しないでください。別のコンピューターでは作業ブランチと引き継ぎメモを見てください。`}迷ったら私に聞いてください。
@@ -257,7 +257,7 @@ ${held ? `${n + 2}. 元のセッションは次に alm を実行するまで引�
 
 ${held ? `${holder} holds it and is not lost: its session may still be at work. I asked for this takeover in Allomos, so you may use --take.` : `${holder} holds it, but has sent no heartbeat for over ${take.lostAfter} minutes and has no busy window running: it is lost.`}
 
-1. Claim it before anything else, as AGENTS.md says${held ? ", with --take" : ""}; that is the takeover (alm claim ${id}${flag} --as <your session name> --branch <your branch> ...), and share the claim.
+1. Claim it before anything else, as AGENTS.md says${held ? ", with --take" : ""}; that is the takeover (alm claim ${id}${flag} --as <your session name> --branch <your branch> ...), and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: tell me.
 2. Read it: alm show ${id} (its description and latest handoff note).
 ${save ? saveStep(3, id, holder, w!, save, language) : ""}${n}. Go on on its working branch${w ? `, ${w}` : " (the claim prints it)"}: open a worktree of your own for it under the current project's .worktrees/ directory (git worktree add .worktrees/<short-name> ${w ?? "<working branch>"}, without -b).
 ${n + 1}. Only what was pushed counts: go on from the commits on the working branch and the handoff note. ${save ? `Step 3 pushed what the former session's worktree had not; apart from step 3, do not change, commit or delete anything there.` : `The former session's worktree (the claim prints where) may hold changes it never committed, but that folder is of use only on its own computer: on the same computer, look at them if you need to, but do not change, commit or delete anything there; on another computer, go by the working branch and the handoff note.`} If unsure, ask me.

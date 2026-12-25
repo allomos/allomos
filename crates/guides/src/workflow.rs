@@ -25,7 +25,14 @@ pub(crate) const WORKFLOW: &str = "# How to work the tasks
    session name> --branch <the branch you are on>` (as your version control tool shows it; in
    Git: `git branch --show-current`; alm reads no version control), and save and share the claim
    right away with your version control tool (it prints the Git commands as the example): until
-   your claim is shared, other sessions do not see it and may take the task too. A task someone else holds is not yours to change.
+   your claim is shared, other sessions do not see it and may take the task too.
+   **Start the work only once the push has succeeded** (Task-A03-raft452, approver 2026-12-25), so
+   two computers do not do one task twice. Look at the taskbag itself: with no remote, commit and
+   start; not in version control, or ignored by it, start once claimed (such a taskbag is safe on
+   one computer only). When the push cannot get through after a few tries, do not start: tell the
+   person, or, in a session automatic monitoring opened, park the task with `alm wait` and end. The
+   person may say to start without it. A push that fails later does not stop the work: push again
+   when you can. A task someone else holds is not yours to change.
    **Taskbag in the code's repository** (Task-A01-axe456, approver 2026-12-14). Then each
    worktree has a copy of the taskbag on its working branch, which the Allomos app and other
    sessions do not read. Run `alm` in your worktree as usual: it works on the main checkout's

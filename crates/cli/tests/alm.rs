@@ -1378,6 +1378,18 @@ fn printed_git_commands_share_only_that_change() {
         v["git_instruction"],
         "Save this change in your version control tool and share it now, before you start the work. Until it is shared, other sessions do not see your claim and may take this task too. Changed files:"
     );
+    // When the work may start, for a taskbag that can be pushed and one that cannot
+    // (Task-A03-raft452); only the claim says it.
+    let start = v["start_after_push"].as_str().unwrap();
+    for words in [
+        "only once the push has succeeded",
+        "`git remote` prints nothing",
+        "git check-ignore",
+        "alm wait",
+    ] {
+        assert!(start.contains(words), "{words}: {start}");
+    }
+    assert!(other.get("start_after_push").is_none(), "{other}");
     let commands: Vec<&str> = v["git_commands"]
         .as_array()
         .unwrap()
@@ -3012,7 +3024,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v54)"), "{brief}");
+    assert!(brief.starts_with("## Tasks: Allomos (v55)"), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
@@ -3029,7 +3041,7 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v54)", "## Tasks: Allomos (v22)")
+            brief.replace("## Tasks: Allomos (v55)", "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();

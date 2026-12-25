@@ -161,7 +161,9 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// guide, and what `alm` prints as a rule counts as one; no rule changed (Task-A01-room883).
 /// 54: claim a task before anything else, reading it included; a task that turns out not to be
 /// one for the session is released (approver 2026-12-25, Task-A03-axe811).
-pub const SECTION_VERSION: u32 = 54;
+/// 55: work starts only once the push of the claim has succeeded, so two computers do not do one
+/// task twice; a taskbag that cannot be pushed needs none (approver 2026-12-25, Task-A03-raft452).
+pub const SECTION_VERSION: u32 = 55;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

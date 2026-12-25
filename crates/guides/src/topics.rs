@@ -197,7 +197,8 @@ other changes as they are: run the commands as printed, never `git add -A`, `git
 agent is Codex for certain (the task was claimed with `--session-agent codex`), the commands
 come without `git -C <folder>`, under \"For Git, in <folder> …\": run each on its own, with
 that folder as its working folder. `alm claim`
-asks you to share at once, before you start the work. Changes the person made in the Allomos app
+asks you to share at once, and says when the work may start: once the push has succeeded, or, for a
+taskbag that cannot be pushed, at once (`--json`: `start_after_push`). Changes the person made in the Allomos app
 and not shared yet come with their own files and commands, to save as the person's. `alm init`
 prints none: save the new taskbag yourself.
 
