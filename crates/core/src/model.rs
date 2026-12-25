@@ -639,6 +639,41 @@ impl AgentSession {
             && self.app_session_id.is_none()
             && !self.monitored
     }
+
+    /// Whether `other` is surely another session than this one (Task-A01-spring333): they share no
+    /// ID, and both recorded an ID of the same kind (the agent's own, or the desktop app's
+    /// `local_…` one). An app ID may have been passed as `--session-id`, and Claude's two IDs may
+    /// be the same but for the `local_`, so any match counts as the same session. With nothing to
+    /// compare, no: it cannot be told.
+    pub fn is_another(&self, other: &AgentSession) -> bool {
+        let (own_agent, own_app) = self.ids();
+        let (agent, app) = other.ids();
+        let same = own_agent
+            .iter()
+            .chain(&own_app)
+            .any(|i| agent.contains(i) || app.contains(i));
+        let comparable = (!own_agent.is_empty() && !agent.is_empty())
+            || (!own_app.is_empty() && !app.is_empty());
+        comparable && !same
+    }
+
+    /// Its agent IDs and its desktop app IDs, the latter without their `local_`.
+    fn ids(&self) -> (Vec<&str>, Vec<&str>) {
+        let (mut agent, mut app) = (Vec::new(), Vec::new());
+        if let Some(id) = self.id.as_deref().map(str::trim).filter(|i| !i.is_empty()) {
+            match id.strip_prefix("local_") {
+                Some(bare) => app.push(bare),
+                None => agent.push(id),
+            }
+        }
+        if let Some(id) = self.app_session_id.as_deref().map(str::trim) {
+            let bare = id.strip_prefix("local_").unwrap_or(id);
+            if !bare.is_empty() {
+                app.push(bare);
+            }
+        }
+        (agent, app)
+    }
 }
 
 /// A whole taskbag after loading: the project, its areas, iterations and tasks.
@@ -649,4 +684,52 @@ pub struct Taskbag {
     /// Sorted by order, then ID.
     pub iterations: Vec<Iteration>,
     pub tasks: Vec<Task>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AgentSession;
+
+    fn session(id: Option<&str>, app: Option<&str>) -> AgentSession {
+        AgentSession {
+            id: id.map(String::from),
+            app_session_id: app.map(String::from),
+            ..Default::default()
+        }
+    }
+
+    /// Task-A01-spring333: another session only when both recorded an ID of one kind and none match.
+    #[test]
+    fn another_session_is_told_by_its_ids() {
+        let cases = [
+            ((Some("a"), None), (Some("b"), None), true),
+            ((Some("a"), None), (Some("a"), None), false),
+            // Nothing recorded on one side: it cannot be told.
+            ((Some("a"), None), (None, None), false),
+            ((None, None), (Some("a"), None), false),
+            ((Some(" "), None), (Some("a"), None), false),
+            // The app's ID passed as the session's, with or without its prefix.
+            ((Some("local_a"), None), (Some("a"), Some("local_a")), false),
+            ((Some("local_a"), None), (Some("a"), None), false),
+            ((Some("local_a"), None), (Some("local_b"), None), true),
+            // One app session whose agent ID changed is the same session.
+            (
+                (Some("a"), Some("local_x")),
+                (Some("b"), Some("local_x")),
+                false,
+            ),
+            (
+                (Some("a"), Some("local_x")),
+                (Some("b"), Some("local_y")),
+                true,
+            ),
+            // An app ID against an agent ID: different kinds, so it cannot be told.
+            ((None, Some("local_x")), (Some("b"), None), false),
+        ];
+        for ((id, app), (id2, app2), want) in cases {
+            let (one, two) = (session(id, app), session(id2, app2));
+            assert_eq!(one.is_another(&two), want, "{one:?} {two:?}");
+            assert_eq!(two.is_another(&one), want, "{two:?} {one:?}");
+        }
+    }
 }

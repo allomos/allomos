@@ -11563,3 +11563,61 @@ fn claim_tells_the_holder_the_rules() {
     assert!(at("Rules while you hold this task") < at("Before you plan this task"));
     assert!(text.contains("at least every 7 min"), "{text}");
 }
+
+/// Task-A01-spring333: a claim under the holder's own name by a session with another session ID is
+/// refused and changes nothing, whichever of the two automatic monitoring started; the same
+/// session, a session without an ID, `--take` and a lost task are as before.
+#[test]
+fn a_session_with_the_holders_name_does_not_replace_it() {
+    let t0 = "2026-12-25T10:00:00Z";
+    let claim = |repo: &Path, now: &str, extra: &[&str]| {
+        let mut args = vec!["--as", "same", "claim", "A01-01", "--branch", "main"];
+        args.extend_from_slice(extra);
+        fj_at(repo, now, &args)
+    };
+    for (first, second) in [
+        (
+            &["--session-id", "one"][..],
+            &["--session-id", "two", "--monitored"][..],
+        ),
+        (
+            &["--session-id", "one", "--monitored"][..],
+            &["--session-id", "two"][..],
+        ),
+    ] {
+        let repo = filled();
+        ok(&repo, &["ready", "A01-01"]);
+        ok(&repo, &["ready", "A01-02"]);
+        assert_eq!(claim(&repo, t0, first).0, 0);
+        let before = task_file(&repo, "A01-01");
+        let (code, v) = claim(&repo, "2026-12-25T10:05:00Z", second);
+        assert_eq!(code, 1, "{v}");
+        assert_eq!(v["error"]["code"], "task_held_same_name", "{v}");
+        assert_eq!(v["next_ready"]["id"], "A01-02", "{v}");
+        assert_eq!(task_file(&repo, "A01-01"), before);
+        // The same session again, and one that says no ID.
+        assert_eq!(claim(&repo, "2026-12-25T10:06:00Z", first).0, 0);
+        assert_eq!(claim(&repo, "2026-12-25T10:07:00Z", &[]).0, 0);
+    }
+
+    // `--take` takes it over and says so.
+    let repo = filled();
+    ok(&repo, &["ready", "A01-01"]);
+    claim(&repo, t0, &["--session-id", "one", "--monitored"]);
+    let (code, v) = claim(&repo, t0, &["--session-id", "two", "--monitored", "--take"]);
+    assert_eq!(
+        (code, &v["warnings"][0]["code"]),
+        (0, &json!("took_over")),
+        "{v}"
+    );
+    assert_eq!(v["took_over"]["from"], "same", "{v}");
+    assert_eq!(task_file(&repo, "A01-01")["session"]["id"], "two");
+    // Lost: taken over without it.
+    let (code, v) = claim(&repo, "2026-12-25T12:00:00Z", &["--session-id", "three"]);
+    assert_eq!(
+        (code, &v["warnings"][0]["code"]),
+        (0, &json!("took_over_lost")),
+        "{v}"
+    );
+    assert_eq!(task_file(&repo, "A01-01")["session"]["id"], "three");
+}

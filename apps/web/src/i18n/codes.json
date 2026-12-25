@@ -419,6 +419,10 @@
     "id",
     "holder"
   ],
+  "task_held_same_name": [
+    "id",
+    "holder"
+  ],
   "task_not_found": [
     "id"
   ],

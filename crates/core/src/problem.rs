@@ -257,6 +257,9 @@ problems! {
     /// `alm session` was given nothing to record (Task-A03-ham538).
     SessionMissing => "session_missing", "Say what to record: --session-agent, --session-id, --session-kind or --app-session-id.";
     TaskHeld { id, holder } => "task_held", "Task {id} is held by {holder}.";
+    /// `alm claim` under the holder's name by a session with another session ID
+    /// (Task-A01-spring333): two sessions chose the same name.
+    TaskHeldSameName { id, holder } => "task_held_same_name", "Task {id} is held by another session that is also named {holder}: its session ID is not yours. Do not work on it. Choose another name (--as) and take another task. Only when a person asks you to take this one over, or to go on with it after your session ID changed, claim it with --take.";
     /// `alm beat` on a task nobody holds or that is not in progress (Task-A01-nurse164).
     NotHeld { id, state } => "not_held", "Task {id} is {state} and held by no working session, so it gets no heartbeat. Only the session holding an in-progress task beats (`alm claim` it first).";
     /// `alm heartbeat-settings` with a length that is not whole minutes (Task-A01-zero387).

@@ -236,10 +236,12 @@ Work a task:
   (`alm next` lists those): claiming a lost task takes it over, keeps its working branch (unless
   `--working`), and the claim's event records the former holder (`--json`: `took_over`).
   `--take` takes over a task that is not lost, only when its holder has stopped or a person asks
-  for the takeover (from the Allomos app, say); on your own, take over only lost tasks. While card files are kept
+  for the takeover (from the Allomos app, say); on your own, take over only lost tasks. Claiming under
+  the holder's own name with another session ID is refused too (`task_held_same_name`): two sessions
+  chose one name; without an ID on both sides alm cannot tell them apart. While card files are kept
   outside the taskbag it refuses (`claim_cards_outside`): move them in first (`alm guide
   move-cards`). The `--session-…` options record your session, so the Allomos app can reopen it
-  from the task (stored as given, never checked).
+  from the task (stored as given; only compared with the holder's, as above).
 - `alm session <id> [--session-agent <agent>] [--session-id <id>] [--session-kind <kind>]
   [--app-session-id <id>]`: fill in or correct the session a task records, afterwards: each option
   given replaces that part, the others stay. Any state, by the holder or after done

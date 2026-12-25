@@ -86,6 +86,7 @@ A **contract** for code that changes `alm` (`allomos` and `alm` are the same pro
 - **Holders, takeovers and conflicts** ([0022](../decisions/0022-task-heartbeat-and-takeover.md)):
   - `label`, `wait`, `done` and `release` refuse (`task_held`) when someone else holds the task; done and dropped tasks count as unheld (the kept holder is history).
   - Lost tasks may be claimed without `--take` (`took_over_lost`); active held tasks require `--take`.
+  - `claim` under the holder's own name with a different session ID is refused as well (`task_held_same_name`, task `A01-spring333`, approver 2026-12-25); with no ID recorded on either side it is allowed, and `--take` or a lost task takes over as above. The other commands go by the name alone.
   - With `--as`, every command prints `notice [taken_over]` first (also on refusal) and refuses changes to tasks taken over from that session (including claiming back) until done, dropped, released or held by that session again.
   - Prepare a handoff writes nothing; legacy `handover_request` emits no notice and is cleared only on `release`, `claim`, `done` and `drop`.
   - A `task.json` with Git conflict markers reports `merge_conflict` (not broken JSON) and is omitted from loaded tasks; concurrent claims print `notice [claim_lost]` / `notice [claim_race]` first plus `next_ready` (`task_held` on `claim` prints the same `next_ready`). `alm` resolves no conflict.
