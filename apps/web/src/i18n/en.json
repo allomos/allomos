@@ -518,7 +518,7 @@
   "risk_settings.h3": "It changes a data format: the file format of tasks, events or the taskbag, or a migration.",
   "risk_settings.h4": "It removes something: a feature, a command, data or files.",
   "risk_settings.h5": "It touches permissions or security: credentials, pairing, sign-in, signing, who may do what.",
-  "risk_settings.h6": "It changes the shared rules: AGENTS.md or alm guide.",
+  "risk_settings.h6": "It changes the shared rules: alm guide.",
   "risk_settings.h7": "It makes alm do one more check of its own.",
   "risk_settings.own": "This project’s rules",
   "risk_settings.own_note": "Sentences for the agent to read, one rule each. Allomos does not match them against anything; the agent reads them when it records a task’s risk.",

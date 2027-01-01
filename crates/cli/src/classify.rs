@@ -52,7 +52,8 @@ pub(crate) fn classify(cli: &Cli, cwd: &Path, id: &str, given: &Given) -> Result
     } else {
         out.push_str(&lines(&task.id, &c, &approvals));
     }
-    // alm tells; the agent checks (AGENTS.md): what is recorded and missing, never a verdict.
+    // alm tells; the agent checks (the Approvals rule: `alm guide workflow`): what is recorded and
+    // missing, never a verdict.
     if !c.is_empty() {
         let mut missing = Vec::new();
         if c.change_type.is_none() {
@@ -70,7 +71,7 @@ pub(crate) fn classify(cli: &Cli, cwd: &Path, id: &str, given: &Given) -> Result
     }
     if !c.touches.is_empty() && c.change_type.as_deref() != Some(classify::EMERGENCY) {
         out.push_str(
-            "Fact: it touches production or other people's data, an outside effect: it needs the approver's exact approval first (AGENTS.md, Approvals); record it with `alm approve`.\n",
+            "Fact: it touches production or other people's data, an outside effect: it needs the approver's exact approval first (the Approvals rule: `alm guide workflow`); record it with `alm approve`.\n",
         );
     }
     // Decision 0027 § 3 (Task-A01-steam844): without options, the rules to judge by, the fixed

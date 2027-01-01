@@ -57,10 +57,11 @@ pub(crate) fn effect(cli: &Cli, cwd: &Path, args: &Args) -> Result<Done, Problem
     };
     out.push_str(&format!("Outside effect {} {what}:\n", ef.id));
     out.push_str(&effect_lines(ef, "  "));
-    // alm tells; the agent checks (AGENTS.md): what the approval is, not whether it suffices.
+    // alm tells; the agent checks (the Approvals rule: `alm guide workflow`): what the approval
+    // is, not whether it suffices.
     match (&ef.approval, &e.approval) {
         (None, _) => out.push_str(
-            "Fact: it names no approval. An outside effect needs the approver's exact approval (AGENTS.md, Approvals): once they gave it, record it with `alm approve` and name it with `--approval <approval ID>` on this command.\n",
+            "Fact: it names no approval. An outside effect needs the approver's exact approval (the Approvals rule: `alm guide workflow`): once they gave it, record it with `alm approve` and name it with `--approval <approval ID>` on this command.\n",
         ),
         (Some(_), Some(r)) => {
             if r.status != Status::Applies {

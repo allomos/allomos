@@ -518,7 +518,7 @@
   "risk_settings.h3": "データ形式を変える：タスク、イベント、タスクバッグのファイル形式、または移行。",
   "risk_settings.h4": "何かを削除する：機能、コマンド、データ、ファイル。",
   "risk_settings.h5": "権限とセキュリティに関わる：認証情報、ペアリング、サインイン、署名、誰が何をできるか。",
-  "risk_settings.h6": "共有ルールを変える：AGENTS.md または alm guide。",
+  "risk_settings.h6": "共有ルールを変える：alm guide。",
   "risk_settings.h7": "alm 自身が行うチェックを一つ増やす。",
   "risk_settings.own": "このプロジェクトが追加したルール",
   "risk_settings.own_note": "エージェントに読ませる文で、一文が一つのルールです。Allomos はこれを何かと照合しません。エージェントがタスクのリスクを記録するときに読みます。",

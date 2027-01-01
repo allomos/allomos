@@ -48,7 +48,7 @@ pub(crate) fn facts(task: &str, ex: &Exception) -> String {
             ex.id
         ),
         Some(who) if who.contains('@') => format!(
-            "Fact: \"accepted by\" looks like an email address; the history keeps it for good. Personal details stay out of the taskbag (AGENTS.md): name a pseudonym ID or a role instead: alm exception {task} --of {} --accepted-by \"<pseudonym ID or role>\"\n",
+            "Fact: \"accepted by\" looks like an email address; the history keeps it for good. Personal details stay out of the taskbag (the rule: `alm guide workflow`): name a pseudonym ID or a role instead: alm exception {task} --of {} --accepted-by \"<pseudonym ID or role>\"\n",
             ex.id
         ),
         Some(_) => String::new(),

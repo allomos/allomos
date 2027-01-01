@@ -124,7 +124,7 @@ pub fn guide(topic: Option<&str>) -> Option<String> {
                 crate::codex_rules::VERSION,
                 crate::codex_rules::text()
             ),
-            // The risk rules, the same text as in the AGENTS.md section (Task-A00-nectar077).
+            // The risk rules an agent judges by before `alm classify` (Task-A00-nectar077).
             "workflow" => format!(
                 "{x}{RISK_RULES_HEAD}{}{RISK_RULES_TAIL}",
                 allomos_core::classify::RISK_RULES

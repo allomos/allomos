@@ -640,10 +640,13 @@ fn goal_is_written_in_every_language_with_its_phases_and_condition() {
             "`alm show <id>`",
             "3%",
             "2026-10-16",
-            "AGENTS.md",
+            "`alm guide workflow`",
         ] {
             assert!(text.contains(words), "{language}: {words}");
         }
+        // The rules are named by their rule and the command that prints it, never by a file name
+        // (Task-A03-brave527, approver 2027-01-02).
+        assert!(!text.contains("AGENTS.md"), "{language}: {text}");
         // The condition is given word for word in English, so a checker reads the same text.
         assert!(flat(text).contains(condition), "{language}");
         assert_eq!(localized("goal", language), Some(text));
@@ -1087,5 +1090,61 @@ fn the_guides_carry_what_left_the_section() {
         ] {
             assert!(agent.contains(words), "{language}: {words}");
         }
+    }
+}
+
+/// Task-A03-brave527 (approver 2027-01-02): a guide names a rule by the rule and the command that
+/// prints it, never by the file it used to live in — the rules travel in the instruction file
+/// `alm claim` writes, so naming AGENTS.md sends the agent to a file that holds none. What it
+/// points at does print the rule.
+#[test]
+fn a_guide_names_a_rule_by_its_rule_and_command_not_by_a_file() {
+    let flat = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+
+    // `alm brief` is the rules an agent follows, not a section of a file.
+    let commands = flat(&guide(Some("commands")).unwrap());
+    assert!(
+        commands.contains(
+            "alm brief`: the rules an agent follows while working a task — the same text `alm claim` writes into the instruction file it prints"
+        ),
+        "{commands}"
+    );
+    // `--rules` is kept and recorded, and said not to identify the rules any more.
+    assert!(
+        commands
+            .contains("kept only as a record: alm no longer reads it to tell which rules apply"),
+        "{commands}"
+    );
+
+    // The commands the texts point at do print those rules.
+    let workflow = flat(&guide(Some("workflow")).unwrap());
+    assert!(
+        workflow.contains(
+            "Approving or readying a task authorizes only its local work; any outside effect requires exact approval from the approver recorded in the task's description"
+        ),
+        "{workflow}"
+    );
+    assert!(
+        workflow.contains("never write credentials or personal details"),
+        "{workflow}"
+    );
+    assert!(
+        workflow.contains("a person's or an account's email address"),
+        "{workflow}"
+    );
+
+    // The release guide: the project's rules win, without a file named for them.
+    let release = flat(&github_release("en").unwrap());
+    assert!(
+        release.contains("Where the project's rules say something else, they win"),
+        "{release}"
+    );
+    assert!(!release.contains("AGENTS.md"), "{release}");
+
+    // The goal prompt in every language: the rules, not a file.
+    for language in RUN_MODES_LANGUAGES {
+        let text = flat(goal(language).unwrap());
+        assert!(text.contains("`alm guide workflow`"), "{language}: {text}");
+        assert!(!text.contains("AGENTS.md"), "{language}: {text}");
     }
 }

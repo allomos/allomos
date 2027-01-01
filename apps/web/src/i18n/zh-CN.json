@@ -518,7 +518,7 @@
   "risk_settings.h3": "改数据格式：任务、事件、任务包的文件格式，或迁移。",
   "risk_settings.h4": "删掉东西：功能、命令、数据或文件。",
   "risk_settings.h5": "涉及权限和安全：凭据、配对、登录、签名、谁能做什么。",
-  "risk_settings.h6": "改共享规则：AGENTS.md 或 alm guide。",
+  "risk_settings.h6": "改共享规则：alm guide。",
   "risk_settings.h7": "让 alm 自己多做一项检查。",
   "risk_settings.own": "这个项目加的规则",
   "risk_settings.own_note": "写给智能体看的话，一句一条。Allomos 不拿它去比对什么；智能体记下任务的风险时会读到。",

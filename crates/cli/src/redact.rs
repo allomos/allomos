@@ -43,7 +43,7 @@ pub(crate) fn redact(cli: &Cli, cwd: &Path, id: &str, request: &Request) -> Resu
                     "Fact: nobody is named as approving this removal. The record keeps who approved it when given: --approved-by \"<their pseudonym ID or role>\".\n",
                 ),
                 Some(who) if who.contains('@') => out.push_str(
-                    "Fact: \"approved by\" looks like an email address; the history keeps it for good. Personal details stay out of the taskbag (AGENTS.md): name a pseudonym ID or a role instead.\n",
+                    "Fact: \"approved by\" looks like an email address; the history keeps it for good. Personal details stay out of the taskbag (the rule: `alm guide workflow`): name a pseudonym ID or a role instead.\n",
                 ),
                 Some(_) => {}
             }

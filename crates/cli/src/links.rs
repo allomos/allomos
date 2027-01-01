@@ -40,7 +40,8 @@ pub(crate) fn link(
     out.push_str(&format!("{} {} {what}.\n", l.link.kind, l.link.reference));
     out.push_str(&lines(&l.links));
     if !remove {
-        // alm tells; the agent checks (AGENTS.md): it does not look the reference up.
+        // alm tells; the agent checks (the rules: `alm guide workflow`): it does not look the
+        // reference up.
         out.push_str(
             "Fact: alm runs no version control tool and checks only how it is written; check that it exists as given.\n",
         );

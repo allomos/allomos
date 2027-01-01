@@ -27,7 +27,7 @@ Any other word: ask the approver what it means before you tag.
 
 This text names no repository, address or file: every fact of the project comes from the
 taskbag's `project-notes.md`, its `## Releases` section (step 0). Where the project's rules
-(AGENTS.md) say something else, they win.
+say something else, they win.
 
 ## 0. Read the project's release facts
 

@@ -11807,3 +11807,136 @@ fn a_session_with_the_holders_name_does_not_replace_it() {
     );
     assert_eq!(task_file(&repo, "A01-01")["session"]["id"], "three");
 }
+
+/// A rule alm refers to is named by the rule and the command that prints it, never by a file name
+/// (Task-A03-brave527, approver 2027-01-02): the rules travel in the instruction file `alm claim`
+/// writes, and `alm guide` prints them, so naming AGENTS.md sends the agent to a file that holds
+/// none. `--rules` stays, taken and recorded, and is said to be a record alm no longer reads.
+#[test]
+fn a_rule_is_named_by_its_rule_and_command_never_by_a_file_name() {
+    let repo = filled();
+    let stdout = |args: &[&str]| {
+        let out = alm(&repo, args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+
+    // An outside effect with no approval named: the Approvals rule.
+    let text = stdout(&[
+        "--as",
+        "a",
+        "effect",
+        "A01-01",
+        "--target",
+        "staging",
+        "--action",
+        "apply 0003.sql",
+        "--rollback",
+        "apply 0003-down.sql",
+    ]);
+    assert!(
+        text.contains("the Approvals rule: `alm guide workflow`"),
+        "{text}"
+    );
+    assert!(!text.contains("AGENTS.md"), "{text}");
+
+    // The same for the risk a task records, and for the risk rules themselves.
+    let text = stdout(&["--as", "a", "classify", "A01-01", "--touches", "production"]);
+    assert!(
+        text.contains("the Approvals rule: `alm guide workflow`"),
+        "{text}"
+    );
+    assert!(!text.contains("AGENTS.md"), "{text}");
+    let text = stdout(&["classify", "A01-01"]);
+    // The shared rules are named by `alm guide` alone, in whatever language the project uses.
+    let h6 = text.lines().find(|line| line.contains("H6")).unwrap();
+    assert!(h6.contains("`alm guide`"), "{h6}");
+    assert!(!text.contains("AGENTS.md"), "{text}");
+
+    // A personal detail written into the history: the rule that keeps it out.
+    let text = stdout(&[
+        "--as",
+        "a",
+        "exception",
+        "A01-01",
+        "--why",
+        "waived",
+        "--accepted-by",
+        "x@example.com",
+    ]);
+    assert!(
+        text.contains("Personal details stay out of the taskbag (the rule: `alm guide workflow`)"),
+        "{text}"
+    );
+    assert!(!text.contains("AGENTS.md"), "{text}");
+
+    ok(
+        &repo,
+        &["describe", "A01-01", "--text", "Ask <PHONE> about it."],
+    );
+    ok(
+        &repo,
+        &["describe", "A01-01", "--text", "Ask the approver about it."],
+    );
+    let text = stdout(&[
+        "--as",
+        "a",
+        "redact",
+        "A01-01",
+        "--field",
+        "description",
+        "--reason",
+        "a phone number written by mistake",
+        "--approved-by",
+        "x@example.com",
+    ]);
+    assert!(
+        text.contains("Personal details stay out of the taskbag (the rule: `alm guide workflow`)"),
+        "{text}"
+    );
+    assert!(!text.contains("AGENTS.md"), "{text}");
+
+    // `--rules`: still taken and recorded, and said to be only a record.
+    let help = stdout(&["--help"]);
+    assert!(
+        help.contains("A legacy record: alm no longer reads it to tell which"),
+        "{help}"
+    );
+    let mut c = alm_command();
+    c.current_dir(&repo)
+        .env_remove("CLAUDECODE")
+        .env_remove("CLAUDE_CODE_ENTRYPOINT")
+        .env_remove("CLAUDE_CODE_SESSION_ID")
+        .env_remove("CODEX_THREAD_ID")
+        .env_remove("ALLOMOS_MODEL")
+        .env_remove("ALLOMOS_EFFORT")
+        .env_remove("ALLOMOS_PERMISSION_MODE")
+        .env_remove("ALLOMOS_RULES")
+        .env("CODEX_THREAD_ID", "t-rules")
+        .env(
+            "ALLOMOS_SETTINGS_DIR",
+            repo.join("settings-of-this-computer"),
+        )
+        .args([
+            "--json",
+            "--as",
+            "a",
+            "--rules",
+            "0123456789abcdef0123456789abcdef01234567",
+            "label",
+            "A01-02",
+            "w",
+        ]);
+    let out = c.output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let e = newest_event(&repo);
+    assert_eq!(
+        e["actor"]["rules"], "0123456789abcdef0123456789abcdef01234567",
+        "the record is kept as given: {e}"
+    );
+    assert_eq!(task_file(&repo, "A01-02")["labels"], json!(["w"]));
+}

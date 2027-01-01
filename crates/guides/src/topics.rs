@@ -175,7 +175,8 @@ for a change: run the same command again with the same number, after a crash for
 alm returns the first result instead of doing it twice; the same number with a different command
 is refused). An agent also passes `--model <its exact model ID>`, `--effort <its effort>`,
 `--permission-mode <its permission mode, e.g. auto>` and `--rules <the commit hash of the
-AGENTS.md it works under; in Git: git log -1 --format=%H -- AGENTS.md>` (or ALLOMOS_MODEL,
+project's AGENTS.md it works under, kept only as a record: alm no longer reads it to tell which
+rules apply; in Git: git log -1 --format=%H -- AGENTS.md>` (or ALLOMOS_MODEL,
 ALLOMOS_EFFORT, ALLOMOS_PERMISSION_MODE, ALLOMOS_RULES; once per session on this computer is
 enough, alm remembers them; Claude Code gives its effort by itself): each event records them,
 \"unknown\" for what was not given, with alm's version. When it applies `--for <pseudonym>` (the
@@ -339,7 +340,7 @@ Work a task:
   SQL run on a real target) before you make it; it prints its ID (`ef-…`). After it:
   `alm effect <id> --of <effect ID> --result \"<what happened>\"`. Recorded afterwards: all at
   once. alm says when it names no approval, or one that no longer applies; it refuses nothing for
-  that: the approver's exact approval is still needed (AGENTS.md, Approvals). `alm effects <id>`
+  that: the approver's exact approval is still needed (the Approvals rule: `alm guide workflow`). `alm effects <id>`
   lists a task's effects; `alm effects`, every one in the project; `alm show` lists them too.
 - `alm exception <id> --kind check_not_run|without_human_check|other --why \"<why>\" [--check
   \"<the check not run>\"] [--accepted-by \"<pseudonym ID or role>\"]`: record a skipped control in
@@ -496,7 +497,8 @@ Ask the person:
   alone lists the reports.
 
 About Allomos:
-- `alm brief`: the section for AGENTS.md. `alm guide [terms|customize|tasks|commands|workflow]`:
+- `alm brief`: the rules an agent follows while working a task — the same text `alm claim` writes
+  into the instruction file it prints. `alm guide [terms|customize|tasks|commands|workflow]`:
   this guide.
 - `alm guide run-modes [--language <code>]`: the explanation of quiet and normal mode to show the
   person before an automatic or loop run, in the task language (or `--language`); written in en,

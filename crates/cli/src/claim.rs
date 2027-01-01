@@ -172,8 +172,8 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 allomos_guides::claimed_task_reminder(&language)
             );
             done.fields["before_planning"] = json!(reminder);
-            // First the rules for working a held task, which the section in AGENTS.md leaves to
-            // this command (Task-A01-room883).
+            // First the rules for working a held task, which the standing rules leave to this
+            // command (Task-A01-room883).
             let rules = allomos_guides::held_task_rules(
                 &language,
                 &allomos_guides::HeldTask {

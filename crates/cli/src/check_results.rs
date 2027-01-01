@@ -41,7 +41,8 @@ pub(crate) fn record(
     };
     out.push_str(&format!("{}: {} {what}.\n", c.check.name, c.check.result));
     out.push_str(&lines(&c.task.id, &c.results));
-    // alm tells; the agent checks (AGENTS.md): it runs no check and judges none.
+    // alm tells; the agent checks (the rules: `alm guide workflow`): it runs no check and judges
+    // none.
     out.push_str(
         "Fact: alm records what you report; it runs no check. Record each check you ran or did not run; the same name again replaces its result.\n",
     );

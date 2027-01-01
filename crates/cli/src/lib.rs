@@ -79,7 +79,8 @@ struct Cli {
     )]
     permission_mode: Option<String>,
     /// The commit hash of the AGENTS.md you work under (in Git: `git log -1 --format=%H --
-    /// AGENTS.md`), recorded in each event. Once per session on this computer is enough.
+    /// AGENTS.md`), recorded in each event. A legacy record: alm no longer reads it to tell which
+    /// rules apply. Once per session on this computer is enough.
     #[arg(long, global = true, env = "ALLOMOS_RULES", value_name = "COMMIT")]
     rules: Option<String>,
     /// The pseudonym ID of the person you work for, when it is not this computer's person

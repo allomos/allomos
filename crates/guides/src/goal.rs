@@ -26,8 +26,9 @@ Write tasks in the task language (`alm task-language`); IDs, commands and code s
 
 **Goal-run mode.** Submitting the goal approved the plan in advance (approver, 2026-10-16): in
 this run you add the areas and iterations and make your own tasks ready, without asking. Record
-that approval once, on the goal task (phase 2). Everything else in AGENTS.md still holds: anything
-with an outside effect (creating accounts or a remote repository, API keys, payment, deployment, sending
+that approval once, on the goal task (phase 2). Everything else in the rules still holds
+(`alm guide workflow`): anything with an outside effect (creating accounts or a remote repository,
+API keys, payment, deployment, sending
 anything) waits for the approver with `alm wait`, and you go on with other ready tasks. There is
 no spend cap: the quota is the limit (`alm handoff-rules`: near 3% left, write your handoff and
 stop; the same prompt continues later).
@@ -131,8 +132,8 @@ const GOAL_ZH_CN: &str = "# 目标运行：根据描述构建一个应用 (goal 
 任务用任务语言书写（`alm task-language`）；ID、命令和代码保持原样。
 
 **目标运行模式。** 提交目标就是事先批准了计划（批准人，2026-10-16）：在这次运行中，你自己添加
-领域和迭代，自己把任务设为就绪，不用询问。把这项批准在目标任务上记录一次（阶段 2）。AGENTS.md 里
-的其他规则照旧：任何对外有影响的事（创建账号或远程仓库、API 密钥、付款、部署、发送任何东西）
+领域和迭代，自己把任务设为就绪，不用询问。把这项批准在目标任务上记录一次（阶段 2）。规则里的
+其他内容照旧（`alm guide workflow`）：任何对外有影响的事（创建账号或远程仓库、API 密钥、付款、部署、发送任何东西）
 都用 `alm wait` 等批准人处理，你接着做其他就绪的任务。没有花费上限：额度就是限制
 （`alm handoff-rules`：剩余接近 3% 时，写好交接并停下；之后用同一段提示继续）。
 
@@ -221,7 +222,7 @@ const GOAL_JA: &str = "# ゴール実行：説明からアプリを作る (goal 
 
 **ゴール実行モード。** ゴールを出したことで、計画は前もって承認されています（承認者、2026-10-16）。
 この実行では、エリアとイテレーションを自分で加え、自分のタスクを聞かずに準備完了にします。その承認は
-ゴールのタスクに一度だけ記録します（段階 2）。AGENTS.md のほかのルールはそのままです。外部への影響が
+ゴールのタスクに一度だけ記録します（段階 2）。ルールのほかの内容はそのままです（`alm guide workflow`）。外部への影響が
 あること（アカウントやリモートリポジトリの作成、API キー、支払い、デプロイ、何かを送ること）は
 `alm wait` で承認者を待ち、ほかの準備完了のタスクを進めます。費用の上限はありません。上限は利用枠です
 （`alm handoff-rules`：残りが 3% 近くになったらハンドオフを書いて止まり、同じプロンプトであとで続けます）。
