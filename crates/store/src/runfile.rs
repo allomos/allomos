@@ -1,13 +1,18 @@
-//! The temporary task-execution instruction file (Task-A03-fennel849).
+//! The temporary task-execution instruction file (Task-A03-fennel849; JSON since
+//! Task-A03-linden253, approver 2027-01-02).
 //!
 //! When a task is claimed, `alm claim` writes an instruction file for it under the taskbag's
-//! `.tmp-briefs/` folder: the rules an agent working that task follows (what the Allomos section
-//! in `AGENTS.md` used to hold), plus who holds the task and which session claimed it. The file
-//! is never in version control (the taskbag's `.gitignore` keeps `.tmp-*` out). `alm done` and
-//! `alm drop` delete the task's own file and sweep the folder of files whose task is finished or
-//! whose registered holder is no longer the task's holder.
+//! `.tmp-briefs/` folder: a JSON document whose registration fields (its task id, title, rule
+//! version, holder, claiming session, branches and where the taskbag is) are structured, so a
+//! later feature can tell whose file this is and whether the holder still holds the task, and
+//! whose `instructions` string holds the rules an agent working that task follows (what the
+//! Allomos section in `AGENTS.md` used to hold), kept exactly as they are. The file is never in
+//! version control (the taskbag's `.gitignore` keeps `.tmp-*` out). `alm done` and `alm drop`
+//! delete the task's own file and sweep the folder of files whose task is finished or whose
+//! registered holder is no longer the task's holder.
 
 use super::*;
+use serde_json::{Map, Value, json};
 
 /// The folder under the taskbag that holds the instruction files. Its name starts with `.tmp-`,
 /// so the taskbag's `.gitignore` line keeps it out of version control.
@@ -18,17 +23,18 @@ const IGNORE_LINE: &str = ".tmp-*";
 
 /// The instruction file of the task `task_id`, in the taskbag at `root`.
 pub fn path(root: &Path, task_id: &str) -> PathBuf {
-    root.join(BRIEFS_DIR).join(format!("{task_id}.md"))
+    root.join(BRIEFS_DIR).join(format!("{task_id}.json"))
 }
 
 /// Writes the instruction file for a task that was just claimed, and returns its path and whether
 /// the taskbag's `.gitignore` was created or had [`IGNORE_LINE`] appended, so the caller can tell
 /// the agent to commit that change.
 ///
-/// The file holds the task's registration (its id, holder, claiming session and branches) and the
-/// rules for working it: what [`agent_section_for`] prints for the project, so the file always
-/// carries this Allomos's section. Writing the file also makes sure the taskbag's `.gitignore`
-/// keeps `.tmp-*` out of version control, so the file is never committed.
+/// The file is JSON: the task's registration (its id, title, rule version, holder, claiming
+/// session, branches and where the taskbag is) as structured fields, plus the rules for working
+/// it exactly as [`agent_section_for`] prints them, in the `instructions` string. Writing the
+/// file also makes sure the taskbag's `.gitignore` keeps `.tmp-*` out of version control, so the
+/// file is never committed.
 pub fn write(
     root: &Path,
     task: &Task,
@@ -39,54 +45,71 @@ pub fn write(
     fs::create_dir_all(&folder)?;
     let ignore_added = ensure_ignore(root)?;
     let project = versions::project_folder(root);
-    let mut text = registration(task, base, working);
-    // A separator ends the registration, so the rules below can never read as registration.
-    text.push_str("---\n\n");
-    text.push_str(&agent_section_for(&project, root));
+    let doc = registration(task, base, working, root, &project);
+    let text = serde_json::to_string_pretty(&doc)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
     let file = path(root, &task.id);
-    fs::write(&file, text)?;
+    fs::write(&file, format!("{text}\n"))?;
     Ok((file, ignore_added))
 }
 
-/// The registration header: which task and rule version it is for, who holds the task, which
-/// session claimed it, and its branches, so a sweep can tell whose file this is and whether the
-/// holder still holds the task.
-fn registration(task: &Task, base: Option<&str>, working: Option<&str>) -> String {
-    let mut text = format!(
-        "# Allomos task instructions: {}\n\n\
-An agent working this task follows the rules below, written by `alm claim` when the task was \
-claimed. The file is deleted when the task is done or dropped.\n\n\
-task: {}\n",
-        task.id, task.id
-    );
+/// The instruction file's document: the registration fields (which task and rule version it is
+/// for, who holds the task, which session claimed it, its branches, and where the taskbag is —
+/// one pointer line, never a copy of what the taskbag holds, so the repositories an agent needs
+/// are read from the taskbag's own `project-notes.md`, approver 2027-01-02, Task-A03-linden253)
+/// followed by the rules, kept exactly as [`agent_section_for`] prints them. A sweep reads only
+/// the `task` and `holder` fields.
+fn registration(
+    task: &Task,
+    base: Option<&str>,
+    working: Option<&str>,
+    root: &Path,
+    project: &Path,
+) -> Value {
+    let mut doc = Map::new();
+    doc.insert("task".to_string(), json!(task.id));
     let title = task.title.lines().collect::<Vec<_>>().join(" ");
     if !title.trim().is_empty() {
-        text.push_str(&format!("title: {title}\n"));
+        doc.insert("title".to_string(), json!(title));
     }
-    text.push_str(&format!("rules: v{}\n", versions::SECTION_VERSION));
+    doc.insert(
+        "rules".to_string(),
+        json!(format!("v{}", versions::SECTION_VERSION)),
+    );
     if let Some(holder) = task.holder.as_deref() {
-        text.push_str(&format!("holder: {holder}\n"));
+        doc.insert("holder".to_string(), json!(holder));
     }
     if let Some(session) = &task.session {
-        let mut who = session.agent.as_deref().unwrap_or("").to_string();
-        for part in [&session.id, &session.kind, &session.app_session_id] {
-            if let Some(p) = part.as_deref().filter(|p| !p.is_empty()) {
-                who.push(' ');
-                who.push_str(p);
+        let mut who = Map::new();
+        for (field, part) in [
+            ("agent", session.agent.as_deref()),
+            ("id", session.id.as_deref()),
+            ("kind", session.kind.as_deref()),
+            ("app_session_id", session.app_session_id.as_deref()),
+        ] {
+            if let Some(p) = part.filter(|p| !p.is_empty()) {
+                who.insert((*field).to_string(), json!(p));
             }
         }
-        if !who.trim().is_empty() {
-            text.push_str(&format!("session: {}\n", who.trim()));
+        if !who.is_empty() {
+            doc.insert("session".to_string(), Value::Object(who));
         }
     }
     if let Some(base) = base.filter(|b| !b.is_empty()) {
-        text.push_str(&format!("base: {base}\n"));
+        doc.insert("base".to_string(), json!(base));
     }
     if let Some(working) = working.filter(|w| !w.is_empty()) {
-        text.push_str(&format!("working: {working}\n"));
+        doc.insert("working".to_string(), json!(working));
     }
-    text.push('\n');
-    text
+    doc.insert(
+        "taskbag".to_string(),
+        json!(plain_path(root).display().to_string()),
+    );
+    doc.insert(
+        "instructions".to_string(),
+        json!(agent_section_for(project, root)),
+    );
+    Value::Object(doc)
 }
 
 /// Appends [`IGNORE_LINE`] to the taskbag's `.gitignore` when it is not there already, so the
@@ -133,7 +156,7 @@ pub fn finish(root: &Path, bag: &Taskbag, task_id: &str) -> io::Result<Vec<Strin
     for entry in fs::read_dir(&folder)? {
         let entry = entry?;
         let file = entry.path();
-        if file.extension().and_then(|e| e.to_str()) != Some("md") {
+        if file.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
         let text = match fs::read_to_string(&file) {
@@ -143,10 +166,10 @@ pub fn finish(root: &Path, bag: &Taskbag, task_id: &str) -> io::Result<Vec<Strin
         // Any file whose task is done or dropped goes; so does any file whose registered holder
         // no longer holds the task.
         let stale = match registered(&text) {
-            Some((id, holder)) => match ops::find_task(bag, id) {
+            Some((id, holder)) => match ops::find_task(bag, &id) {
                 Ok(task) => {
                     let finished = task.state == State::Done || task.state == State::Dropped;
-                    finished || task.holder.as_deref() != holder
+                    finished || task.holder.as_deref() != holder.as_deref()
                 }
                 // The task is gone from the taskbag: keep the file.
                 Err(_) => false,
@@ -168,22 +191,17 @@ pub fn finish(root: &Path, bag: &Taskbag, task_id: &str) -> io::Result<Vec<Strin
 }
 
 /// The task id and registered holder a file registers; the holder is `None` when the file
-/// registers none (its task was held by no one when it was written). Only the registration above
-/// the `---` separator counts, so the rules below can never read as registration.
-fn registered(text: &str) -> Option<(&str, Option<&str>)> {
-    let mut task = None;
-    let mut holder = None;
-    for line in text.lines() {
-        if line.trim() == "---" {
-            break;
-        }
-        if let Some(v) = line.strip_prefix("task:") {
-            task = Some(v.trim());
-        } else if let Some(v) = line.strip_prefix("holder:") {
-            holder = Some(v.trim());
-        }
-    }
-    Some((task?, holder))
+/// registers none (its task was held by no one when it was written). The file is JSON
+/// (Task-A03-linden253): only its `task` and `holder` fields count. A file that does not parse
+/// as JSON, or holds no `task` field, is `None`, and the sweep keeps it.
+fn registered(text: &str) -> Option<(String, Option<String>)> {
+    let doc: Value = serde_json::from_str(text).ok()?;
+    let task = doc.get("task")?.as_str()?.to_string();
+    let holder = doc
+        .get("holder")
+        .and_then(|h| h.as_str())
+        .map(str::to_string);
+    Some((task, holder))
 }
 
 #[cfg(test)]
@@ -248,23 +266,31 @@ mod tests {
         let (root, bag) = held_taskbag(&base, "claude/sess", Some("local_1"));
         let held = bag.tasks[0].clone();
         let (file, ignore_added) = write(&root, &held, Some("main"), Some("claude/work")).unwrap();
-        assert_eq!(file, root.join(BRIEFS_DIR).join("A01-1.md"));
+        assert_eq!(file, root.join(BRIEFS_DIR).join("A01-1.json"));
         assert!(!ignore_added, "the .gitignore already keeps the line");
         let text = fs::read_to_string(&file).unwrap();
-        assert!(
-            text.starts_with("# Allomos task instructions: A01-1\n"),
-            "{text}"
+        // Task-A03-linden253: the file is valid JSON, and its registration fields are readable.
+        let doc: Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+        assert_eq!(doc["task"], json!("A01-1"));
+        assert_eq!(doc["title"], json!("Task A01-1"));
+        assert_eq!(
+            doc["rules"],
+            json!(format!("v{}", versions::SECTION_VERSION))
         );
-        assert!(text.contains("task: A01-1\n"));
-        assert!(text.contains("title: Task A01-1\n"));
-        assert!(text.contains(&format!("rules: v{}\n", versions::SECTION_VERSION)));
-        assert!(text.contains("holder: claude/sess\n"));
-        assert!(text.contains("session: claude-code local_1\n"));
-        assert!(text.contains("base: main\n"));
-        assert!(text.contains("working: claude/work\n"));
-        // The rules an agent working the task follows: this Allomos's section.
-        assert!(text.contains(AGENT_SECTION_HEADING), "{text}");
-        assert!(text.contains("alm claim"), "{text}");
+        assert_eq!(doc["holder"], json!("claude/sess"));
+        assert_eq!(doc["session"]["agent"], json!("claude-code"));
+        assert_eq!(doc["session"]["id"], json!("local_1"));
+        assert_eq!(doc["base"], json!("main"));
+        assert_eq!(doc["working"], json!("claude/work"));
+        // Where the taskbag is: one pointer line to the taskbag itself, never a copy of it.
+        assert_eq!(
+            doc["taskbag"],
+            json!(plain_path(&root).display().to_string())
+        );
+        // The rules an agent working the task follows: this Allomos's section, kept as it is.
+        let rules = doc["instructions"].as_str().unwrap();
+        assert!(rules.contains(AGENT_SECTION_HEADING), "{rules}");
+        assert!(rules.contains("alm claim"), "{rules}");
         fs::remove_dir_all(&base).unwrap();
     }
 
@@ -283,9 +309,10 @@ mod tests {
         );
         let (file, _) = write(&root, &next, Some("main"), Some("claude/new-work")).unwrap();
         let text = fs::read_to_string(&file).unwrap();
-        assert!(text.contains("holder: claude/new\n"));
-        assert!(text.contains("session: claude-code new_id\n"));
-        assert!(text.contains("working: claude/new-work\n"));
+        let doc: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(doc["holder"], json!("claude/new"));
+        assert_eq!(doc["session"]["id"], json!("new_id"));
+        assert_eq!(doc["working"], json!("claude/new-work"));
         assert!(!text.contains("claude/old"), "{text}");
         fs::remove_dir_all(&base).unwrap();
     }
@@ -436,21 +463,44 @@ mod tests {
     }
 
     #[test]
-    fn only_the_registration_above_the_separator_counts() {
-        let text = "task: A01-1\nholder: claude/x\n---\n\n## Tasks: Allomos (v56)\n\ntask: A01-2\nholder: claude/y\n";
-        assert_eq!(registered(text), Some(("A01-1", Some("claude/x"))));
+    fn registered_reads_the_json_registration_fields() {
+        // Task-A03-linden253: the sweep reads the JSON `task` and `holder` fields; text that
+        // looks like the registration inside the rules does not count, and so does not parse.
+        assert_eq!(
+            registered(
+                "{\"task\":\"A01-1\",\"holder\":\"claude/x\",\"instructions\":\"task: A01-2\\nholder: claude/y\\n\"}"
+            ),
+            Some(("A01-1".to_string(), Some("claude/x".to_string())))
+        );
+        // No holder registered: the holder is `None`.
+        assert_eq!(
+            registered("{\"task\":\"A01-1\"}"),
+            Some(("A01-1".to_string(), None))
+        );
+        // Not JSON at all, or JSON without a `task` field: the sweep keeps the file.
+        assert_eq!(registered("task: A01-1\nholder: claude/x\n"), None);
+        assert_eq!(registered("{\"holder\":\"claude/x\"}"), None);
+        assert_eq!(registered("[1, 2]"), None);
     }
 
     #[test]
-    fn finish_keeps_files_it_cannot_read_and_files_that_are_not_markdown() {
+    fn finish_keeps_files_it_cannot_read_and_files_that_are_not_json() {
         let base = tmp("runfile-unreadable");
         let (root, bag) = held_taskbag(&base, "claude/sess", None);
         fs::create_dir_all(root.join(BRIEFS_DIR)).unwrap();
+        // JSON that holds no registration: kept.
         fs::write(
-            root.join(BRIEFS_DIR).join("junk.md"),
-            "not a registration at all\n",
+            root.join(BRIEFS_DIR).join("junk.json"),
+            "{\"holder\":\"claude/x\"}\n",
         )
         .unwrap();
+        // Text that is not JSON: kept.
+        fs::write(
+            root.join(BRIEFS_DIR).join("junk2.json"),
+            "task: A01-1\nholder: claude/x\n",
+        )
+        .unwrap();
+        // The old Markdown registration format: not this taskbag's format any more, kept.
         fs::write(
             root.join(BRIEFS_DIR).join("notes.txt"),
             "task: A01-1\nholder: nobody\n",
@@ -458,7 +508,8 @@ mod tests {
         .unwrap();
         let deleted = finish(&root, &bag, "A01-1").unwrap();
         assert!(deleted.is_empty(), "{deleted:?}");
-        assert!(root.join(BRIEFS_DIR).join("junk.md").exists());
+        assert!(root.join(BRIEFS_DIR).join("junk.json").exists());
+        assert!(root.join(BRIEFS_DIR).join("junk2.json").exists());
         assert!(root.join(BRIEFS_DIR).join("notes.txt").exists());
         fs::remove_dir_all(&base).unwrap();
     }

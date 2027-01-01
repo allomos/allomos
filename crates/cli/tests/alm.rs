@@ -629,13 +629,16 @@ fn racing_claims_have_exactly_one_winner() {
         assert!(reader.join().unwrap() > 0);
     });
     // Task-A03-fennel849: every round's winner left an instruction file naming its task and holder.
+    // Task-A03-linden253: the file is JSON, so its registration fields are read as fields.
     let briefs = fs::read_dir(root.join(".tmp-briefs")).unwrap();
     assert_eq!(briefs.count(), ROUNDS);
     for i in 0..ROUNDS {
         let text =
-            fs::read_to_string(root.join(".tmp-briefs").join(format!("R-{i:02}.md"))).unwrap();
-        assert!(text.contains(&format!("task: R-{i:02}\n")), "{text}");
-        assert!(text.contains("holder: "), "{text}");
+            fs::read_to_string(root.join(".tmp-briefs").join(format!("R-{i:02}.json"))).unwrap();
+        let doc: serde_json::Value =
+            serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+        assert_eq!(doc["task"], json!(format!("R-{i:02}")), "{text}");
+        assert!(doc["holder"].is_string(), "{text}");
     }
     let leftovers: Vec<_> = walk(&root)
         .into_iter()
@@ -1641,18 +1644,21 @@ fn contents(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
 fn the_instruction_file_lives_between_claim_and_done_or_drop() {
     let repo = filled();
     let root = repo.join(".allomos/taskbag");
-    let brief = root.join(".tmp-briefs").join("A01-01.md");
+    let brief = root.join(".tmp-briefs").join("A01-01.json");
     // The claim writes it and names its path; no Git command names it.
     let v = ok(&repo, &["--as", "a", "claim", "A01-01"]);
     assert!(brief.is_file(), "the claim wrote the instruction file");
     let text = fs::read_to_string(&brief).unwrap();
-    assert!(text.contains("task: A01-01\n"), "{text}");
-    assert!(text.contains("holder: a\n"), "{text}");
+    // Task-A03-linden253: the file is JSON with readable registration fields.
+    let doc: serde_json::Value =
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
+    assert_eq!(doc["task"], json!("A01-01"), "{text}");
+    assert_eq!(doc["holder"], json!("a"), "{text}");
     assert!(
         v["brief"]
             .as_str()
             .unwrap()
-            .ends_with(".tmp-briefs/A01-01.md"),
+            .ends_with(".tmp-briefs/A01-01.json"),
         "{v}"
     );
     for c in v["git_commands"].as_array().unwrap() {
@@ -1677,14 +1683,14 @@ fn the_instruction_file_lives_between_claim_and_done_or_drop() {
     assert!(!brief.exists(), "the done deleted the instruction file");
     assert_eq!(v["briefs_removed"], json!(["A01-01"]));
     // The drop does the same for its task.
-    let brief2 = root.join(".tmp-briefs").join("A01-02.md");
+    let brief2 = root.join(".tmp-briefs").join("A01-02.json");
     let v = ok(&repo, &["--as", "b", "claim", "A01-02"]);
     assert!(brief2.is_file());
     assert!(
         v["brief"]
             .as_str()
             .unwrap()
-            .ends_with(".tmp-briefs/A01-02.md"),
+            .ends_with(".tmp-briefs/A01-02.json"),
         "{v}"
     );
     let v = ok(&repo, &["--as", "b", "drop", "A01-02"]);
