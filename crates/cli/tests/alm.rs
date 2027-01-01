@@ -628,13 +628,22 @@ fn racing_claims_have_exactly_one_winner() {
         stop.store(true, Ordering::Relaxed);
         assert!(reader.join().unwrap() > 0);
     });
+    // Task-A03-fennel849: every round's winner left an instruction file naming its task and holder.
+    let briefs = fs::read_dir(root.join(".tmp-briefs")).unwrap();
+    assert_eq!(briefs.count(), ROUNDS);
+    for i in 0..ROUNDS {
+        let text = fs::read_to_string(root.join(".tmp-briefs").join(format!("R-{i:02}.md")))
+            .unwrap();
+        assert!(text.contains(&format!("task: R-{i:02}\n")), "{text}");
+        assert!(text.contains("holder: "), "{text}");
+    }
     let leftovers: Vec<_> = walk(&root)
         .into_iter()
         .filter(|p| {
-            p.file_name()
-                .unwrap()
-                .to_string_lossy()
-                .starts_with(".tmp-")
+            // Task-A03-fennel849: the winning claim's instruction file under `.tmp-briefs/`
+            // stays by design; every other `.tmp-` file is a leftover.
+            let name = p.file_name().unwrap().to_string_lossy();
+            name.starts_with(".tmp-") && !name.starts_with(".tmp-briefs")
         })
         .collect();
     assert!(leftovers.is_empty(), "{leftovers:?}");
@@ -1601,11 +1610,19 @@ fn alm_needs_no_git_and_refuses_the_removed_options() {
     }
 }
 
-/// Every file in the taskbag and its contents, except the lock.
+/// Every file in the taskbag and its contents, except the lock and the instruction files
+/// (Task-A03-fennel849: `.tmp-briefs/` is never in version control, so no command names it).
 fn contents(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
     walk(root)
         .into_iter()
-        .filter(|p| p.is_file() && p.file_name().unwrap() != ".lock")
+        .filter(|p| {
+            p.is_file()
+                && p.file_name().unwrap() != ".lock"
+                && p.parent()
+                    .and_then(|d| d.file_name())
+                    .and_then(|n| n.to_str())
+                    != Some(".tmp-briefs")
+        })
         .map(|p| {
             let rel = p
                 .strip_prefix(root)
@@ -1615,6 +1632,61 @@ fn contents(root: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
             (rel, fs::read(&p).unwrap())
         })
         .collect()
+}
+
+/// Task-A03-fennel849: `alm claim` writes the task's instruction file under `.tmp-briefs/` and
+/// names it; `alm done` and `alm drop` delete it and report what they removed. The file is never
+/// named in the Git commands: the taskbag's `.gitignore` keeps `.tmp-*` out.
+#[test]
+fn the_instruction_file_lives_between_claim_and_done_or_drop() {
+    let repo = filled();
+    let root = repo.join(".allomos/taskbag");
+    let brief = root.join(".tmp-briefs").join("A01-01.md");
+    // The claim writes it and names its path; no Git command names it.
+    let v = ok(&repo, &["--as", "a", "claim", "A01-01"]);
+    assert!(brief.is_file(), "the claim wrote the instruction file");
+    let text = fs::read_to_string(&brief).unwrap();
+    assert!(text.contains("task: A01-01\n"), "{text}");
+    assert!(text.contains("holder: a\n"), "{text}");
+    assert!(
+        v["brief"].as_str().unwrap().ends_with(".tmp-briefs/A01-01.md"),
+        "{v}"
+    );
+    for c in v["git_commands"].as_array().unwrap() {
+        assert!(
+            !c.as_str().unwrap().contains(".tmp-briefs"),
+            "{c}"
+        );
+    }
+    // The done deletes it and says so.
+    let steps = tmp("steps-brief").join("steps.md");
+    fs::write(&steps, "Open it.\n").unwrap();
+    let v = ok(
+        &repo,
+        &[
+            "--as",
+            "a",
+            "done",
+            "A01-01",
+            "--without-human-check",
+            "loop run",
+            "--steps",
+            steps.to_str().unwrap(),
+        ],
+    );
+    assert!(!brief.exists(), "the done deleted the instruction file");
+    assert_eq!(v["briefs_removed"], json!(["A01-01"]));
+    // The drop does the same for its task.
+    let brief2 = root.join(".tmp-briefs").join("A01-02.md");
+    let v = ok(&repo, &["--as", "b", "claim", "A01-02"]);
+    assert!(brief2.is_file());
+    assert!(
+        v["brief"].as_str().unwrap().ends_with(".tmp-briefs/A01-02.md"),
+        "{v}"
+    );
+    let v = ok(&repo, &["--as", "b", "drop", "A01-02"]);
+    assert!(!brief2.exists(), "the drop deleted the instruction file");
+    assert_eq!(v["briefs_removed"], json!(["A01-02"]));
 }
 
 /// Each changing command names exactly the files it wrote, added or removed: no more (other
@@ -3024,7 +3096,8 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    assert!(brief.starts_with("## Tasks: Allomos (v55)"), "{brief}");
+    let heading = format!("## Tasks: Allomos (v{})", allomos_store::versions::SECTION_VERSION);
+    assert!(brief.starts_with(&heading), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
     // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
@@ -3041,12 +3114,25 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         repo.join("AGENTS.md"),
         format!(
             "# Rules\n\n{}",
-            brief.replace("## Tasks: Allomos (v55)", "## Tasks: Allomos (v22)")
+            brief.replace(&heading, "## Tasks: Allomos (v22)")
         ),
     )
     .unwrap();
     let v = ok(&repo, &["next"]);
     assert_eq!(v["warnings"][0]["code"], "instructions_outdated");
+
+    // Task-A03-fennel849: a project whose AGENTS.md mentions Allomos without the section heading
+    // holds no section, so every command works with no warning at all.
+    fs::write(
+        repo.join("AGENTS.md"),
+        "# Allomos — agent working guide\n\nShared rules for every AI agent.\n",
+    )
+    .unwrap();
+    fs::write(repo.join("CLAUDE.md"), "# Allomos — Claude entry point\n\n@AGENTS.md\n").unwrap();
+    for args in [&["next"][..], &["list"], &["show", "A01-01"], &["human"]] {
+        let v = ok(&repo, args);
+        assert_eq!(v["warnings"], json!([]), "{args:?}");
+    }
 }
 
 /// The project notes are a standard part of Allomos (Task-A03-20): the brief names them and when

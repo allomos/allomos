@@ -44,6 +44,15 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     tasks: tasks.join(", "),
                 });
             }
+            let session = allomos_core::AgentSession {
+                agent: non_blank(session_agent),
+                id: non_blank(session_id),
+                kind: non_blank(session_kind),
+                app_session_id: non_blank(app_session_id),
+                folder: claim_folder(&root, cwd),
+                monitored: *monitored || env_monitored(),
+                ..Default::default()
+            };
             let claimed = allomos_store::claim_task(
                 &root,
                 Actor::alm(me),
@@ -52,20 +61,37 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 *take,
                 branch.as_deref(),
                 working.as_deref(),
-                Some(allomos_core::AgentSession {
-                    agent: non_blank(session_agent),
-                    id: non_blank(session_id),
-                    kind: non_blank(session_kind),
-                    app_session_id: non_blank(app_session_id),
-                    folder: claim_folder(&root, cwd),
-                    monitored: *monitored || env_monitored(),
-                    ..Default::default()
-                }),
+                Some(session),
             )?;
             let at = &claimed.branches;
             let reopen_reasons = allomos_store::reopen::active_for(&root, &claimed.changed.task);
             let mut text = format!("{}\n", task_line(&claimed.changed.task));
             text.push_str(&reopen_lines(&reopen_reasons, "  "));
+            // The task's instruction file (Task-A03-fennel849): the rules for working the task,
+            // written under the taskbag when it is claimed, deleted by `alm done` or `alm drop`.
+            // Writing it never fails the claim: the claim stands, and the warning says so.
+            let mut extra_warnings = Vec::new();
+            let mut brief: Option<String> = None;
+            match allomos_store::runfile::write(
+                &root,
+                &claimed.changed.task,
+                at.branches.base.as_deref(),
+                at.branches.working.as_deref(),
+            ) {
+                Ok(file) => {
+                    text.push_str(&format!(
+                        "  task instructions: {} — read them and follow them; `alm done` or `alm drop` deletes the file.\n",
+                        allomos_store::plain_path(&file).display()
+                    ));
+                    brief = Some(allomos_store::plain_path(&file).display().to_string());
+                }
+                Err(e) => extra_warnings.push(Problem::WriteFailed {
+                    path: allomos_store::runfile::path(&root, &claimed.changed.task.id)
+                        .display()
+                        .to_string(),
+                    detail: e.to_string(),
+                }),
+            }
             if let Some(t) = &claimed.took_over {
                 text.push_str(&took_over_text(&root, t));
             }
@@ -105,6 +131,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     "busy_until": busy_until,
                     "task": task_json(&claimed.changed.task),
                     "reopen_reasons": reopen_reasons,
+                    "brief": brief,
                     "branches": at.branches,
                     "base_why": at.why,
                     "branch_commands": { "start": steps.start, "merge": steps.merge },
@@ -153,6 +180,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             done.fields["holder_rules"] = json!(rules);
             done.after = format!("{rules}\n{reminder}");
             done.warnings = claimed.changed.warnings;
+            done.warnings.extend(extra_warnings);
             done.issues = claimed.changed.issues;
             Ok(done)
         }
