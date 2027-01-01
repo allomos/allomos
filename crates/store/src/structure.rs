@@ -101,6 +101,9 @@ pub fn add_iteration_and_plan(
             warnings: planned.warnings,
             issues,
             unblocked: Vec::new(),
+            // Planning a task finishes none of them: no instruction file goes (Task-A03-zephyr894).
+            briefs_removed: Vec::new(),
+            brief_error: None,
         },
     ))
 }

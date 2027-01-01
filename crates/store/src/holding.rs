@@ -291,6 +291,9 @@ pub fn claim_task(
             warnings,
             issues,
             unblocked: Vec::new(),
+            // A claim takes a task, it does not finish one: no instruction file goes (Task-A03-zephyr894).
+            briefs_removed: Vec::new(),
+            brief_error: None,
         },
         branches: at,
         took_over,

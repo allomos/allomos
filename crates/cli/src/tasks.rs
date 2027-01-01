@@ -195,8 +195,6 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 crate::risk_rules::refuse_without_human_check(&locate(cli, cwd)?, id)?;
             }
             let mut recorded_exception = None;
-            let mut briefs_removed: Option<Vec<String>> = None;
-            let mut brief_error: Option<String> = None;
             change(cli, cwd, |bag| {
                 // Decision 0020: finishing without --without-human-check needs a "by human" label
                 // (checked after the usual rules, so a held task still says who holds it).
@@ -227,14 +225,9 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     out.recorded.push(change);
                     recorded_exception = Some(ex);
                 }
-                // The task's instruction file (Task-A03-fennel849): a finished task needs none,
-                // so `alm done` deletes it and sweeps the folder. It never fails the done.
-                if let Ok(root) = locate(cli, cwd) {
-                    match allomos_store::runfile::finish(&root, bag, id) {
-                        Ok(removed) => briefs_removed = Some(removed),
-                        Err(e) => brief_error = Some(e.to_string()),
-                    }
-                }
+                // The task's instruction file (Task-A03-zephyr894): the change itself deletes it
+                // and sweeps the folder, for `alm` and for the app alike; `change` reports what
+                // went.
                 Ok(out)
             })
             .map(|mut done| {
@@ -244,23 +237,6 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     done.text.push_str(&exceptions::exception_lines(ex, "  "));
                     done.text.push_str(&exceptions::facts(id, ex));
                     done.fields["exception"] = json!(ex);
-                }
-                // Task-A03-fennel849: say which instruction files the done removed, or that the
-                // sweep failed and the files stay.
-                match briefs_removed {
-                    Some(removed) if !removed.is_empty() => {
-                        done.text.push_str(&format!(
-                            "  deleted task instructions: {} (a finished task needs none).\n",
-                            removed.join(", ")
-                        ));
-                        done.fields["briefs_removed"] = json!(removed);
-                    }
-                    _ => {}
-                }
-                if let Some(detail) = brief_error {
-                    done.text.push_str(&format!(
-                        "  Fact: task instructions were not swept: {detail}\n"
-                    ));
                 }
                 // Decision 0027 § 3 (Task-A01-steam844): the rules to judge the risk by, and one
                 // sentence with the command when none is recorded. alm tells; it refuses nothing.
@@ -709,40 +685,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
         }
         Command::Ready { id } => change(cli, cwd, |bag| ops::make_ready(bag, id, me)),
         Command::Backlog { id } => change(cli, cwd, |bag| ops::back_to_backlog(bag, id, me)),
-        Command::Drop { id } => {
-            let mut briefs_removed: Option<Vec<String>> = None;
-            let mut brief_error: Option<String> = None;
-            change(cli, cwd, |bag| {
-                let out = ops::drop_task(bag, id, me)?;
-                // The task's instruction file (Task-A03-fennel849): a dropped task needs none,
-                // so `alm drop` deletes it and sweeps the folder. It never fails the drop.
-                if let Ok(root) = locate(cli, cwd) {
-                    match allomos_store::runfile::finish(&root, bag, id) {
-                        Ok(removed) => briefs_removed = Some(removed),
-                        Err(e) => brief_error = Some(e.to_string()),
-                    }
-                }
-                Ok(out)
-            })
-            .map(|mut done| {
-                match briefs_removed {
-                    Some(removed) if !removed.is_empty() => {
-                        done.text.push_str(&format!(
-                            "  deleted task instructions: {} (a dropped task needs none).\n",
-                            removed.join(", ")
-                        ));
-                        done.fields["briefs_removed"] = json!(removed);
-                    }
-                    _ => {}
-                }
-                if let Some(detail) = brief_error {
-                    done.text.push_str(&format!(
-                        "  Fact: task instructions were not swept: {detail}\n"
-                    ));
-                }
-                done
-            })
-        }
+        Command::Drop { id } => change(cli, cwd, |bag| ops::drop_task(bag, id, me)),
         Command::Reopen { id, note } => change(cli, cwd, |bag| ops::reopen(bag, id, note)),
         Command::Release { id, note } => {
             change(cli, cwd, |bag| ops::release(bag, id, me, note.as_deref()))

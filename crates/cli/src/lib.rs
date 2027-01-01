@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use allomos_core::event::{self, Kind};
 use allomos_core::ops::{self, Outcome};
-use allomos_core::{Issue, Problem, Project, Task, Taskbag};
+use allomos_core::{Issue, Problem, Project, State, Task, Taskbag};
 use allomos_store::{
     Actor, Lock, default_root, find_taskbag, load, taskbag_of, tidy, versions, with_written_files,
 };
@@ -734,6 +734,26 @@ fn change(
     let mut done = Done::new(fields, text);
     done.warnings = changed.warnings;
     done.issues = changed.issues;
+    // Task-A03-zephyr894: the change itself swept the instruction files (the store does that for
+    // every task that became done or dropped, so the app's own edits go too), so `alm` only says
+    // which went, or that the sweep failed and the files stay.
+    if !changed.briefs_removed.is_empty() {
+        let why = match changed.task.state {
+            State::Done => "a finished task needs none",
+            State::Dropped => "a dropped task needs none",
+            _ => "a task needs none",
+        };
+        done.text.push_str(&format!(
+            "  deleted task instructions: {} ({why}).\n",
+            changed.briefs_removed.join(", ")
+        ));
+        done.fields["briefs_removed"] = json!(changed.briefs_removed);
+    }
+    if let Some(detail) = changed.brief_error {
+        done.text.push_str(&format!(
+            "  Fact: task instructions were not swept: {detail}\n"
+        ));
+    }
     Ok(done)
 }
 

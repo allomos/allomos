@@ -7,9 +7,11 @@
 //! later feature can tell whose file this is and whether the holder still holds the task, and
 //! whose `instructions` string holds the rules an agent working that task follows (what the
 //! Allomos section in `AGENTS.md` used to hold), kept exactly as they are. The file is never in
-//! version control (the taskbag's `.gitignore` keeps `.tmp-*` out). `alm done` and `alm drop`
-//! delete the task's own file and sweep the folder of files whose task is finished or whose
-//! registered holder is no longer the task's holder.
+//! version control (the taskbag's `.gitignore` keeps `.tmp-*` out). Any change that finishes or
+//! drops a task deletes its own file and sweeps the folder of files whose task is finished or whose
+//! registered holder is no longer the task's holder: the sweep hangs on the store's shared change
+//! ([`super::tasks`]), so `alm done` / `alm drop` and the app's own edits do it alike (Task-A03-zephyr894,
+//! approver 2027-01-02).
 
 use super::*;
 use serde_json::{Map, Value, json};
@@ -139,9 +141,10 @@ fn ensure_ignore(root: &Path) -> io::Result<bool> {
 /// is done or dropped, or whose registered holder is no longer the task's holder, is deleted.
 /// A file whose task is gone from the taskbag is kept. Returns the ids of the deleted files.
 ///
-/// The task's own file goes even when it does not parse: `alm done` and `alm drop` run it once
-/// the task's own change has gone through, so its file is finished whatever it holds. Called
-/// inside the change, while the taskbag still holds its lock.
+/// The task's own file goes even when it does not parse: a change runs it once the task's own
+/// change has gone through, so its file is finished whatever it holds. Called inside the change,
+/// while the taskbag still holds its lock, by the store's shared change for every task that became
+/// done or dropped (Task-A03-zephyr894).
 pub fn finish(root: &Path, bag: &Taskbag, task_id: &str) -> io::Result<Vec<String>> {
     let folder = root.join(BRIEFS_DIR);
     let mut deleted = Vec::new();

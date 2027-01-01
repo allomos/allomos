@@ -13,6 +13,12 @@ pub struct Changed {
     /// The tasks this change freed: it finished their last open blocker, so they are no longer
     /// blocked. They are not changed: each keeps its state (decision 0026).
     pub unblocked: Vec<Task>,
+    /// The task instruction files the change deleted: its own file, and any stale ones the sweep
+    /// removed with it (Task-A03-zephyr894). Empty unless the task became done or dropped.
+    pub briefs_removed: Vec<String>,
+    /// Why the sweep of `.tmp-briefs/` failed. The change itself went through either way, the same
+    /// as `alm done` and `alm drop` have always done.
+    pub brief_error: Option<String>,
 }
 
 /// What a new task is made of (`alm add task`, the app's New task form).
@@ -240,6 +246,19 @@ fn change_task_under_lock(
         Ok(())
     })?;
     let stamp_after = if stamps { stamp(root) } else { 0 };
+    // The task's instruction file (Task-A03-zephyr894, approver 2027-01-02): a task that became
+    // done or dropped needs none, so the change deletes its file and sweeps the folder. This hangs
+    // on the shared change, so it happens for `alm done` / `alm drop` and for the app's own edits
+    // alike. The bag passed is the one this change loaded: the task's own file goes whatever its
+    // state, and every other file is judged by a state this change did not touch. A failed sweep
+    // never fails the change: it comes back as `brief_error`, as before.
+    let (briefs_removed, brief_error) = match finished_now(before, &outcome.task)
+        .then(|| runfile::finish(root, &bag, &outcome.task.id))
+    {
+        Some(Ok(removed)) => (removed, None),
+        Some(Err(e)) => (Vec::new(), Some(e.to_string())),
+        None => (Vec::new(), None),
+    };
     let unblocked = freed_by(&bag, &outcome.task);
     Ok(ChangedAlone {
         at: (!event.changes.is_empty()).then(|| event.at.clone()),
@@ -251,8 +270,18 @@ fn change_task_under_lock(
             warnings: outcome.warnings,
             issues,
             unblocked,
+            briefs_removed,
+            brief_error,
         },
     })
+}
+
+/// Whether a change finished the task: it was neither done nor dropped, and now it is one of them
+/// (Task-A03-zephyr894). Only then is the instruction file swept; a change to a task that is
+/// already done or dropped sweeps nothing.
+fn finished_now(before: Option<&Task>, after: &Task) -> bool {
+    let finished = matches!(after.state, State::Done | State::Dropped);
+    finished && !before.is_some_and(|b| matches!(b.state, State::Done | State::Dropped))
 }
 
 /// What [`change_tasks`] did (decision 0030 § 3).
@@ -352,6 +381,149 @@ mod tests {
         let p = std::env::temp_dir().join(format!("allomos-test-{name}-{n}"));
         fs::create_dir_all(&p).unwrap();
         p
+    }
+
+    /// A taskbag with one area, one task nobody holds, and that task's instruction file written
+    /// beside it (Task-A03-zephyr894). Returns the folder holding the taskbag.
+    fn brief_folder(name: &str) -> PathBuf {
+        let dir = tmp(name);
+        let root = dir.join(DEFAULT_DIR);
+        init(&root, "p", "P").unwrap();
+        let lock = Lock::acquire(&root, Duration::ZERO).unwrap();
+        let bag = lock.load().taskbag.unwrap();
+        lock.create_area(&ops::new_area(&bag, "A01", "First").unwrap())
+            .unwrap();
+        let bag = lock.load().taskbag.unwrap();
+        let task = ops::new_task(&bag, "A01-01", "A01", "First", None).unwrap();
+        lock.create_task(&task).unwrap();
+        drop(lock);
+        runfile::write(&root, &task, Some("main"), Some("claude/work")).unwrap();
+        assert!(
+            runfile::path(&root, "A01-01").is_file(),
+            "the folder is set up"
+        );
+        dir
+    }
+
+    /// Task-A03-zephyr894: a change that finishes a task deletes its instruction file, the same
+    /// for `alm` (which used to sweep itself) and for the app's own edit.
+    #[test]
+    fn finishing_a_task_deletes_its_instruction_file() {
+        let dir = brief_folder("zephyr-done");
+        let root = dir.join(DEFAULT_DIR);
+        let changed = change_task(&root, Actor::alm(Some("a")), Duration::ZERO, |bag| {
+            ops::finish(bag, "A01-01", Some("a"), None, None).map(|o| (o, "done"))
+        })
+        .unwrap();
+        assert_eq!(changed.task.state, State::Done);
+        assert_eq!(changed.briefs_removed, vec!["A01-01".to_string()]);
+        assert_eq!(changed.brief_error, None);
+        assert!(!runfile::path(&root, "A01-01").exists());
+
+        // The app makes the same change through `change_task_alone` (its own path, Task-A01-parade485).
+        let dir2 = brief_folder("zephyr-app-done");
+        let root = dir2.join(DEFAULT_DIR);
+        let alone = change_task_alone(
+            &root,
+            Actor {
+                by: Some("Will"),
+                via: "app",
+            },
+            Duration::ZERO,
+            |bag| {
+                ops::edit(
+                    bag,
+                    "A01-01",
+                    Some("Will"),
+                    &ops::Edit::State {
+                        state: State::Done,
+                        waiting_on: None,
+                        who: None,
+                    },
+                )
+            },
+        )
+        .unwrap();
+        assert_eq!(alone.changed.task.state, State::Done);
+        assert_eq!(alone.changed.briefs_removed, vec!["A01-01".to_string()]);
+        assert!(!runfile::path(&root, "A01-01").exists());
+        fs::remove_dir_all(dir).unwrap();
+        fs::remove_dir_all(dir2).unwrap();
+    }
+
+    /// The same for dropping a task: the store's change sweeps it, so `alm drop` needs nothing of
+    /// its own.
+    #[test]
+    fn dropping_a_task_deletes_its_instruction_file() {
+        let dir = brief_folder("zephyr-drop");
+        let root = dir.join(DEFAULT_DIR);
+        let changed = change_task(&root, Actor::alm(Some("a")), Duration::ZERO, |bag| {
+            ops::drop_task(bag, "A01-01", Some("a")).map(|o| (o, "drop"))
+        })
+        .unwrap();
+        assert_eq!(changed.task.state, State::Dropped);
+        assert_eq!(changed.briefs_removed, vec!["A01-01".to_string()]);
+        assert!(!runfile::path(&root, "A01-01").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A change that does not finish the task sweeps nothing: its instruction file stays, and the
+    /// change says nothing about it.
+    #[test]
+    fn another_change_to_the_task_keeps_its_instruction_file() {
+        let dir = brief_folder("zephyr-note");
+        let root = dir.join(DEFAULT_DIR);
+        let changed = change_task(&root, Actor::alm(Some("a")), Duration::ZERO, |bag| {
+            ops::set_handoff_note(bag, "A01-01", Some("a"), Some("Half way.")).map(|o| (o, "note"))
+        })
+        .unwrap();
+        assert_eq!(changed.task.state, State::Backlog);
+        assert!(
+            changed.briefs_removed.is_empty(),
+            "{:?}",
+            changed.briefs_removed
+        );
+        assert_eq!(changed.brief_error, None);
+        assert!(runfile::path(&root, "A01-01").is_file());
+        // Neither does a change to a task that is already finished: only a change that finishes it.
+        change_task(&root, Actor::alm(Some("a")), Duration::ZERO, |bag| {
+            ops::finish(bag, "A01-01", Some("a"), None, None).map(|o| (o, "done"))
+        })
+        .unwrap();
+        let again = change_task(&root, Actor::alm(Some("a")), Duration::ZERO, |bag| {
+            ops::finish(bag, "A01-01", Some("a"), None, None).map(|o| (o, "done"))
+        })
+        .unwrap();
+        assert!(
+            again.briefs_removed.is_empty(),
+            "{:?}",
+            again.briefs_removed
+        );
+        assert!(!runfile::path(&root, "A01-01").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A sweep that fails does not fail the change: the task is finished either way, and the change
+    /// says the files were not swept (as `alm done` and `alm drop` have always done).
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_sweep_does_not_fail_the_change() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = brief_folder("zephyr-failed");
+        let root = dir.join(DEFAULT_DIR);
+        let folder = root.join(runfile::BRIEFS_DIR);
+        // Read-only: the file cannot be deleted out of it.
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
+        let changed = change_task(&root, Actor::alm(Some("a")), Duration::ZERO, |bag| {
+            ops::finish(bag, "A01-01", Some("a"), None, None).map(|o| (o, "done"))
+        })
+        .unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(changed.task.state, State::Done, "the change went through");
+        assert!(changed.briefs_removed.is_empty());
+        assert!(changed.brief_error.is_some(), "{:?}", changed.brief_error);
+        assert!(runfile::path(&root, "A01-01").is_file(), "the file stays");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     /// Decision 0026: finishing a task's last open blocker changes nothing in that task; the
