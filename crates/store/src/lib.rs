@@ -57,6 +57,7 @@ pub mod queue;
 mod quota;
 mod readme;
 pub mod reopen;
+pub mod runfile;
 mod settings;
 mod setup;
 mod starter;

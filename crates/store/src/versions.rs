@@ -163,7 +163,11 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// one for the session is released (approver 2026-12-25, Task-A03-axe811).
 /// 55: work starts only once the push of the claim has succeeded, so two computers do not do one
 /// task twice; a taskbag that cannot be pushed needs none (approver 2026-12-25, Task-A03-raft452).
-pub const SECTION_VERSION: u32 = 55;
+/// 56: the rules an agent working a task follows move out of the project's `AGENTS.md` into a
+/// temporary instruction file that `alm claim` writes under the taskbag (approver 2027-01-01,
+/// Task-A03-fennel849). Only the section heading counts as a section now: a project whose
+/// `AGENTS.md` mentions Allomos without the heading holds no section and is never outdated.
+pub const SECTION_VERSION: u32 = 56;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -486,18 +490,26 @@ pub fn move_aside(root: &Path) -> Result<MoveIn, Problem> {
 // ---------------------------------------------------------------------------------------------
 
 /// The version in Allomos's section heading in `text`: `Some(Some(n))` for
-/// `## Tasks: Allomos (v<n>)`, `Some(None)` when the text tells agents about Allomos without a
-/// versioned heading, `None` when it does not tell them at all.
+/// `## Tasks: Allomos (v<n>)`, `Some(None)` for the heading without a version (an older section,
+/// or one an agent merged in its own words), `None` when there is no heading (Task-A03-fennel849:
+/// only the heading counts as a section; mentioning Allomos in other words is not one).
 pub fn section_version(text: &str) -> Option<Option<u32>> {
-    let versioned = text.lines().find_map(|line| {
-        let rest = line.trim().strip_prefix(AGENT_SECTION_HEADING)?;
-        let n = rest.trim().strip_prefix("(v")?.strip_suffix(')')?;
-        n.parse::<u32>().ok()
-    });
-    match versioned {
-        Some(n) => Some(Some(n)),
-        None => tells_agents(text).then_some(None),
+    let mut seen = false;
+    let mut version = None;
+    for line in text.lines() {
+        let Some(rest) = line.trim().strip_prefix(AGENT_SECTION_HEADING) else {
+            continue;
+        };
+        seen = true;
+        if version.is_none() {
+            version = rest
+                .trim()
+                .strip_prefix("(v")
+                .and_then(|r| r.strip_suffix(')'))
+                .and_then(|n| n.parse::<u32>().ok());
+        }
     }
+    seen.then_some(version)
 }
 
 /// Check the taskbag at `root` and the instruction files in `project` (its project folder).
@@ -843,10 +855,30 @@ mod tests {
             section_version("## Tasks: Allomos\n\nRun `alm next`.\n"),
             Some(None)
         );
-        assert_eq!(section_version("Start with alm next.\n"), Some(None));
+        // Task-A03-fennel849: mentioning Allomos without the heading is not a section.
+        assert_eq!(section_version("Start with alm next.\n"), None);
         // Nothing about Allomos: not connected, nothing to check.
         assert_eq!(section_version("# Rules\n\nBe kind.\n"), None);
         assert_eq!(section_version("@AGENTS.md\n"), None);
+    }
+
+    /// Task-A03-fennel849: the state this repo's `AGENTS.md` is in after the section is removed —
+    /// a title naming Allomos keeps the project connected, but with no heading there is no
+    /// section, so nothing is outdated and no update is needed.
+    #[test]
+    fn a_project_connected_without_a_section_has_nothing_outdated() {
+        let (dir, root) = project("no-section");
+        fs::write(
+            dir.join("AGENTS.md"),
+            "# Allomos — agent working guide\n\n- **Docs:** read the docs.\n",
+        )
+        .unwrap();
+        fs::write(dir.join("CLAUDE.md"), "# Allomos — Claude entry point\n\n@AGENTS.md\n").unwrap();
+        let c = check_connected(&root).unwrap();
+        assert!(c.sections.is_empty(), "{:?}", c.sections);
+        assert_eq!(c.outdated_files(), Vec::<String>::new());
+        assert!(!c.needs_update());
+        assert_eq!(c.instructions_warning(), None);
     }
 
     #[test]
