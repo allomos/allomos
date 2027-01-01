@@ -54,7 +54,8 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             let root = init_with_labels(&root, &id, &name, labels, Actor::alm(me))?;
             let mut text = format!("Created an empty taskbag at {}\n", root.display());
             // Tell AI agents about Allomos in the project's instruction files: by default ask
-            // the agent running `alm init` to merge the section in; with --write-agent-files, write it.
+            // the agent running `alm init` to tell them; with --write-agent-files, write the
+            // pointer to the taskbag itself (not the rules, approver 2027-01-02).
             let mut agent_files = Vec::new();
             let mut warnings = Vec::new();
             let project = picked_folder(&root).unwrap_or(&root).to_path_buf();

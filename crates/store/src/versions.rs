@@ -979,7 +979,10 @@ mod tests {
         );
 
         let changed = renew_sections(&root);
-        assert_eq!(changed, vec!["AGENTS.md".to_string(), "CLAUDE.md".to_string()]);
+        assert_eq!(
+            changed,
+            vec!["AGENTS.md".to_string(), "CLAUDE.md".to_string()]
+        );
         // Every other line stays, in order.
         assert_eq!(
             fs::read_to_string(dir.join("AGENTS.md")).unwrap(),
@@ -997,7 +1000,11 @@ mod tests {
         assert!(renew_sections(&root).is_empty());
 
         // A section of this Allomos's version stays: the rules an agent still keeps in AGENTS.md.
-        fs::write(dir.join("AGENTS.md"), format!("# Rules\n\n{}", agent_section())).unwrap();
+        fs::write(
+            dir.join("AGENTS.md"),
+            format!("# Rules\n\n{}", agent_section()),
+        )
+        .unwrap();
         assert!(renew_sections(&root).is_empty());
         assert_eq!(
             fs::read_to_string(dir.join("AGENTS.md")).unwrap(),

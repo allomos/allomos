@@ -55,7 +55,7 @@ The page has no setup cards of its own (owner, 2026-10-12): when something is mi
 - Also at any time from **File → Connect with the Agents…** (enabled while a taskbag is open) and from the agent line's button: both open the **wizard at step 4** (step 3 while no project folder is known), where the project folder can be changed with **Change…**. This one item replaces the earlier File → Tell AI Agents About This Project… and File → Move Tasks Into Allomos… (owner, 2026-10-11).
 - The person chooses **one** agent (owner, 2026-10-12; until then several could be ticked). It opens in the project folder with the **connect request** typed in ([`agent_connect_request_in`](../../crates/store/src/convert.rs)), which asks the agent only to add Allomos's section to `AGENTS.md` and `CLAUDE.md` (Task-A03-radish933). `connect_agents` gives every chosen agent that same instructions request; the first one's request also reports its progress to the app.
 - The connect request does not look for tasks and does not update out-of-date files. Finding the project's existing tasks, and moving them in after **Go ahead** in the app, is **Update the Taskbag…**'s job (`alm guide commands`, Ask the person); so is the out-of-date notice.
-- With no agent found, **Write the files for me** writes the section into `AGENTS.md` and `CLAUDE.md` directly.
+- With no agent found, **Write the files for me** writes the short pointer to the taskbag into `AGENTS.md` and `CLAUDE.md` directly (a pointer, not the rules: approver 2027-01-02, Task-A03-drill081, [FILE-FORMAT](./FILE-FORMAT.md)).
 
 ### Windows and tabs
 
@@ -75,7 +75,7 @@ Added by task `A01-25` (owner, 2026-10-12); the older-taskbag part replaced by t
 - **A taskbag written by an older Allomos** (any older format): its tasks are not shown. A notice above the task list says so, with **Move the tasks in…** (instead of the problem list saying it again). Choosing it renames the old folder aside (`.allomos/taskbag-allomos-<n>/`), creates a new, empty taskbag in its place with the old project's ID, name and project folder, and opens the wizard at step 4, which then says **Move the tasks in**: the chosen agent opens with the **move-in request** typed in. The agent shows its plan with `alm confirm` before it changes anything, and removes the old folder only as part of that plan. Until a task is moved in, the notice says the old folder's tasks are not moved in yet, and **Move the tasks in…** opens step 4 again.
 - The setup wizard's step 2, finding such a taskbag, says so and offers **Move the tasks in…** instead of **Next**: the same rename and new taskbag, then steps 3 and 4.
 - **File → Connect with the Agents…** on the older taskbag itself (not yet renamed) gives the move-in request in which the agent renames the folder and creates the new taskbag after the person's Go ahead.
-- **Allomos's section out of date:** a notice, "Allomos's instructions in AGENTS.md are out of date", with **Update the taskbag…** (since 2026-10-18, Task-A03-27; **Update the instructions…** before, which opened the wizard at step 4). The dialog's request includes the **update request**: replacing the section with `alm brief`'s output and committing only those files. **File → Connect with the Agents…** still asks for the update while the section is out of date.
+- **Allomos's section out of date:** since v57 (approver 2027-01-02, Task-A03-drill081) the app **removes the outdated section** when it runs this check, keeping the rest of the file, and says the file has been updated (`instructions_updated`). A notice, "Allomos's instructions in AGENTS.md are out of date", with **Update the taskbag…** (since 2026-10-18, Task-A03-27; **Update the instructions…** before, which opened the wizard at step 4) remains for a section that could not be removed; its dialog's request includes the **update request**: replacing the section with `alm brief`'s output and committing only those files. **File → Connect with the Agents…** still asks for the update while the section is out of date.
 
 ### Update the taskbag…
 
@@ -95,6 +95,6 @@ Approver, 2026-10-18 (Task-A03-27). The window shows **Update the taskbag…** o
 
 ## What the app never does
 
-- It never moves or edits tasks itself, and never edits `AGENTS.md` or `CLAUDE.md` without the person's choice ("Write the files for me", when no agent is found). **Move the tasks in…** only renames an older taskbag's folder and creates an empty one; the agent moves the tasks.
+- It never moves or edits tasks itself, and never edits `AGENTS.md` or `CLAUDE.md` without the person's choice ("Write the files for me", when no agent is found). Its one edit of its own accord is the removal of an outdated Allomos section at the version check (since v57, Task-A03-drill081), keeping the rest of the file. **Move the tasks in…** only renames an older taskbag's folder and creates an empty one; the agent moves the tasks.
 - It never sends a request to an agent: the agent opens with the request typed in, and the person sends it.
 - It never pushes, and it commits only in the setup wizard's step 2 (the taskbag's own files, above).

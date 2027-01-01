@@ -499,11 +499,9 @@ fn check_versions(cli: &Cli, cwd: &Path) -> Result<Vec<Problem>, Problem> {
         .into_iter()
         .map(|file| Problem::InstructionsUpdated { files: file })
         .collect();
-    warnings.extend(
-        versions::check_connected(&root)
-            .and_then(|c| c.instructions_warning())
-            .into_iter(),
-    );
+    if let Some(warning) = versions::check_connected(&root).and_then(|c| c.instructions_warning()) {
+        warnings.push(warning);
+    }
     Ok(warnings)
 }
 

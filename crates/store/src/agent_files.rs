@@ -594,7 +594,10 @@ mod tests {
             "{pointer}"
         );
         // It says where the tasks are, and an agent counts the project as connected.
-        assert!(pointer.contains(".allomos/taskbag") && pointer.contains("`alm next`"), "{pointer}");
+        assert!(
+            pointer.contains(".allomos/taskbag") && pointer.contains("`alm next`"),
+            "{pointer}"
+        );
         assert!(tells_agents(&pointer), "{pointer}");
         // The taskbag outside the folder: the same location lines as the section carries.
         assert!(
@@ -741,7 +744,10 @@ mod tests {
         );
         let agents = fs::read_to_string(dir.join("AGENTS.md")).unwrap();
         // The pointer, not the rules: no section heading and no rules body.
-        assert!(agents.contains(".allomos/taskbag") && agents.contains("`alm next`"), "{agents}");
+        assert!(
+            agents.contains(".allomos/taskbag") && agents.contains("`alm next`"),
+            "{agents}"
+        );
         assert!(!agents.contains(AGENT_SECTION_HEADING), "{agents}");
         assert!(!agents.contains("alm guide github-release"), "{agents}");
         assert!(!agents.contains("<!--"));
@@ -767,7 +773,10 @@ mod tests {
         assert!(agents.starts_with("# Ours\nKeep this.\n\nAllomos keeps this project's tasks"));
         let claude = fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
         assert!(claude.starts_with("Claude rules\n\nAllomos keeps this project's tasks"));
-        assert_eq!(agents.matches("Allomos keeps this project's tasks").count(), 1);
+        assert_eq!(
+            agents.matches("Allomos keeps this project's tasks").count(),
+            1
+        );
         assert!(add_agent_instructions(&dir, &taskbag).unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
 

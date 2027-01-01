@@ -8,8 +8,3 @@ Shared rules for every AI agent working for the approver, **will.w.hui**.
 
 This project's taskbag is not inside this folder: it is at `../allomos-taskbag/.allomos/taskbag`. Run every `alm` command with
 `--taskbag "../allomos-taskbag/.allomos/taskbag"` (or set `ALLOMOS_TASKBAG` to that path).
-
-Where this project is kept online (the project notes' `## Repositories`). Working from a copy
-without the taskbag beside it, in the cloud for example, clone what is missing from here:
-- Code: https://github.com/allomos/allomos (public)
-- Taskbag: https://github.com/allomos/allomos-taskbag (private; clone it to `../allomos-taskbag` beside the code)

@@ -3134,7 +3134,10 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         fs::read_to_string(repo.join("AGENTS.md")).unwrap(),
         "# Rules\n\nWork with `alm next`.\n"
     );
-    assert_eq!(fs::read_to_string(repo.join("CLAUDE.md")).unwrap(), "@AGENTS.md\n");
+    assert_eq!(
+        fs::read_to_string(repo.join("CLAUDE.md")).unwrap(),
+        "@AGENTS.md\n"
+    );
 
     // Task-A03-fennel849: a project whose AGENTS.md mentions Allomos without the section heading
     // holds no section, so every command works with no warning at all.
@@ -3196,7 +3199,10 @@ fn init_points_at_the_taskbag_instead_of_writing_the_rules() {
     let out = alm(&repo, &["list"]);
     assert_eq!(out.status.code(), Some(0));
     let agents = fs::read_to_string(repo.join("AGENTS.md")).unwrap();
-    assert!(agents.contains(".allomos/taskbag") && agents.contains("`alm next`"), "{agents}");
+    assert!(
+        agents.contains(".allomos/taskbag") && agents.contains("`alm next`"),
+        "{agents}"
+    );
     assert!(!agents.contains("## Tasks: Allomos"), "{agents}");
     assert!(!agents.contains("alm guide github-release"), "{agents}");
     assert_eq!(
@@ -6758,7 +6764,8 @@ fn project_folders_are_bound_renamed_located_and_unbound() {
     );
     // Task-A03-drill081: a pointer to the taskbag, not a copy of the rules.
     assert!(
-        agents.contains("Allomos keeps this project's tasks") && agents.contains(".allomos/taskbag"),
+        agents.contains("Allomos keeps this project's tasks")
+            && agents.contains(".allomos/taskbag"),
         "{agents}"
     );
     assert!(!agents.contains("## Tasks: Allomos"), "{agents}");

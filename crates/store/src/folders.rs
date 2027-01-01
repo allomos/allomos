@@ -178,7 +178,11 @@ pub fn without_pointer(text: &str) -> Option<String> {
 /// below this Allomos's, or none at all (Task-A03-drill081, the lazy migration). A section of the
 /// current version is left alone.
 pub fn without_outdated_sections(text: &str) -> Option<String> {
-    cut_lines(text, |l| l.starts_with("## Tasks: Allomos") && outdated_heading(l), heading_end)
+    cut_lines(
+        text,
+        |l| l.starts_with("## Tasks: Allomos") && outdated_heading(l),
+        heading_end,
+    )
 }
 
 /// Whether the Allomos section heading on `line` is out of date.
@@ -201,7 +205,11 @@ fn paragraph_end(line: &str) -> bool {
 
 /// `text` with the lines from the first one `start` accepts to the first one `end` accepts removed.
 /// `None` when no line matches `start`.
-fn cut_lines(text: &str, start: impl Fn(&str) -> bool, end: impl Fn(&str) -> bool) -> Option<String> {
+fn cut_lines(
+    text: &str,
+    start: impl Fn(&str) -> bool,
+    end: impl Fn(&str) -> bool,
+) -> Option<String> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let at = lines.iter().position(|l| start(l))?;
     let stop = lines[at + 1..]
