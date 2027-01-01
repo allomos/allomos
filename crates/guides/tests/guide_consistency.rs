@@ -1134,7 +1134,7 @@ fn a_guide_names_a_rule_by_its_rule_and_command_not_by_a_file() {
     );
 
     // The release guide: the project's rules win, without a file named for them.
-    let release = flat(&github_release("en").unwrap());
+    let release = flat(github_release("en").unwrap());
     assert!(
         release.contains("Where the project's rules say something else, they win"),
         "{release}"
