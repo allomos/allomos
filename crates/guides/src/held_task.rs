@@ -1,7 +1,7 @@
 //! What `alm claim` tells the holder: the rules for working a held task (Task-A01-room883). The
-//! section in AGENTS.md, which every session reads at its start, keeps only what always applies;
-//! these are read by the session that holds a task, when it takes it. `alm guide workflow`, step 2,
-//! has the whole of them.
+//! project's rules travel in the task's instruction file that `alm claim` writes under the
+//! taskbag (Task-A03-fennel849); these are what the session holding a task reads when it takes it.
+//! `alm guide workflow`, step 2, has the whole of them.
 
 use crate::written_in;
 
@@ -44,7 +44,7 @@ pub fn held_task_rules(language: &str, held: &HeldTask) -> String {
                 String::new()
             };
             format!(
-                "持有这个任务期间的规则（和 AGENTS.md 里的一样，是这个项目的规则）：
+                "持有这个任务期间的规则（这个项目的规则；`alm claim` 写的任务说明文件里也带着它们）：
 - 工作副本：只在这个任务自己的工作副本里改（在项目的 `.worktrees/` 下，或项目、工具指定的目录，绝不写死 `.claude/`；`.gitignore` 里要有 `/.worktrees/`），绝不在主检出里改。工作分支叫 `<agent>/…`，例如 `claude/…`、`codex/…`。
 - 每次提交代码后：马上推送到 `origin`，不推到别的远程，绝不强推；确认没有漏推的（Git：`git status -sb` 里没有 “ahead”）。提交说明最后一行写明智能体，例如 `Co-Authored-By: Claude …` 或 `Agent: codex/<会话名>`。合并后只删自己的工作副本和本地分支；`origin` 上的分支留着，由批准者删。
 - 随时能被接手：只有推送了的才到得了别的电脑。每做完一小步就更新交接：`alm handoff {id}`。{push}
@@ -67,7 +67,7 @@ pub fn held_task_rules(language: &str, held: &HeldTask) -> String {
                 String::new()
             };
             format!(
-                "このタスクを持っている間のルール（AGENTS.md のルールと同じく、このプロジェクトのルールです）：
+                "このタスクを持っている間のルール（このプロジェクトのルールです。`alm claim` が書いたタスクの説明ファイルにもあります）：
 - 作業コピー：このタスク専用の作業コピーの中だけで変えます（プロジェクトの `.worktrees/` の下、またはプロジェクトやツールが決めた場所。`.claude/` を決め打ちしません。`.gitignore` に `/.worktrees/` を入れておきます）。メインのチェックアウトでは変えません。作業ブランチの名前は `<agent>/…`（例：`claude/…`、`codex/…`）です。
 - コードをコミットするたびに：すぐに `origin` へプッシュします。ほかのリモートへはプッシュせず、強制プッシュもしません。プッシュ漏れがないことを確かめます（Git では `git status -sb` に “ahead” が出ない）。コミットの説明の最後の行にエージェントを書きます（例：`Co-Authored-By: Claude …`、`Agent: codex/<セッション名>`）。マージの後に消すのは自分の作業コピーとローカルのブランチだけです。`origin` のブランチは残し、承認者が消します。
 - いつでも引き継げるように：別のコンピューターに届くのはプッシュしたものだけです。小さな一歩ごとに引き継ぎメモを更新します：`alm handoff {id}`。{push}
@@ -90,7 +90,7 @@ pub fn held_task_rules(language: &str, held: &HeldTask) -> String {
                 String::new()
             };
             format!(
-                "Rules while you hold this task (rules of this project, like those in AGENTS.md):
+                "Rules while you hold this task (rules of this project; the instruction file `alm claim` writes carries them too):
 - Worktree: change files only in this task's own worktree (under the project's `.worktrees/`, or the directory the project or tool uses, never hardcoding `.claude/`; keep `/.worktrees/` in `.gitignore`), never in the main checkout. Name the working branch `<agent>/…`, for example `claude/…` or `codex/…`.
 - After every code commit: push it to `origin` at once, never to another remote and never by force, and check that nothing is unpushed (in Git: `git status -sb` shows no \"ahead\"). End the commit message with a line naming the agent, for example `Co-Authored-By: Claude …` or `Agent: codex/<session-name>`. After the merge, remove only your own worktree and the local branch; the branch on `origin` stays, for the approver to delete.
 - Ready for a takeover: only what is pushed reaches another computer. After each small step, update the handoff note: `alm handoff {id}`.{push}

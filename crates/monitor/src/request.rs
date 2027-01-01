@@ -206,7 +206,7 @@ pub fn monitor_request(
 
 {mode}
 
-{task_context}1. 先认领，再做别的：按 AGENTS.md 的说法认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。认领推送成功后才开工；任务袋没连远程、被 Git 忽略或没用 Git 时，不用推送。试几次仍推送不了，就不开工：用 alm wait {id} --on "认领推送不了：<原因>" 搁置任务，然后结束这个会话。认领被拒绝，就是别的会话先拿到了：不要做它，直接结束这个会话。
+{task_context}1. 先认领，再做别的：认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。认领推送成功后才开工；任务袋没连远程、被 Git 忽略或没用 Git 时，不用推送。试几次仍推送不了，就不开工：用 alm wait {id} --on "认领推送不了：<原因>" 搁置任务，然后结束这个会话。认领被拒绝，就是别的会话先拿到了：不要做它，直接结束这个会话。认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。
 2. 阅读：alm show {id}（它的说明和最新的交接）。
 3. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
 4. 做事期间按项目的心跳间隔（默认每 10 分钟，见 alm heartbeat-settings）发一次心跳：alm beat {id} --as <你的会话名> --doing "<正在做什么>"，把心跳提交推送到任务袋，并按提示把进行中的工作（WIP）提交推送到工作分支（推送用 git push origin refs/heads/<分支名>）；长时间步骤开始前用 alm beat {id} --as <你的会话名> --busy <时长> 声明。
@@ -229,7 +229,7 @@ pub fn monitor_request(
 
 {mode}
 
-{task_context}1. ほかのことより先に、AGENTS.md のとおりに、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。引き受けのプッシュが成功してから作業を始めてください。タスクバッグにリモートがない、Git に無視されている、または Git を使っていないときは、プッシュはいりません。何度か試してもプッシュできないときは、始めずに alm wait {id} --on "引き受けをプッシュできません：<理由>" で保留にし、このセッションを終えてください。断られたら、別のセッションが先に引き受けています：進めずに、このセッションを終えてください。
+{task_context}1. ほかのことより先に、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。引き受けのプッシュが成功してから作業を始めてください。タスクバッグにリモートがない、Git に無視されている、または Git を使っていないときは、プッシュはいりません。何度か試してもプッシュできないときは、始めずに alm wait {id} --on "引き受けをプッシュできません：<理由>" で保留にし、このセッションを終えてください。断られたら、別のセッションが先に引き受けています：進めずに、このセッションを終えてください。引き受けに成功したら、まず alm claim が表示するパスのタスク説明ファイルを読み、それに従ってから手順 2 へ進みます。
 2. 読む：alm show {id}（説明と最新の引き継ぎ）。
 3. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
 4. 作業中はプロジェクトのハートビート間隔（既定は 10 分ごと、alm heartbeat-settings を参照）で alm beat {id} --as <あなたのセッション名> --doing "<作業内容>" を送り、タスクバッグにコミット・プッシュして、案内に従い進行中の作業（WIP）も作業ブランチへプッシュしてください（push は git push origin refs/heads/<ブランチ名> で）。長い手順の前には alm beat {id} --as <あなたのセッション名> --busy <時間> で知らせてください。
@@ -252,7 +252,7 @@ pub fn monitor_request(
 
 {mode}
 
-{task_context}1. Claim it before anything else, as AGENTS.md says, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: park the task (alm wait {id} --on "The claim cannot be pushed: <why>") and end this session. If the claim is refused, another session got it first: do not work it, end this session.
+{task_context}1. Claim it before anything else, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: park the task (alm wait {id} --on "The claim cannot be pushed: <why>") and end this session. If the claim is refused, another session got it first: do not work it, end this session. Once the claim succeeds, first read the task instructions file at the path alm claim prints, follow it, then go on to step 2.
 2. Read it: alm show {id} (its description and latest handoff note).
 3. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 4. While working, send a heartbeat at least every project heartbeat interval (10 min by default; see alm heartbeat-settings): run alm beat {id} --as <your session name> --doing "<what you are doing>", commit and push the heartbeat to the taskbag, and push work in progress (WIP) to the working branch as prompted (push with git push origin refs/heads/<branch>); declare long steps ahead of time with alm beat {id} --as <your session name> --busy <length>.
@@ -570,6 +570,38 @@ mod tests {
         assert!(en_agy.contains("only a standalone ordinary push"));
         assert!(en_agy.contains("git -C <taskbag> add / commit / push"));
         assert!(en_agy.contains("alm beat A01-1 --as"));
+    }
+
+    /// Task-A03-fennel849: the request no longer points the session at AGENTS.md for the claim
+    /// rules; after a successful claim it says to read the instruction file alm claim writes, at
+    /// the path the claim prints.
+    #[test]
+    fn the_request_says_to_read_the_instruction_file_after_the_claim() {
+        let request = |language: &str| {
+            monitor_request("A01-1", "x", "tb", language, "claude_cli", None, false, None, false)
+        };
+        let en = request("en");
+        assert!(
+            en.contains(
+                "Once the claim succeeds, first read the task instructions file at the path alm claim prints, follow it, then go on to step 2."
+            ),
+            "{en}"
+        );
+        assert!(!en.contains("AGENTS.md"));
+        let zh = request("zh-CN");
+        assert!(
+            zh.contains("认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。"),
+            "{zh}"
+        );
+        assert!(!zh.contains("AGENTS.md"));
+        let ja = request("ja");
+        assert!(
+            ja.contains(
+                "引き受けに成功したら、まず alm claim が表示するパスのタスク説明ファイルを読み、それに従ってから手順 2 へ進みます。"
+            ),
+            "{ja}"
+        );
+        assert!(!ja.contains("AGENTS.md"));
     }
 
     /// Task-A03-elixir571: the paragraph has one source — the monitoring request embeds exactly
