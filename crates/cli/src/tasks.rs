@@ -258,8 +258,9 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     _ => {}
                 }
                 if let Some(detail) = brief_error {
-                    done.text
-                        .push_str(&format!("  Fact: task instructions were not swept: {detail}\n"));
+                    done.text.push_str(&format!(
+                        "  Fact: task instructions were not swept: {detail}\n"
+                    ));
                 }
                 // Decision 0027 § 3 (Task-A01-steam844): the rules to judge the risk by, and one
                 // sentence with the command when none is recorded. alm tells; it refuses nothing.
@@ -735,8 +736,9 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                     _ => {}
                 }
                 if let Some(detail) = brief_error {
-                    done.text
-                        .push_str(&format!("  Fact: task instructions were not swept: {detail}\n"));
+                    done.text.push_str(&format!(
+                        "  Fact: task instructions were not swept: {detail}\n"
+                    ));
                 }
                 done
             })

@@ -873,7 +873,11 @@ mod tests {
             "# Allomos — agent working guide\n\n- **Docs:** read the docs.\n",
         )
         .unwrap();
-        fs::write(dir.join("CLAUDE.md"), "# Allomos — Claude entry point\n\n@AGENTS.md\n").unwrap();
+        fs::write(
+            dir.join("CLAUDE.md"),
+            "# Allomos — Claude entry point\n\n@AGENTS.md\n",
+        )
+        .unwrap();
         let c = check_connected(&root).unwrap();
         assert!(c.sections.is_empty(), "{:?}", c.sections);
         assert_eq!(c.outdated_files(), Vec::<String>::new());

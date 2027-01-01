@@ -632,8 +632,8 @@ fn racing_claims_have_exactly_one_winner() {
     let briefs = fs::read_dir(root.join(".tmp-briefs")).unwrap();
     assert_eq!(briefs.count(), ROUNDS);
     for i in 0..ROUNDS {
-        let text = fs::read_to_string(root.join(".tmp-briefs").join(format!("R-{i:02}.md")))
-            .unwrap();
+        let text =
+            fs::read_to_string(root.join(".tmp-briefs").join(format!("R-{i:02}.md"))).unwrap();
         assert!(text.contains(&format!("task: R-{i:02}\n")), "{text}");
         assert!(text.contains("holder: "), "{text}");
     }
@@ -1649,14 +1649,14 @@ fn the_instruction_file_lives_between_claim_and_done_or_drop() {
     assert!(text.contains("task: A01-01\n"), "{text}");
     assert!(text.contains("holder: a\n"), "{text}");
     assert!(
-        v["brief"].as_str().unwrap().ends_with(".tmp-briefs/A01-01.md"),
+        v["brief"]
+            .as_str()
+            .unwrap()
+            .ends_with(".tmp-briefs/A01-01.md"),
         "{v}"
     );
     for c in v["git_commands"].as_array().unwrap() {
-        assert!(
-            !c.as_str().unwrap().contains(".tmp-briefs"),
-            "{c}"
-        );
+        assert!(!c.as_str().unwrap().contains(".tmp-briefs"), "{c}");
     }
     // The done deletes it and says so.
     let steps = tmp("steps-brief").join("steps.md");
@@ -1681,7 +1681,10 @@ fn the_instruction_file_lives_between_claim_and_done_or_drop() {
     let v = ok(&repo, &["--as", "b", "claim", "A01-02"]);
     assert!(brief2.is_file());
     assert!(
-        v["brief"].as_str().unwrap().ends_with(".tmp-briefs/A01-02.md"),
+        v["brief"]
+            .as_str()
+            .unwrap()
+            .ends_with(".tmp-briefs/A01-02.md"),
         "{v}"
     );
     let v = ok(&repo, &["--as", "b", "drop", "A01-02"]);
@@ -3096,7 +3099,10 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
 
     // The agent renews it from `alm brief`: no more warning.
     let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    let heading = format!("## Tasks: Allomos (v{})", allomos_store::versions::SECTION_VERSION);
+    let heading = format!(
+        "## Tasks: Allomos (v{})",
+        allomos_store::versions::SECTION_VERSION
+    );
     assert!(brief.starts_with(&heading), "{brief}");
     assert!(!brief.contains("alm quota"), "{brief}");
     // The opening sentence: where `alm` is not installed, an agent ignores the section and
@@ -3128,7 +3134,11 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         "# Allomos — agent working guide\n\nShared rules for every AI agent.\n",
     )
     .unwrap();
-    fs::write(repo.join("CLAUDE.md"), "# Allomos — Claude entry point\n\n@AGENTS.md\n").unwrap();
+    fs::write(
+        repo.join("CLAUDE.md"),
+        "# Allomos — Claude entry point\n\n@AGENTS.md\n",
+    )
+    .unwrap();
     for args in [&["next"][..], &["list"], &["show", "A01-01"], &["human"]] {
         let v = ok(&repo, args);
         assert_eq!(v["warnings"], json!([]), "{args:?}");

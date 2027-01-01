@@ -578,7 +578,17 @@ mod tests {
     #[test]
     fn the_request_says_to_read_the_instruction_file_after_the_claim() {
         let request = |language: &str| {
-            monitor_request("A01-1", "x", "tb", language, "claude_cli", None, false, None, false)
+            monitor_request(
+                "A01-1",
+                "x",
+                "tb",
+                language,
+                "claude_cli",
+                None,
+                false,
+                None,
+                false,
+            )
         };
         let en = request("en");
         assert!(
@@ -590,7 +600,9 @@ mod tests {
         assert!(!en.contains("AGENTS.md"));
         let zh = request("zh-CN");
         assert!(
-            zh.contains("认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。"),
+            zh.contains(
+                "认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。"
+            ),
             "{zh}"
         );
         assert!(!zh.contains("AGENTS.md"));

@@ -68,11 +68,7 @@ task: {}\n",
         text.push_str(&format!("holder: {holder}\n"));
     }
     if let Some(session) = &task.session {
-        let mut who = session
-            .agent
-            .as_deref()
-            .unwrap_or("")
-            .to_string();
+        let mut who = session.agent.as_deref().unwrap_or("").to_string();
         for part in [&session.id, &session.kind, &session.app_session_id] {
             if let Some(p) = part.as_deref().filter(|p| !p.is_empty()) {
                 who.push(' ');
@@ -108,7 +104,10 @@ fn ensure_ignore(root: &Path) -> io::Result<bool> {
         return Ok(true);
     }
     let gap = if text.ends_with('\n') { "" } else { "\n" };
-    let mut f = fs::OpenOptions::new().append(true).create(true).open(&file)?;
+    let mut f = fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(&file)?;
     f.write_all(format!("{gap}{IGNORE_LINE}\n").as_bytes())?;
     Ok(true)
 }
@@ -238,7 +237,8 @@ mod tests {
         let root = base.join(".allomos/taskbag");
         init(&root, "p", "P").unwrap();
         let mut bag = load(&root).taskbag.unwrap();
-        bag.tasks.push(task("A01-1", State::InProgress, Some(holder), session));
+        bag.tasks
+            .push(task("A01-1", State::InProgress, Some(holder), session));
         (root, bag)
     }
 
@@ -251,7 +251,10 @@ mod tests {
         assert_eq!(file, root.join(BRIEFS_DIR).join("A01-1.md"));
         assert!(!ignore_added, "the .gitignore already keeps the line");
         let text = fs::read_to_string(&file).unwrap();
-        assert!(text.starts_with("# Allomos task instructions: A01-1\n"), "{text}");
+        assert!(
+            text.starts_with("# Allomos task instructions: A01-1\n"),
+            "{text}"
+        );
         assert!(text.contains("task: A01-1\n"));
         assert!(text.contains("title: Task A01-1\n"));
         assert!(text.contains(&format!("rules: v{}\n", versions::SECTION_VERSION)));
@@ -272,7 +275,12 @@ mod tests {
         let held = bag.tasks[0].clone();
         write(&root, &held, None, None).unwrap();
         // A new claim by another session: the file is rewritten with the new holder.
-        let next = task("A01-1", State::InProgress, Some("claude/new"), Some("new_id"));
+        let next = task(
+            "A01-1",
+            State::InProgress,
+            Some("claude/new"),
+            Some("new_id"),
+        );
         let (file, _) = write(&root, &next, Some("main"), Some("claude/new-work")).unwrap();
         let text = fs::read_to_string(&file).unwrap();
         assert!(text.contains("holder: claude/new\n"));
@@ -287,7 +295,11 @@ mod tests {
         let base = tmp("runfile-ignore");
         let (root, bag) = held_taskbag(&base, "claude/sess", None);
         // A taskbag whose .gitignore has the line already: kept as it is, nothing appended.
-        fs::write(root.join(".gitignore"), "# Allomos's own working files. Never commit them.\n.lock\n.tmp-*\n").unwrap();
+        fs::write(
+            root.join(".gitignore"),
+            "# Allomos's own working files. Never commit them.\n.lock\n.tmp-*\n",
+        )
+        .unwrap();
         write(&root, &bag.tasks[0], None, None).unwrap();
         assert_eq!(
             fs::read_to_string(root.join(".gitignore")).unwrap(),
@@ -296,12 +308,18 @@ mod tests {
         // One without the line: it is appended once, earlier content kept, and the caller is
         // told the tracked file changed.
         fs::write(root.join(".gitignore"), "other\n").unwrap();
-        assert!(write(&root, &bag.tasks[0], None, None).unwrap().1, "appended: reported");
+        assert!(
+            write(&root, &bag.tasks[0], None, None).unwrap().1,
+            "appended: reported"
+        );
         assert_eq!(
             fs::read_to_string(root.join(".gitignore")).unwrap(),
             "other\n.tmp-*\n"
         );
-        assert!(!write(&root, &bag.tasks[0], None, None).unwrap().1, "never twice");
+        assert!(
+            !write(&root, &bag.tasks[0], None, None).unwrap().1,
+            "never twice"
+        );
         assert_eq!(
             fs::read_to_string(root.join(".gitignore")).unwrap(),
             "other\n.tmp-*\n",
@@ -309,12 +327,24 @@ mod tests {
         );
         // A CRLF checkout still counts: the line is there, nothing appended.
         fs::write(root.join(".gitignore"), "other\r\n.tmp-*\r\n").unwrap();
-        assert!(!write(&root, &bag.tasks[0], None, None).unwrap().1, "CRLF counts");
-        assert_eq!(fs::read_to_string(root.join(".gitignore")).unwrap(), "other\r\n.tmp-*\r\n");
+        assert!(
+            !write(&root, &bag.tasks[0], None, None).unwrap().1,
+            "CRLF counts"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join(".gitignore")).unwrap(),
+            "other\r\n.tmp-*\r\n"
+        );
         // No .gitignore at all: it is created with Allomos's own content, and reported.
         fs::remove_file(root.join(".gitignore")).unwrap();
-        assert!(write(&root, &bag.tasks[0], None, None).unwrap().1, "created: reported");
-        assert_eq!(fs::read_to_string(root.join(".gitignore")).unwrap(), super::GITIGNORE);
+        assert!(
+            write(&root, &bag.tasks[0], None, None).unwrap().1,
+            "created: reported"
+        );
+        assert_eq!(
+            fs::read_to_string(root.join(".gitignore")).unwrap(),
+            super::GITIGNORE
+        );
         fs::remove_dir_all(&base).unwrap();
     }
 
@@ -326,7 +356,10 @@ mod tests {
         let mut done = bag.tasks[0].clone();
         done.state = State::Done;
         bag.tasks[0] = done;
-        assert_eq!(finish(&root, &bag, "A01-1").unwrap(), vec!["A01-1".to_string()]);
+        assert_eq!(
+            finish(&root, &bag, "A01-1").unwrap(),
+            vec!["A01-1".to_string()]
+        );
         assert!(!path(&root, "A01-1").exists());
         // No file at all: nothing to delete, no error.
         assert!(finish(&root, &bag, "A01-1").unwrap().is_empty());
@@ -362,11 +395,17 @@ mod tests {
         let mut deleted = finish(&root, &bag, "A01-1").unwrap();
         deleted.sort();
         assert_eq!(deleted, vec!["A01-1", "A01-2", "A01-3", "A01-5"]);
-        assert!(!path(&root, "A01-1").exists(), "the finished task's own file goes");
+        assert!(
+            !path(&root, "A01-1").exists(),
+            "the finished task's own file goes"
+        );
         assert!(!path(&root, "A01-2").exists(), "a done task's file goes");
         assert!(!path(&root, "A01-3").exists(), "a dropped task's file goes");
         assert!(!path(&root, "A01-5").exists(), "a stale holder's file goes");
-        assert!(path(&root, "A01-4").exists(), "the same holder's file stays");
+        assert!(
+            path(&root, "A01-4").exists(),
+            "the same holder's file stays"
+        );
         assert!(path(&root, "A01-9").exists(), "a gone task's file stays");
         fs::remove_dir_all(&base).unwrap();
     }
@@ -407,8 +446,16 @@ mod tests {
         let base = tmp("runfile-unreadable");
         let (root, bag) = held_taskbag(&base, "claude/sess", None);
         fs::create_dir_all(root.join(BRIEFS_DIR)).unwrap();
-        fs::write(root.join(BRIEFS_DIR).join("junk.md"), "not a registration at all\n").unwrap();
-        fs::write(root.join(BRIEFS_DIR).join("notes.txt"), "task: A01-1\nholder: nobody\n").unwrap();
+        fs::write(
+            root.join(BRIEFS_DIR).join("junk.md"),
+            "not a registration at all\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join(BRIEFS_DIR).join("notes.txt"),
+            "task: A01-1\nholder: nobody\n",
+        )
+        .unwrap();
         let deleted = finish(&root, &bag, "A01-1").unwrap();
         assert!(deleted.is_empty(), "{deleted:?}");
         assert!(root.join(BRIEFS_DIR).join("junk.md").exists());
