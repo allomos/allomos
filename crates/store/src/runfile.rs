@@ -21,16 +21,23 @@ pub fn path(root: &Path, task_id: &str) -> PathBuf {
     root.join(BRIEFS_DIR).join(format!("{task_id}.md"))
 }
 
-/// Writes the instruction file for a task that was just claimed, and returns its path.
+/// Writes the instruction file for a task that was just claimed, and returns its path and whether
+/// the taskbag's `.gitignore` was created or had [`IGNORE_LINE`] appended, so the caller can tell
+/// the agent to commit that change.
 ///
 /// The file holds the task's registration (its id, holder, claiming session and branches) and the
 /// rules for working it: what [`agent_section_for`] prints for the project, so the file always
 /// carries this Allomos's section. Writing the file also makes sure the taskbag's `.gitignore`
 /// keeps `.tmp-*` out of version control, so the file is never committed.
-pub fn write(root: &Path, task: &Task, base: Option<&str>, working: Option<&str>) -> io::Result<PathBuf> {
+pub fn write(
+    root: &Path,
+    task: &Task,
+    base: Option<&str>,
+    working: Option<&str>,
+) -> io::Result<(PathBuf, bool)> {
     let folder = root.join(BRIEFS_DIR);
     fs::create_dir_all(&folder)?;
-    ensure_ignore(root)?;
+    let ignore_added = ensure_ignore(root)?;
     let project = versions::project_folder(root);
     let mut text = registration(task, base, working);
     // A separator ends the registration, so the rules below can never read as registration.
@@ -38,7 +45,7 @@ pub fn write(root: &Path, task: &Task, base: Option<&str>, working: Option<&str>
     text.push_str(&agent_section_for(&project, root));
     let file = path(root, &task.id);
     fs::write(&file, text)?;
-    Ok(file)
+    Ok((file, ignore_added))
 }
 
 /// The registration header: which task and rule version it is for, who holds the task, which
@@ -88,19 +95,22 @@ task: {}\n",
 
 /// Appends [`IGNORE_LINE`] to the taskbag's `.gitignore` when it is not there already, so the
 /// instruction files are never committed. An existing `.gitignore` is kept as it is; one that is
-/// missing is created with Allomos's own default content.
-fn ensure_ignore(root: &Path) -> io::Result<()> {
+/// missing is created with Allomos's own default content. Returns whether the file was created or
+/// changed, so the caller can tell the agent that a tracked file changed.
+fn ensure_ignore(root: &Path) -> io::Result<bool> {
     let file = root.join(".gitignore");
     let text = read_text(&file).unwrap_or_default();
     if text.lines().any(|l| l.trim() == IGNORE_LINE) {
-        return Ok(());
+        return Ok(false);
     }
     if text.trim().is_empty() {
-        return fs::write(&file, super::GITIGNORE);
+        fs::write(&file, super::GITIGNORE)?;
+        return Ok(true);
     }
     let gap = if text.ends_with('\n') { "" } else { "\n" };
     let mut f = fs::OpenOptions::new().append(true).create(true).open(&file)?;
-    f.write_all(format!("{gap}{IGNORE_LINE}\n").as_bytes())
+    f.write_all(format!("{gap}{IGNORE_LINE}\n").as_bytes())?;
+    Ok(true)
 }
 
 /// Deletes the instruction file of `task_id` and sweeps the folder: every other file whose task
@@ -237,8 +247,9 @@ mod tests {
         let base = tmp("runfile-write");
         let (root, bag) = held_taskbag(&base, "claude/sess", Some("local_1"));
         let held = bag.tasks[0].clone();
-        let file = write(&root, &held, Some("main"), Some("claude/work")).unwrap();
+        let (file, ignore_added) = write(&root, &held, Some("main"), Some("claude/work")).unwrap();
         assert_eq!(file, root.join(BRIEFS_DIR).join("A01-1.md"));
+        assert!(!ignore_added, "the .gitignore already keeps the line");
         let text = fs::read_to_string(&file).unwrap();
         assert!(text.starts_with("# Allomos task instructions: A01-1\n"), "{text}");
         assert!(text.contains("task: A01-1\n"));
@@ -262,7 +273,7 @@ mod tests {
         write(&root, &held, None, None).unwrap();
         // A new claim by another session: the file is rewritten with the new holder.
         let next = task("A01-1", State::InProgress, Some("claude/new"), Some("new_id"));
-        let file = write(&root, &next, Some("main"), Some("claude/new-work")).unwrap();
+        let (file, _) = write(&root, &next, Some("main"), Some("claude/new-work")).unwrap();
         let text = fs::read_to_string(&file).unwrap();
         assert!(text.contains("holder: claude/new\n"));
         assert!(text.contains("session: claude-code new_id\n"));
@@ -282,14 +293,15 @@ mod tests {
             fs::read_to_string(root.join(".gitignore")).unwrap(),
             "# Allomos's own working files. Never commit them.\n.lock\n.tmp-*\n"
         );
-        // One without the line: it is appended once, earlier content kept.
+        // One without the line: it is appended once, earlier content kept, and the caller is
+        // told the tracked file changed.
         fs::write(root.join(".gitignore"), "other\n").unwrap();
-        write(&root, &bag.tasks[0], None, None).unwrap();
+        assert!(write(&root, &bag.tasks[0], None, None).unwrap().1, "appended: reported");
         assert_eq!(
             fs::read_to_string(root.join(".gitignore")).unwrap(),
             "other\n.tmp-*\n"
         );
-        write(&root, &bag.tasks[0], None, None).unwrap();
+        assert!(!write(&root, &bag.tasks[0], None, None).unwrap().1, "never twice");
         assert_eq!(
             fs::read_to_string(root.join(".gitignore")).unwrap(),
             "other\n.tmp-*\n",
@@ -297,11 +309,11 @@ mod tests {
         );
         // A CRLF checkout still counts: the line is there, nothing appended.
         fs::write(root.join(".gitignore"), "other\r\n.tmp-*\r\n").unwrap();
-        write(&root, &bag.tasks[0], None, None).unwrap();
+        assert!(!write(&root, &bag.tasks[0], None, None).unwrap().1, "CRLF counts");
         assert_eq!(fs::read_to_string(root.join(".gitignore")).unwrap(), "other\r\n.tmp-*\r\n");
-        // No .gitignore at all: it is created with Allomos's own content.
+        // No .gitignore at all: it is created with Allomos's own content, and reported.
         fs::remove_file(root.join(".gitignore")).unwrap();
-        write(&root, &bag.tasks[0], None, None).unwrap();
+        assert!(write(&root, &bag.tasks[0], None, None).unwrap().1, "created: reported");
         assert_eq!(fs::read_to_string(root.join(".gitignore")).unwrap(), super::GITIGNORE);
         fs::remove_dir_all(&base).unwrap();
     }

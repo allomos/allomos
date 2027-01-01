@@ -17,7 +17,7 @@
 | [product/AI-GENERATED-PROJECTS.md](./product/AI-GENERATED-PROJECTS.md) | Leader → supplied prompt → external agent → generated files → Allomos project; proposed validation/adoption rules; **dropped** 2026-10-20 (Build a new app… is enough) | record |
 | [product/INTERFACES.md](./product/INTERFACES.md) | Human desktop/mobile scope, browser/CLI consideration and proposed shared task operations for GUI, agents and imports | contract |
 | **workflow/** | | |
-| [workflow/CODING_RULES.md](./workflow/CODING_RULES.md) | Rules for every change to this repository's code: layout, versions, checks, how `alm` behaves. How agents work is told by `alm` and [AGENTS.md](../AGENTS.md) | contract |
+| [workflow/CODING_RULES.md](./workflow/CODING_RULES.md) | Rules for every change to this repository's code: layout, versions, checks, how `alm` behaves. Shared rules live in [AGENTS.md](../AGENTS.md); how agents work a task is told by `alm` at claim time, in the task's instruction file | contract |
 | [workflow/RUN_AND_PUBLISH.md](./workflow/RUN_AND_PUBLISH.md) | Read when you do it: publishing the agent-model list and the prompt library, installing `alm`, running the app, building for Windows | contract |
 | [decisions/](./decisions/README.md) | One record per decision, with status (open / proposed / accepted) | decisions |
 | [discussions/](./discussions/) | Dated records of planning discussions with the owner | history |

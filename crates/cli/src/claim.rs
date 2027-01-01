@@ -78,11 +78,18 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 at.branches.base.as_deref(),
                 at.branches.working.as_deref(),
             ) {
-                Ok(file) => {
+                Ok((file, ignore_added)) => {
                     text.push_str(&format!(
                         "  task instructions: {} — read them and follow them; `alm done` or `alm drop` deletes the file.\n",
                         allomos_store::plain_path(&file).display()
                     ));
+                    if ignore_added {
+                        // The taskbag's `.gitignore` is a tracked file this change touched, and it
+                        // is not among the files the share commands below name: say so.
+                        text.push_str(
+                            "  added `.tmp-*` to the taskbag's `.gitignore` — commit that change with the taskbag.\n",
+                        );
+                    }
                     brief = Some(allomos_store::plain_path(&file).display().to_string());
                 }
                 Err(e) => extra_warnings.push(Problem::WriteFailed {
