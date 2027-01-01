@@ -453,6 +453,7 @@
   "fig.in_repo": "あなたのリポジトリに",
   "problem.taskbag_newer": "このタスクバッグは新しいバージョンの「肩代」で書かれています（形式 {found}）が、今のアプリが読めるのは {supported} までです。使うには、今すぐ「肩代」を更新してください。",
   "problem.instructions_outdated": "{files} にある「肩代」の説明が古くなっています（この「肩代」が書くのは第 {current} 版です）。",
+  "problem.instructions_updated": "{files} を更新しました：「肩代」の古い節を削除し、ほかの部分はそのままにしました。",
   "update.notice_section": "{files} にある「肩代」の説明が古くなっています。AI エージェントが書き直せます。",
   "update.title": "説明を更新",
   "update.body": "AI エージェントを一つ選んでください。「肩代」はプロジェクトのフォルダーでそれを開き、AGENTS.md と CLAUDE.md にある「肩代」の説明を今の「肩代」に合わせる依頼を入力しておきます。自分で送るまで、何も送られません。「肩代」がこれらのファイルを自分で変えることはありません。",

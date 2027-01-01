@@ -117,6 +117,9 @@ problems! {
     NothingToMoveIn { path } => "nothing_to_move_in", "There is nothing to move in: the taskbag at {path} is not from an older Allomos, and no older taskbag is waiting beside it to be moved in.";
     /// A warning: Allomos's section in AGENTS.md / CLAUDE.md is out of date (Task-A01-25).
     InstructionsOutdated { files, current } => "instructions_outdated", "Allomos's section in {files} is out of date (this Allomos writes version {current}). Update it now: replace that section with the output of `alm brief`, keep the rest of the file, and commit only those files.";
+    /// A warning: the outdated section was removed for the person (Task-A03-drill081, the lazy
+    /// migration, approver 2027-01-02). `alm` itself changed the file.
+    InstructionsUpdated { files } => "instructions_updated", "{files} has been updated: its outdated Allomos section is gone, and the rest of the file is as it was. The rules an agent working a task follows are no longer kept in the project's instruction file; `alm` writes them into the instruction file under the taskbag when a task is claimed. Save the change in your version control tool and tell the person the file has been updated.";
     /// A handoff gate is not a percentage (Task-A03-06).
     InvalidPercent { value } => "invalid_percent", "\"{value}\" is not a percentage. Use a whole number from 0 to 100.";
     /// `alm handoff` with no words for the task's handoff note (Task-A03-polar770).

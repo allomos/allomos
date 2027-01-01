@@ -453,6 +453,7 @@
   "fig.in_repo": "in your repository",
   "problem.taskbag_newer": "This taskbag was written by a newer Allomos (format {found}), while the current app reads {supported}. Update Allomos now to work with it.",
   "problem.instructions_outdated": "Allomos's instructions in {files} are out of date (this Allomos writes version {current}).",
+  "problem.instructions_updated": "{files} has been updated: Allomos's outdated section is gone and the rest of the file is as it was.",
   "update.notice_section": "Allomos's instructions in {files} are out of date. An AI agent can renew them.",
   "update.title": "Update the instructions",
   "update.body": "Choose one of your AI agents. Allomos opens it in your project folder with a request already typed in, asking it to renew Allomos's instructions in AGENTS.md and CLAUDE.md for this Allomos. Nothing is sent until you send it yourself. Allomos does not change these files itself.",

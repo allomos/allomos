@@ -201,7 +201,8 @@ export const desktopMessenger: Messenger = {
   heartbeatHookApply: (root, action) => invoke<HeartbeatHook>("heartbeat_hook_apply", { root, action }),
   instructionFiles: (project) => invoke<InstructionFiles>("instruction_files", { project }),
   agentsSetUp: (taskbag) => invoke<string[]>("agents_set_up", { taskbag }),
-  writeAgentFiles: (project) => invoke<string[]>("write_agent_files", { project }),
+  writeAgentFiles: (project, taskbag) =>
+    invoke<string[]>("write_agent_files", { project, taskbag }),
   agentStatus: (root) => invoke<AgentStatus>("agent_status", { root }),
   agentSetupOf: (project) => invoke<AgentStatus["setup"]>("agent_setup_of", { project }),
   versionCheck: (root) => invoke<VersionCheck | null>("version_check", { root }),

@@ -167,7 +167,11 @@ use crate::{AGENT_SECTION_HEADING, PROJECT_FILE, picked_folder, tells_agents};
 /// temporary instruction file that `alm claim` writes under the taskbag (approver 2027-01-01,
 /// Task-A03-fennel849). Only the section heading counts as a section now: a project whose
 /// `AGENTS.md` mentions Allomos without the heading holds no section and is never outdated.
-pub const SECTION_VERSION: u32 = 56;
+/// 57: the old section is gone for good (approver 2027-01-02, Task-A03-drill081): at a project's
+/// next run an outdated section is removed from `AGENTS.md` / `CLAUDE.md`, keeping the rest of the
+/// file, and the person is told the file has been updated; a new project and a newly bound folder
+/// get a short pointer to the taskbag instead of a copy of the rules.
+pub const SECTION_VERSION: u32 = 57;
 
 /// The taskbag's format compared with this Allomos's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -582,6 +586,19 @@ pub fn connected_project(root: &Path) -> Option<std::path::PathBuf> {
     told.then_some(folder)
 }
 
+/// [`check_connected`] for a taskbag, after an older project has lost its outdated section. The
+/// lazy migration (approver 2027-01-02, Task-A03-drill081): the rules no longer stay in a
+/// project's `AGENTS.md`, so the section an older Allomos wrote there is removed at this project's
+/// next run — an `alm` command in that folder, or the Allomos app opening it — and the rest of
+/// each file is kept. Returns the instruction files whose section was removed; the caller tells
+/// the person the file has been updated.
+pub fn renew_sections(root: &Path) -> Vec<String> {
+    let Some(project) = connected_project(root) else {
+        return Vec::new();
+    };
+    crate::folders::remove_outdated_sections(&project).unwrap_or_default()
+}
+
 pub(crate) fn normalize(path: &Path) -> std::path::PathBuf {
     let mut clean = std::path::PathBuf::new();
     for part in path.components() {
@@ -938,6 +955,63 @@ mod tests {
         .unwrap();
         let c = check_connected(&root).unwrap();
         assert_eq!(c.outdated_files(), vec!["CLAUDE.md".to_string()]);
+    }
+
+    #[test]
+    fn an_old_section_is_removed_at_the_projects_next_run() {
+        // Approver 2027-01-02 (Task-A03-drill081): the lazy migration. An older project loses its
+        // old copy of the rules when it is next run (an `alm` command there, or the app opening it),
+        // and the rest of the file is kept; a section of this version is left alone.
+        let (dir, root) = project("renew");
+        fs::write(
+            dir.join("AGENTS.md"),
+            "# Rules\n\nRead the docs.\n\n## Tasks: Allomos (v22)\n\nStart with `alm next`.\n\n## Ours\n\nKeep this.\n\nWork with `alm next`.\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("CLAUDE.md"),
+            "@AGENTS.md\n\n## Tasks: Allomos (v9)\n\nalm claim\n",
+        )
+        .unwrap();
+        assert_eq!(
+            check_connected(&root).unwrap().outdated_files(),
+            vec!["AGENTS.md".to_string(), "CLAUDE.md".to_string()]
+        );
+
+        let changed = renew_sections(&root);
+        assert_eq!(changed, vec!["AGENTS.md".to_string(), "CLAUDE.md".to_string()]);
+        // Every other line stays, in order.
+        assert_eq!(
+            fs::read_to_string(dir.join("AGENTS.md")).unwrap(),
+            "# Rules\n\nRead the docs.\n\n## Ours\n\nKeep this.\n\nWork with `alm next`.\n"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
+            "@AGENTS.md\n"
+        );
+        // Nothing left to renew, and running it again changes nothing.
+        let c = check_connected(&root).unwrap();
+        assert!(c.sections.is_empty(), "{:?}", c.sections);
+        assert!(!c.needs_update());
+        assert_eq!(c.instructions_warning(), None);
+        assert!(renew_sections(&root).is_empty());
+
+        // A section of this Allomos's version stays: the rules an agent still keeps in AGENTS.md.
+        fs::write(dir.join("AGENTS.md"), format!("# Rules\n\n{}", agent_section())).unwrap();
+        assert!(renew_sections(&root).is_empty());
+        assert_eq!(
+            fs::read_to_string(dir.join("AGENTS.md")).unwrap(),
+            format!("# Rules\n\n{}", agent_section())
+        );
+
+        // Not connected (no instruction file mentions Allomos): nothing is changed, nothing read.
+        let (dir, root) = project("renew-not-connected");
+        fs::write(dir.join("AGENTS.md"), "# Rules\n\nRead the docs.\n").unwrap();
+        assert!(renew_sections(&root).is_empty());
+        assert_eq!(
+            fs::read_to_string(dir.join("AGENTS.md")).unwrap(),
+            "# Rules\n\nRead the docs.\n"
+        );
     }
 
     #[test]

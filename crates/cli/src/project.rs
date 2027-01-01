@@ -60,7 +60,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             let project = picked_folder(&root).unwrap_or(&root).to_path_buf();
             let agent_setup = (!*write_agent_files).then(|| agent_setup_request(&project, &root));
             if let (true, Some(folder)) = (*write_agent_files, picked_folder(&root)) {
-                match add_agent_instructions(folder) {
+                match add_agent_instructions(folder, &root) {
                     Ok(files) => agent_files = files,
                     Err(e) => warnings.push(Problem::WriteFailed {
                         path: folder.join("AGENTS.md").display().to_string(),
@@ -70,7 +70,7 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
             }
             if !agent_files.is_empty() {
                 text.push_str(&format!(
-                    "Added Allomos's section for AI agents to {}\n",
+                    "Told the AI agents about Allomos's taskbag in {}\n",
                     agent_files.join(" and ")
                 ));
             }

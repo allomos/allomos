@@ -203,7 +203,7 @@ export function AgentsPanel({
     setError(null);
     try {
       const before = await filesNow();
-      const files = await messenger.writeAgentFiles(project);
+      const files = await messenger.writeAgentFiles(project, taskbag);
       onDone({
         message: files.length > 0 ? t("agents.written", { files: files.join(", ") }) : null,
         watch: { project, before },

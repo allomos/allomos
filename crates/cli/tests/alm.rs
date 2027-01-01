@@ -2080,7 +2080,13 @@ fn init_asks_the_agent_or_writes_when_told() {
     assert_eq!(v["agent_files"], json!(["AGENTS.md", "CLAUDE.md"]));
     assert_eq!(v["agent_setup"], Value::Null);
     let agents = fs::read_to_string(dir.join("AGENTS.md")).unwrap();
-    assert!(agents.starts_with("# Ours\n\n## Tasks: Allomos") && agents.contains("alm next"));
+    // Task-A03-drill081: the pointer to the taskbag, not a copy of the rules.
+    assert!(
+        agents.starts_with("# Ours\n\nAllomos keeps this project's tasks")
+            && agents.contains("`alm next`")
+            && !agents.contains("## Tasks: Allomos"),
+        "{agents}"
+    );
     assert_eq!(
         fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
         "@AGENTS.md\n"
@@ -3072,60 +3078,63 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
     let v = ok(&repo, &["next"]);
     assert_eq!(v["warnings"], json!([]));
 
-    // A section from before versions: every command works, and warns.
+    // Task-A03-drill081: a project whose AGENTS.md still holds an older Allomos section loses it
+    // at this run. `alm` removes the whole section, keeps the rest of the file, and warns that the
+    // file has been updated, so the agent tells the person.
     fs::write(
         repo.join("AGENTS.md"),
         "# Rules\n\n## Tasks: Allomos\n\nStart with `alm next`.\n",
     )
     .unwrap();
     fs::write(repo.join("CLAUDE.md"), "@AGENTS.md\n").unwrap();
+    let v = ok(&repo, &["next"]);
+    assert_eq!(v["warnings"][0]["code"], "instructions_updated", "{v}");
+    assert_eq!(v["warnings"][0]["params"]["files"], "AGENTS.md");
+    assert!(
+        v["warnings"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("has been updated"),
+        "{v}"
+    );
+    // The section is gone, every other line kept.
+    assert_eq!(
+        fs::read_to_string(repo.join("AGENTS.md")).unwrap(),
+        "# Rules\n"
+    );
+
+    // Every later command works with no warning at all.
     for args in [&["next"][..], &["list"], &["show", "A01-01"], &["human"]] {
         let v = ok(&repo, args);
-        assert_eq!(
-            v["warnings"][0]["code"], "instructions_outdated",
-            "{args:?}"
-        );
-        assert_eq!(v["warnings"][0]["params"]["files"], "AGENTS.md");
-        assert!(
-            v["warnings"][0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("`alm brief`")
-        );
+        assert_eq!(v["warnings"], json!([]), "{args:?}");
     }
     let out = alm(&repo, &["next"]);
     assert_eq!(out.status.code(), Some(0));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("warning [instructions_outdated]"));
-
-    // The agent renews it from `alm brief`: no more warning.
-    let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
-    let heading = format!(
-        "## Tasks: Allomos (v{})",
-        allomos_store::versions::SECTION_VERSION
-    );
-    assert!(brief.starts_with(&heading), "{brief}");
-    assert!(!brief.contains("alm quota"), "{brief}");
-    // The opening sentence: where `alm` is not installed, an agent ignores the section and
-    // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
     assert!(
-        brief.contains("If `alm` is not available on this computer, ignore this section"),
-        "{brief}"
+        !String::from_utf8_lossy(&out.stderr).contains("warning"),
+        "{out:?}"
     );
-    fs::write(repo.join("AGENTS.md"), format!("# Rules\n\n{brief}")).unwrap();
-    let v = ok(&repo, &["next"]);
-    assert_eq!(v["warnings"], json!([]));
 
-    // A v16 section (before personal details were kept out like credentials, Task-A03-29) is out of date too.
+    // A v22 section (before personal details were kept out like credentials, Task-A03-29) goes too,
+    // and a CLAUDE.md that holds its own old copy is cleaned the same way.
     fs::write(
         repo.join("AGENTS.md"),
-        format!(
-            "# Rules\n\n{}",
-            brief.replace(&heading, "## Tasks: Allomos (v22)")
-        ),
+        "# Rules\n\nWork with `alm next`.\n\n## Tasks: Allomos (v22)\n\nalm claim\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.join("CLAUDE.md"),
+        "@AGENTS.md\n\n## Tasks: Allomos (v9)\n\nalm claim\n",
     )
     .unwrap();
     let v = ok(&repo, &["next"]);
-    assert_eq!(v["warnings"][0]["code"], "instructions_outdated");
+    assert_eq!(v["warnings"][0]["code"], "instructions_updated");
+    assert_eq!(v["warnings"][1]["params"]["files"], "CLAUDE.md");
+    assert_eq!(
+        fs::read_to_string(repo.join("AGENTS.md")).unwrap(),
+        "# Rules\n\nWork with `alm next`.\n"
+    );
+    assert_eq!(fs::read_to_string(repo.join("CLAUDE.md")).unwrap(), "@AGENTS.md\n");
 
     // Task-A03-fennel849: a project whose AGENTS.md mentions Allomos without the section heading
     // holds no section, so every command works with no warning at all.
@@ -3143,6 +3152,57 @@ fn an_out_of_date_section_warns_the_agent_on_every_call() {
         let v = ok(&repo, args);
         assert_eq!(v["warnings"], json!([]), "{args:?}");
     }
+}
+
+/// The rules an agent working a task follows travel in the brief and in the file `alm claim`
+/// writes, not in the project's `AGENTS.md`; the repositories the project notes name stay there.
+#[test]
+fn the_brief_carries_the_rules_and_not_the_repositories() {
+    let repo = filled();
+    let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
+    let heading = format!(
+        "## Tasks: Allomos (v{})",
+        allomos_store::versions::SECTION_VERSION
+    );
+    assert!(brief.starts_with(&heading), "{brief}");
+    assert!(!brief.contains("alm quota"), "{brief}");
+    // The opening sentence: where `alm` is not installed, an agent ignores the section and
+    // works as AGENTS.md's rest and the person ask (Task-A00-jasper229).
+    assert!(
+        brief.contains("If `alm` is not available on this computer, ignore this section"),
+        "{brief}"
+    );
+    // Approver 2027-01-02 (Task-A03-drill081): the repositories stay in the project notes.
+    fs::write(
+        repo.join(".allomos/taskbag/project-notes.md"),
+        "# Project notes\n\n## Repositories\n\n- Code: https://github.com/o/app\n",
+    )
+    .unwrap();
+    let brief = ok(&repo, &["brief"])["brief"].as_str().unwrap().to_string();
+    assert!(
+        !brief.contains("kept online") && !brief.contains("github.com"),
+        "{brief}"
+    );
+}
+
+/// `alm init --write-agent-files` points the project's agents at the taskbag: not a copy of the
+/// rules (approver 2027-01-02, Task-A03-drill081).
+#[test]
+fn init_points_at_the_taskbag_instead_of_writing_the_rules() {
+    let repo = tmp("repo-init-pointer");
+    fs::create_dir(repo.join(".git")).unwrap();
+    let v = ok(&repo, &["init", "--name", "Demo", "--write-agent-files"]);
+    assert_eq!(v["agent_files"], json!(["AGENTS.md", "CLAUDE.md"]));
+    let out = alm(&repo, &["list"]);
+    assert_eq!(out.status.code(), Some(0));
+    let agents = fs::read_to_string(repo.join("AGENTS.md")).unwrap();
+    assert!(agents.contains(".allomos/taskbag") && agents.contains("`alm next`"), "{agents}");
+    assert!(!agents.contains("## Tasks: Allomos"), "{agents}");
+    assert!(!agents.contains("alm guide github-release"), "{agents}");
+    assert_eq!(
+        fs::read_to_string(repo.join("CLAUDE.md")).unwrap(),
+        "@AGENTS.md\n"
+    );
 }
 
 /// The project notes are a standard part of Allomos (Task-A03-20): the brief names them and when
@@ -6696,7 +6756,12 @@ fn project_folders_are_bound_renamed_located_and_unbound() {
         agents.starts_with("# Site\n\nBuild with make.\n"),
         "{agents}"
     );
-    assert!(agents.contains("## Tasks: Allomos"), "{agents}");
+    // Task-A03-drill081: a pointer to the taskbag, not a copy of the rules.
+    assert!(
+        agents.contains("Allomos keeps this project's tasks") && agents.contains(".allomos/taskbag"),
+        "{agents}"
+    );
+    assert!(!agents.contains("## Tasks: Allomos"), "{agents}");
     assert!(
         agents.contains("`../.allomos/taskbag`"),
         "points back: {agents}"

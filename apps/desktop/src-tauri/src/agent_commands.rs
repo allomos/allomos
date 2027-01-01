@@ -654,11 +654,15 @@ pub(crate) fn agent_setup_of(project: PathBuf) -> allomos_store::AgentSetup {
     agent_setup(&project)
 }
 
-/// Write Allomos's section into `project`'s AGENTS.md and CLAUDE.md directly, for when no
-/// agent is available. Returns the files changed.
+/// Point `project`'s AI agents at Allomos's taskbag directly, for when no agent is available: the
+/// pointer to the taskbag, not a copy of the rules (approver 2027-01-02, Task-A03-drill081).
+/// Returns the files changed.
 #[tauri::command(async)]
-pub(crate) fn write_agent_files(project: PathBuf) -> Result<Vec<String>, Problem> {
-    add_agent_instructions(&project).map_err(|e| Problem::WriteFailed {
+pub(crate) fn write_agent_files(
+    project: PathBuf,
+    taskbag: PathBuf,
+) -> Result<Vec<String>, Problem> {
+    add_agent_instructions(&project, &taskbag).map_err(|e| Problem::WriteFailed {
         path: project.join("AGENTS.md").display().to_string(),
         detail: e.to_string(),
     })
@@ -700,7 +704,11 @@ mod tests {
         let taskbag = dir.join(allomos_store::DEFAULT_DIR);
         allomos_store::init(&taskbag, "p", "P").unwrap();
         // A section from before versions: connected, but out of date.
-        std::fs::write(dir.join("AGENTS.md"), "## Tasks: Allomos\n\nalm next\n").unwrap();
+        std::fs::write(
+            dir.join("AGENTS.md"),
+            "# Rules\n\n## Ours\n\nWork with `alm next`.\n\n## Tasks: Allomos\n\nalm next\n",
+        )
+        .unwrap();
         // Connect only tells the agent about Allomos (Task-A03-radish933); the out-of-date
         // notice is Update the Taskbag…'s, so the connect request is the same.
         let plan = connect_plan(&["claude_app".into()], "en", &dir, &taskbag);
@@ -713,9 +721,18 @@ mod tests {
             )
         );
         assert!(!plan[0].1.contains("older Allomos"));
-        assert!(version_check(taskbag.clone()).unwrap().needs_update());
 
-        // Renewed: still the usual connect request.
+        // Task-A03-drill081: the app's check runs when the project is opened, and that run renews
+        // it: the outdated section is gone, the rest of the file stays, nothing is left to renew.
+        let check = version_check(taskbag.clone()).unwrap();
+        assert!(check.sections.is_empty(), "{check:?}");
+        assert!(!check.needs_update());
+        assert_eq!(
+            std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(),
+            "# Rules\n\n## Ours\n\nWork with `alm next`.\n"
+        );
+
+        // A section of this version is left alone, and nothing is outdated.
         std::fs::write(dir.join("AGENTS.md"), allomos_store::agent_section()).unwrap();
         let plan = connect_plan(&["claude_app".into()], "en", &dir, &taskbag);
         assert_eq!(

@@ -211,6 +211,9 @@
     "files",
     "current"
   ],
+  "instructions_updated": [
+    "files"
+  ],
   "invalid_choice": [
     "value"
   ],

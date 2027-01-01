@@ -146,57 +146,67 @@ pub(crate) fn section_source(language: &str, taskbag: &Path) -> String {
 }
 
 /// [`agent_section`], plus where the taskbag is when it is not inside `project` (written relative
-/// to `project`, so the file works on every computer that has both folders side by side), plus
-/// where the code and the taskbag are kept online when the project notes say (Task-A03-30).
+/// to `project`, so the file works on every computer that has both folders side by side). The
+/// repositories the project notes name are not written here any more (approver 2027-01-02,
+/// Task-A03-drill081): they stay only in the taskbag's `project-notes.md` under `## Repositories`,
+/// and the rules themselves travel in the instruction file `alm claim` writes, which names the
+/// taskbag and nothing else.
 pub fn agent_section_for(project: &Path, taskbag: &Path) -> String {
-    format!(
-        "{}{}",
-        taskbag_place(project, taskbag),
-        repositories_lines(
-            &handoff::project_notes(taskbag)
-                .repositories
-                .unwrap_or_default()
-        )
-    )
+    taskbag_place(project, taskbag)
 }
 
-/// The lines naming where the code and the taskbag are kept online (the project notes'
-/// `## Repositories` items, as written), for a copy without its taskbag beside it, as an agent in
-/// the cloud has (Task-A03-30). Empty when the notes name none.
-pub fn repositories_lines(items: &[String]) -> String {
-    if items.is_empty() {
-        return String::new();
+/// The line the pointer to Allomos's taskbag opens with ([`agent_pointer`]). Unbinding a project
+/// folder cuts the pointer by it (Task-A03-drill081).
+pub const POINTER_LINE: &str = "Allomos keeps this project's tasks in its taskbag";
+
+/// What a project's `AGENTS.md` says about Allomos once its tasks are in Allomos's taskbag: a
+/// short pointer, not the rules themselves (approver 2027-01-02, Task-A03-drill081). An agent
+/// working a task follows the rules the instruction file `alm claim` writes under the taskbag, so
+/// a new project and a newly bound folder need no copy of them: this only says where the tasks
+/// are, that `alm next` lists them, and that `alm` prints each step's rules when the step comes.
+///
+/// No `## Tasks: Allomos (v<n>)` heading, so the file holds no section
+/// ([`crate::versions::section_version`]) and the check stays as it has been since v56; it names
+/// `alm next` and `.allomos/taskbag`, so [`tells_agents`] still counts the project as connected.
+/// Where the taskbag is not inside `project`, the same location lines as
+/// [`agent_section_for`] follow.
+pub fn agent_pointer(project: &Path, taskbag: &Path) -> String {
+    let mut text = format!(
+        "{POINTER_LINE} (`.allomos/taskbag`). Work them with \
+the `alm` command: `alm next` lists every ready task nobody holds, and `alm` prints the rules a \
+step needs when that step comes."
+    );
+    if let Some(lines) = taskbag_place_lines(project, taskbag) {
+        text.push('\n');
+        text.push_str(&lines);
     }
-    let mut list = String::new();
-    for item in items {
-        list.push_str(&format!("- {item}\n"));
-    }
-    format!(
-        "
-Where this project is kept online (the project notes' `## Repositories`). Working from a copy
-without the taskbag beside it, in the cloud for example, clone what is missing from here:
-{list}"
-    )
+    text
 }
 
 /// [`agent_section`], plus where the taskbag is when it is not inside `project`.
 fn taskbag_place(project: &Path, taskbag: &Path) -> String {
     let section = agent_section();
+    match taskbag_place_lines(project, taskbag) {
+        Some(lines) => format!("{section}\n{lines}"),
+        None => section,
+    }
+}
+
+/// The lines saying where the taskbag is, when it is not inside `project` (written relative to
+/// `project`, so the same file works on macOS and Windows). `None` when it is inside.
+fn taskbag_place_lines(project: &Path, taskbag: &Path) -> Option<String> {
     // Tidy `.` and `..` first: `/work/app/../tasks` is not inside `/work/app`.
     let (project, taskbag) = (&tidy(project), &tidy(taskbag));
     if taskbag.starts_with(project) {
-        return section;
+        return None;
     }
     // Relative, it is written with `/`, so the same file works on macOS and Windows.
     let at = relative_path(project, taskbag)
         .map(|p| portable_path(&p))
         .unwrap_or_else(|| taskbag.display().to_string());
-    format!(
-        "{section}
-This project's taskbag is not inside this folder: it is at `{at}`. Run every `alm` command with
-`--taskbag \"{at}\"` (or set `ALLOMOS_TASKBAG` to that path).
-"
-    )
+    Some(format!(
+        "This project's taskbag is not inside this folder: it is at `{at}`. Run every `alm` command with\n`--taskbag \"{at}\"` (or set `ALLOMOS_TASKBAG` to that path).\n"
+    ))
 }
 
 /// `path` without `.` and `..` parts, worked out from the text alone (the disk is not asked).
@@ -412,23 +422,24 @@ project-notes.md`. Leave every other change as it is; do not share (push) unless
     }
 }
 
-/// Add Allomos's section for AI agents to `folder`'s `AGENTS.md` and `CLAUDE.md`, never
-/// changing what is already there. `AGENTS.md`: created with the section, or the section is
-/// appended unless it is there. `CLAUDE.md`: created as `@AGENTS.md` (Claude Code then reads
-/// AGENTS.md); an existing one is left alone if it imports `@AGENTS.md` or holds the section,
-/// otherwise the section is appended. Returns the names of the files it changed.
-pub fn add_agent_instructions(folder: &Path) -> io::Result<Vec<String>> {
+/// Point AI agents at Allomos's taskbag in `folder`'s `AGENTS.md` and `CLAUDE.md`, never changing
+/// what is already there: the pointer of [`agent_pointer`], not the rules themselves
+/// (approver 2027-01-02, Task-A03-drill081). `AGENTS.md`: created with the pointer, or the
+/// pointer is appended unless it is there. `CLAUDE.md`: created as `@AGENTS.md` (Claude Code then
+/// reads AGENTS.md); an existing one is left alone if it imports `@AGENTS.md` or tells agents about
+/// Allomos, otherwise the pointer is appended. Returns the names of the files it changed.
+pub fn add_agent_instructions(folder: &Path, taskbag: &Path) -> io::Result<Vec<String>> {
     let mut changed = Vec::new();
-    let section = agent_section();
+    let pointer = agent_pointer(folder, taskbag);
     let agents = folder.join("AGENTS.md");
     match fs::read_to_string(&agents) {
         Ok(text) if tells_agents(&text) => {}
         Ok(text) => {
-            append(&agents, &text, &section)?;
+            append(&agents, &text, &pointer)?;
             changed.push("AGENTS.md".to_string());
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            fs::write(&agents, format!("# Agent instructions\n\n{section}"))?;
+            fs::write(&agents, format!("# Agent instructions\n\n{pointer}"))?;
             changed.push("AGENTS.md".to_string());
         }
         Err(e) => return Err(e),
@@ -437,7 +448,7 @@ pub fn add_agent_instructions(folder: &Path) -> io::Result<Vec<String>> {
     match fs::read_to_string(&claude) {
         Ok(text) if tells_agents(&text) || imports_agents_md(&text) => {}
         Ok(text) => {
-            append(&claude, &text, &section)?;
+            append(&claude, &text, &pointer)?;
             changed.push("CLAUDE.md".to_string());
         }
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -547,28 +558,53 @@ mod tests {
     }
 
     #[test]
-    fn the_section_names_the_repositories_the_project_notes_list() {
+    fn the_brief_names_the_taskbag_but_not_the_repositories() {
+        // Approver 2027-01-02 (Task-A03-drill081): the repositories stay only in the taskbag's
+        // project notes, so the rules an agent works under never carry them.
         let base = tmp("brief-repos");
         let (project, taskbag) = (base.join("app"), base.join("tasks/.allomos/taskbag"));
         fs::create_dir_all(&project).unwrap();
         init(&taskbag, "p", "P").unwrap();
-        // None listed yet: the section as before.
-        let plain = agent_section_for(&project, &taskbag);
-        assert!(!plain.contains("kept online"), "{plain}");
         fs::write(
             taskbag.join(handoff::NOTES_FILE),
             "## Repositories\n\n- Code: https://github.com/o/app\n- Taskbag: https://github.com/o/app-tasks\n",
         )
         .unwrap();
         let section = agent_section_for(&project, &taskbag);
-        assert!(section.starts_with(&plain), "{section}");
         assert!(
-            section.ends_with(
-                "- Code: https://github.com/o/app\n- Taskbag: https://github.com/o/app-tasks\n"
-            ),
+            section.contains("`--taskbag \"../tasks/.allomos/taskbag\"`"),
             "{section}"
         );
-        assert!(section.contains("in the cloud for example"), "{section}");
+        assert!(
+            !section.contains("kept online") && !section.contains("github.com"),
+            "{section}"
+        );
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn the_pointer_to_the_taskbag_is_not_a_section() {
+        let base = tmp("agent-pointer");
+        let (project, taskbag) = (base.join("app"), base.join("tasks/.allomos/taskbag"));
+        fs::create_dir_all(&project).unwrap();
+        let pointer = agent_pointer(&project, &taskbag);
+        // No section heading: the check still reads the file as holding no section.
+        assert!(
+            crate::versions::section_version(&pointer).is_none(),
+            "{pointer}"
+        );
+        // It says where the tasks are, and an agent counts the project as connected.
+        assert!(pointer.contains(".allomos/taskbag") && pointer.contains("`alm next`"), "{pointer}");
+        assert!(tells_agents(&pointer), "{pointer}");
+        // The taskbag outside the folder: the same location lines as the section carries.
+        assert!(
+            pointer.contains("`--taskbag \"../tasks/.allomos/taskbag\"`"),
+            "{pointer}"
+        );
+        // Inside the folder: no location lines.
+        let inside = agent_pointer(&project, &project.join(".allomos/taskbag"));
+        assert!(!inside.contains("not inside this folder"), "{inside}");
+        assert!(inside.contains(".allomos/taskbag"), "{inside}");
         fs::remove_dir_all(base).unwrap();
     }
 
@@ -695,39 +731,44 @@ mod tests {
     }
 
     #[test]
-    fn agent_instructions_are_added_once_and_keep_existing_text() {
+    fn agent_instructions_point_at_the_taskbag_once_and_keep_existing_text() {
         // No files: both created; CLAUDE.md only imports AGENTS.md.
         let dir = tmp("agents-new");
+        let taskbag = dir.join(".allomos/taskbag");
         assert_eq!(
-            add_agent_instructions(&dir).unwrap(),
+            add_agent_instructions(&dir, &taskbag).unwrap(),
             ["AGENTS.md", "CLAUDE.md"]
         );
         let agents = fs::read_to_string(dir.join("AGENTS.md")).unwrap();
-        assert!(agents.contains(AGENT_SECTION_HEADING) && agents.contains("alm next"));
+        // The pointer, not the rules: no section heading and no rules body.
+        assert!(agents.contains(".allomos/taskbag") && agents.contains("`alm next`"), "{agents}");
+        assert!(!agents.contains(AGENT_SECTION_HEADING), "{agents}");
+        assert!(!agents.contains("alm guide github-release"), "{agents}");
         assert!(!agents.contains("<!--"));
         assert_eq!(
             fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
             "@AGENTS.md\n"
         );
         // A second run changes nothing.
-        assert!(add_agent_instructions(&dir).unwrap().is_empty());
+        assert!(add_agent_instructions(&dir, &taskbag).unwrap().is_empty());
         assert_eq!(fs::read_to_string(dir.join("AGENTS.md")).unwrap(), agents);
         fs::remove_dir_all(dir).unwrap();
 
-        // Existing files without the section: it is appended once, earlier text kept.
+        // Existing files without it: the pointer is appended once, earlier text kept.
         let dir = tmp("agents-old");
+        let taskbag = dir.join(".allomos/taskbag");
         fs::write(dir.join("AGENTS.md"), "# Ours\nKeep this.").unwrap();
         fs::write(dir.join("CLAUDE.md"), "Claude rules\n").unwrap();
         assert_eq!(
-            add_agent_instructions(&dir).unwrap(),
+            add_agent_instructions(&dir, &taskbag).unwrap(),
             ["AGENTS.md", "CLAUDE.md"]
         );
         let agents = fs::read_to_string(dir.join("AGENTS.md")).unwrap();
-        assert!(agents.starts_with("# Ours\nKeep this.\n\n## Tasks: Allomos"));
+        assert!(agents.starts_with("# Ours\nKeep this.\n\nAllomos keeps this project's tasks"));
         let claude = fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
-        assert!(claude.starts_with("Claude rules\n\n## Tasks: Allomos"));
-        assert_eq!(agents.matches(AGENT_SECTION_HEADING).count(), 1);
-        assert!(add_agent_instructions(&dir).unwrap().is_empty());
+        assert!(claude.starts_with("Claude rules\n\nAllomos keeps this project's tasks"));
+        assert_eq!(agents.matches("Allomos keeps this project's tasks").count(), 1);
+        assert!(add_agent_instructions(&dir, &taskbag).unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
 
         // An Allomos section under another heading (no markers) is recognised too.
@@ -737,13 +778,19 @@ mod tests {
             "# Ours\n\n## Using Allomos\nRun alm next.\n",
         )
         .unwrap();
-        assert_eq!(add_agent_instructions(&dir).unwrap(), ["CLAUDE.md"]);
+        assert_eq!(
+            add_agent_instructions(&dir, &dir.join(".allomos/taskbag")).unwrap(),
+            ["CLAUDE.md"]
+        );
         fs::remove_dir_all(dir).unwrap();
 
         // CLAUDE.md that already imports AGENTS.md is left alone.
         let dir = tmp("agents-import");
         fs::write(dir.join("CLAUDE.md"), "# Claude\n@AGENTS.md\n").unwrap();
-        assert_eq!(add_agent_instructions(&dir).unwrap(), ["AGENTS.md"]);
+        assert_eq!(
+            add_agent_instructions(&dir, &dir.join(".allomos/taskbag")).unwrap(),
+            ["AGENTS.md"]
+        );
         assert_eq!(
             fs::read_to_string(dir.join("CLAUDE.md")).unwrap(),
             "# Claude\n@AGENTS.md\n"

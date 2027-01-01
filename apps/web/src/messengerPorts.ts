@@ -381,7 +381,7 @@ export interface AgentMessenger {
   /** The entries under `## Agents set up` in the taskbag's project notes (Task-A03-24). */
   agentsSetUp(taskbag: string): Promise<string[]>;
   /** Writes Allomos's section into the project's AGENTS.md and CLAUDE.md; resolves to the files changed. */
-  writeAgentFiles(project: string): Promise<string[]>;
+  writeAgentFiles(project: string, taskbag: string): Promise<string[]>;
   /** Whether the project of the taskbag at `root` is up to date with this Allomos; null until an agent is connected. */
   versionCheck(root: string): Promise<VersionCheck | null>;
   /** The project folder of the taskbag at `root` and whether its AI agents know about it. */

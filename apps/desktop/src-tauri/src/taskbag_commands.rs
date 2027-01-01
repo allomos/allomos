@@ -243,9 +243,13 @@ pub(crate) fn show_in_file_manager(root: PathBuf) -> Result<(), Problem> {
 
 /// Is the project up to date with this Allomos (Task-A01-25)? `None` until an agent is connected
 /// with it. The window asks when a folder is opened and every few seconds while it is open, so
-/// an agent's update shows without reopening.
+/// an agent's update shows without reopening. An outdated Allomos section is removed here, at the
+/// project's next run (Task-A03-drill081): the window asks when the project is opened, so opening
+/// it is one of the runs that migrates an older project, and the outdated section no longer shows
+/// as one to renew.
 #[tauri::command(async)]
 pub(crate) fn version_check(root: PathBuf) -> Option<versions::VersionCheck> {
+    versions::renew_sections(&root);
     versions::check_connected(&root)
 }
 

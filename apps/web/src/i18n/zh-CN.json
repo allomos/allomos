@@ -453,6 +453,7 @@
   "fig.in_repo": "在你的代码仓库里",
   "problem.taskbag_newer": "这个任务包是由更新版本的「换肩」写的（格式 {found}），而当前应用只能读取 {supported}。请现在更新「换肩」再使用它。",
   "problem.instructions_outdated": "{files} 里「换肩」的说明已过时（这个版本写的是第 {current} 版）。",
+  "problem.instructions_updated": "{files} 已更新：「换肩」的旧节已删除，文件其余部分不变。",
   "update.notice_section": "{files} 里「换肩」的说明已过时。AI 智能体可以更新它们。",
   "update.title": "更新说明",
   "update.body": "选择一个 AI 智能体。「换肩」会在你的项目文件夹中打开它，并预先填好请求，让它把 AGENTS.md 和 CLAUDE.md 中「换肩」的说明更新到当前版本。在你亲自发送之前，什么都不会发送。「换肩」自己不会修改这些文件。",

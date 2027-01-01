@@ -130,11 +130,12 @@ fn check_new_name(project: &Project, name: &str) -> Result<(), Problem> {
     Ok(())
 }
 
-/// Write Allomos's section, pointing back to the taskbag at `root` from `folder`, into its
-/// AGENTS.md (and CLAUDE.md, which only imports it when new). A file that already tells agents
-/// about Allomos is left as it is. Returns the files written.
+/// Write the pointer to Allomos's taskbag, from `folder` to the taskbag at `root`, into its
+/// AGENTS.md (and CLAUDE.md, which only imports it when new): not the rules themselves
+/// (approver 2027-01-02, Task-A03-drill081). A file that already tells agents about Allomos is
+/// left as it is. Returns the files written.
 pub fn write_section(folder: &Path, root: &Path) -> io::Result<Vec<String>> {
-    let section = crate::agent_section_for(folder, root);
+    let section = crate::agent_pointer(folder, root);
     let mut changed = Vec::new();
     let agents = folder.join("AGENTS.md");
     match fs::read_to_string(&agents) {
@@ -164,16 +165,51 @@ pub fn write_section(folder: &Path, root: &Path) -> io::Result<Vec<String>> {
 /// `text` without Allomos's section: from its `## Tasks: Allomos` heading to the next heading of
 /// that level or higher. `None` when it has no such heading.
 pub fn without_section(text: &str) -> Option<String> {
+    cut_lines(text, |l| l.starts_with("## Tasks: Allomos"), heading_end)
+}
+
+/// `text` without Allomos's pointer to its taskbag ([`crate::agent_pointer`]): from its first line
+/// to the next blank line or heading. `None` when the text has none.
+pub fn without_pointer(text: &str) -> Option<String> {
+    cut_lines(text, |l| l.starts_with(crate::POINTER_LINE), paragraph_end)
+}
+
+/// [`without_section`], removing every section whose heading is out of date: one whose version is
+/// below this Allomos's, or none at all (Task-A03-drill081, the lazy migration). A section of the
+/// current version is left alone.
+pub fn without_outdated_sections(text: &str) -> Option<String> {
+    cut_lines(text, |l| l.starts_with("## Tasks: Allomos") && outdated_heading(l), heading_end)
+}
+
+/// Whether the Allomos section heading on `line` is out of date.
+fn outdated_heading(line: &str) -> bool {
+    !matches!(
+        crate::versions::section_version(line),
+        Some(Some(v)) if v >= crate::versions::SECTION_VERSION
+    )
+}
+
+/// The end of a section: the next heading of that level or higher.
+fn heading_end(line: &str) -> bool {
+    line.starts_with("## ") || line.starts_with("# ")
+}
+
+/// The end of a paragraph: the next blank line or heading.
+fn paragraph_end(line: &str) -> bool {
+    line.trim().is_empty() || heading_end(line)
+}
+
+/// `text` with the lines from the first one `start` accepts to the first one `end` accepts removed.
+/// `None` when no line matches `start`.
+fn cut_lines(text: &str, start: impl Fn(&str) -> bool, end: impl Fn(&str) -> bool) -> Option<String> {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let start = lines
+    let at = lines.iter().position(|l| start(l))?;
+    let stop = lines[at + 1..]
         .iter()
-        .position(|l| l.starts_with("## Tasks: Allomos"))?;
-    let end = lines[start + 1..]
-        .iter()
-        .position(|l| l.starts_with("## ") || l.starts_with("# "))
-        .map_or(lines.len(), |n| start + 1 + n);
-    let mut out: String = lines[..start].concat();
-    let rest: String = lines[end..].concat();
+        .position(|l| end(l))
+        .map_or(lines.len(), |n| at + 1 + n);
+    let mut out: String = lines[..at].concat();
+    let rest: String = lines[stop..].concat();
     if rest.is_empty() {
         out = out.trim_end().to_string();
         if !out.is_empty() {
@@ -185,16 +221,34 @@ pub fn without_section(text: &str) -> Option<String> {
     Some(out)
 }
 
-/// Remove Allomos's section from `folder`'s AGENTS.md (and CLAUDE.md, if it holds one). Other
-/// text, and the files themselves, stay. Returns the files changed.
+/// Remove what Allomos added to `folder`'s AGENTS.md and CLAUDE.md: its section, or — a project
+/// pointed at the taskbag instead — its pointer (Task-A03-drill081). Other text, and the files
+/// themselves, stay. `only_outdated` removes just the sections older than this Allomos's, leaving
+/// a pointer and a section of this version alone (the lazy migration). Returns the files changed.
+pub fn remove_outdated_sections(folder: &Path) -> io::Result<Vec<String>> {
+    remove_allomos_text(folder, true)
+}
+
+/// [`remove_outdated_sections`] for everything Allomos added, section or pointer.
 pub fn remove_section(folder: &Path) -> io::Result<Vec<String>> {
+    remove_allomos_text(folder, false)
+}
+
+fn remove_allomos_text(folder: &Path, only_outdated: bool) -> io::Result<Vec<String>> {
     let mut changed = Vec::new();
     for name in ["AGENTS.md", "CLAUDE.md"] {
         let path = folder.join(name);
         let Ok(text) = fs::read_to_string(&path) else {
             continue;
         };
-        if let Some(rest) = without_section(&text) {
+        // A file that imports `@AGENTS.md` follows it; it is changed only when it holds its own
+        // copy of the section.
+        let rest = if only_outdated {
+            without_outdated_sections(&text)
+        } else {
+            without_section(&text).or_else(|| without_pointer(&text))
+        };
+        if let Some(rest) = rest {
             fs::write(&path, rest)?;
             changed.push(name.to_string());
         }

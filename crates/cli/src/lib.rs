@@ -461,13 +461,17 @@ fn pack_history(cli: &Cli, cwd: &Path, done: &mut Done) {
     done.fields["packed"] = json!(packed);
 }
 
-/// Before a command: is the taskbag in the format this Allomos reads, and is Allomos's section in
-/// the project's instruction files current (Task-A01-25)? A newer taskbag stops every command
+/// Before a command: is the taskbag in the format this Allomos reads, and has the project lost its
+/// outdated Allomos section (Task-A01-25, Task-A03-drill081)? A newer taskbag stops every command
 /// (`taskbag_newer`), and so does one from an older Allomos (`taskbag_to_move_in`, Task-A01-45:
-/// nothing is read or changed; its tasks are moved into a new taskbag). An out-of-date section
-/// gives a warning telling the agent to renew it. Commands that do not work on a taskbag (`init`,
-/// `brief`, `guide`, `confirm`) and `move-in`, which prints the request for an older one, are not
-/// checked; nor is `monitor list`, which lists this computer's runs in every project (Task-A03-motor529).
+/// nothing is read or changed; its tasks are moved into a new taskbag). A project whose instruction
+/// files still hold a section older than this Allomos's loses it here: the whole section is removed
+/// and the rest of the file kept, with a warning saying the file has been updated, so the agent
+/// tells the person (approver 2027-01-02). An outdated section that stays (a file that cannot be
+/// written) keeps its `instructions_outdated` warning. Commands that do not work on a taskbag
+/// (`init`, `brief`, `guide`, `confirm`) and `move-in`, which prints the request for an older one,
+/// are not checked; nor is `monitor list`, which lists this computer's runs in every project
+/// (Task-A03-motor529).
 fn check_versions(cli: &Cli, cwd: &Path) -> Result<Vec<Problem>, Problem> {
     if matches!(
         cli.command,
@@ -491,10 +495,16 @@ fn check_versions(cli: &Cli, cwd: &Path) -> Result<Vec<Problem>, Problem> {
         return Ok(Vec::new());
     };
     versions::write_allowed(&root)?;
-    Ok(versions::check_connected(&root)
-        .and_then(|c| c.instructions_warning())
+    let mut warnings: Vec<Problem> = versions::renew_sections(&root)
         .into_iter()
-        .collect())
+        .map(|file| Problem::InstructionsUpdated { files: file })
+        .collect();
+    warnings.extend(
+        versions::check_connected(&root)
+            .and_then(|c| c.instructions_warning())
+            .into_iter(),
+    );
+    Ok(warnings)
 }
 
 fn error_line(command: Option<&str>, problem: &Problem) -> String {
