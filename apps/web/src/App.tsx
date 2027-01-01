@@ -674,7 +674,13 @@ export function App({
         )}
         {/* For You (Task-A01-oak609, decision 0028): the queue of what needs the person, in a
             window of its own, with how many tasks it lists. The desktop app only. */}
-        {opened?.loaded.taskbag && desktop && !companion && <TopActions messenger={desktop} opened={opened} />}
+        {opened?.loaded.taskbag && desktop && !companion && (
+          <TopActions
+            messenger={desktop}
+            opened={opened}
+            onNotice={(message) => setNotices((list) => [...list, { text: message }])}
+          />
+        )}
         <LanguagePicker />
         {/* New window… became the tab bar's + (Task-A01-marble320). */}
       </header>

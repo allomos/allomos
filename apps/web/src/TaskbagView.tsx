@@ -5,6 +5,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { useI18n, useTaskT } from "./i18n";
 import { ProceedDialog } from "./ProceedDialog";
+import { NewTaskDialog } from "./NewTaskDialog";
 import { HandoverDialog } from "./HandoverDialog";
 import { Issues } from "./Issues";
 import { TaskGroup } from "./TaskGroup";
@@ -568,6 +569,9 @@ export function TaskbagView({
   };
   /** The task Work on it… is open for (Task-A03-galley051). */
   const [proceeding, setProceeding] = useState<Task | null>(null);
+  /** The Create a new task… dialog is open (Task-A03-galaxy002): the desktop app only; the LAN
+   * browser companion keeps the New task form, which needs no agent. */
+  const [newTaskOpen, setNewTaskOpen] = useState(false);
   /** The task Prepare a handoff… is open for; its dialog follows the task as it changes. */
   const [handingOver, setHandingOver] = useState<string | null>(null);
   const handOverTask = handingOver ? box?.tasks.find((t) => t.id === handingOver) : undefined;
@@ -707,7 +711,9 @@ export function TaskbagView({
                   onToggle={() => setCollapsed((keys) => toggleKey(keys, g.key))}
                   onNewTask={
                     g.newTask && box.areas.length > 0
-                      ? () => startCreating({ kind: "task", group: g.key, area: g.newTask!.area, iteration: g.newTask!.iteration })
+                      ? desktop
+                        ? () => setNewTaskOpen(true)
+                        : () => startCreating({ kind: "task", group: g.key, area: g.newTask!.area, iteration: g.newTask!.iteration })
                       : undefined
                   }
                   form={creatingIn(g.key) && createForm(creatingIn(g.key)!)}
@@ -848,6 +854,17 @@ export function TaskbagView({
           onOpenTask={setSelectedId}
           onClose={(message) => {
             setProceeding(null);
+            if (message) onNotice(message);
+          }}
+        />
+      )}
+      {newTaskOpen && box && desktop && (
+        <NewTaskDialog
+          messenger={desktop}
+          root={opened.root}
+          taskbag={box.project.name}
+          onClose={(message) => {
+            setNewTaskOpen(false);
             if (message) onNotice(message);
           }}
         />

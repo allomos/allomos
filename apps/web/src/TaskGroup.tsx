@@ -74,7 +74,9 @@ export function TaskGroup({
   /** Only the header shows: name, count and progress (Task-A01-26). */
   collapsed: boolean;
   onToggle: () => void;
-  /** Opens the New task form in this group (Task-A01-19); not given where no task can be added. */
+  /** Opens the New task entry for this group: the Create a new task… dialog on the desktop app
+   * (Task-A03-galaxy002), the New task form otherwise (Task-A01-19); not given where no task can
+   * be added. */
   onNewTask?: () => void;
   /** The New task form, when it is open in this group. */
   form?: ReactNode;

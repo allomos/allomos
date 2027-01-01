@@ -514,15 +514,19 @@ function FormerChanges({ former }: { former: FormerWorktree }) {
 }
 
 /** Edit the request…: the request in a popup of its own, editable. Use Allomos's request puts the
- * original back (greyed while the text is the original); Save keeps it for this dialog only. */
-function EditRequest({
+ * original back (greyed while the text is the original); Save keeps it for this dialog only.
+ * `heading` names the popup's title, for a dialog with no task of its own (Create a new task…,
+ * Task-A03-galaxy002); `id` names the task the request is for, in the default title. */
+export function EditRequest({
   id,
+  heading,
   text,
   original,
   onCancel,
   onSave,
 }: {
-  id: string;
+  id?: string;
+  heading?: string;
   text: string;
   original: string;
   onCancel: () => void;
@@ -533,7 +537,7 @@ function EditRequest({
   return (
     <div className="overlay above" role="presentation">
       <section className="dialog card-list-dialog edit-request" role="dialog" aria-modal="true" aria-labelledby="edit-request-title">
-        <h2 id="edit-request-title">{t("proceed.edit_title", { id })}</h2>
+        <h2 id="edit-request-title">{heading ?? t("proceed.edit_title", { id: id ?? "" })}</h2>
         <div className="dialog-body wizard-body">
           <p className="muted small">{t("proceed.edit_note")}</p>
           <textarea

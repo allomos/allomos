@@ -4,10 +4,12 @@
 // it to copy. The list is data: this file names no prompt.
 
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useI18n } from "./i18n";
 import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import type { Opened } from "./types";
 import { ForYouButton } from "./ForYouWindow";
+import { NewTaskDialog } from "./NewTaskDialog";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { copyWithFeedback, COPIED_MS } from "./manualFlow";
@@ -18,23 +20,43 @@ import { isProblem } from "./types";
 type SkillsMessenger = Pick<AgentMessenger, "skillsList" | "proceedWithAgent" | "proceedManualRequest" | "findAgents" | "agentAccounts"> &
   Pick<WorkspaceMessenger, "copyText">;
 
-/** The top bar's Prompt library button, beside For You, and the dialog it opens. */
+/** The top bar's New task button (Task-A03-galaxy002), the Prompt library button, and For You,
+ * and the dialogs they open. */
 export function TopActions({
   messenger,
   opened,
+  onNotice,
 }: {
   messenger: SkillsMessenger & Parameters<typeof ForYouButton>[0]["messenger"];
   opened: Opened;
+  /** Shows what the New task dialog did, in the window's notices. */
+  onNotice?: (message: ReactNode) => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  /** The Create a new task… dialog is open (Task-A03-galaxy002). */
+  const [creating, setCreating] = useState(false);
   return (
     <>
+      <button type="button" className="skills-button new-task-button" onClick={() => setCreating(true)}>
+        {t("create.new_task")}
+      </button>
       <button type="button" className="skills-button" aria-pressed={open} onClick={() => setOpen(true)}>
         {t("skills.button")}
       </button>
       <ForYouButton messenger={messenger} opened={opened} />
       {open && <SkillsDialog messenger={messenger} root={opened.root} onClose={() => setOpen(false)} />}
+      {creating && (
+        <NewTaskDialog
+          messenger={messenger}
+          root={opened.root}
+          taskbag={opened.loaded.taskbag?.project.name ?? ""}
+          onClose={(message) => {
+            setCreating(false);
+            if (message) onNotice?.(message);
+          }}
+        />
+      )}
     </>
   );
 }
