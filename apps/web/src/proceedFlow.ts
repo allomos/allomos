@@ -51,8 +51,10 @@ function joined(items: string[], language: Language): string {
  * file — the rules inside carry the whole procedure (`--as`, `--branch`, `--working`, session
  * information, push before work, a refused claim means skip). `takeover` marks the request as a
  * takeover (its claim is the takeover); `take` adds `--take` (Task-A01-rocket260). Without `brief`
- * the step falls back to the file `alm claim` prints — the same file, written at the claim. */
-function claimStep(
+ * the step falls back to the file `alm claim` prints — the same file, written at the claim.
+ * Shared with Create a new task… (Task-A03-puppy689), which passes the placeholder its request
+ * names for the task the agent is about to create. Returns the step's text; the caller numbers it. */
+export function claimStep(
   id: string,
   takeover: boolean,
   take: boolean,
@@ -76,6 +78,28 @@ function claimStep(
     return `Claim it before anything else: first read the task instructions file at ${brief} and follow it${take ? ", with --take — that is the takeover" : takeover ? "; that is the takeover" : ""}; start the work only once the claim has been pushed.`;
   }
   return `Claim it before anything else${take ? ", with --take" : ""}${takeover ? "; that is the takeover" : ""} (alm claim ${id}${flag} --as <your session name> --branch <your branch> ...), and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: tell me. If the claim is refused, another session got it first: do not work it, tell me. Once the claim succeeds, first read the task instructions file at the path alm claim prints, follow it, then go on with the later steps.`;
+}
+
+/** The request's worktree step: a worktree of its own under the current project's `.worktrees/`,
+ * cut from the base branch the claim prints. One source shared with Create a new task…
+ * (Task-A03-puppy689); the caller numbers it. */
+export function worktreeStep(language: Language): string {
+  return {
+    en: "Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.",
+    "zh-CN": "在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。",
+    ja: "現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。",
+  }[language];
+}
+
+/** The request's progress and finish step: `alm label` as it goes, `alm done` when finished,
+ * `alm release --note` when it stops. One source shared with Create a new task…
+ * (Task-A03-puppy689); the caller numbers it. */
+export function finishStep(language: Language): string {
+  return {
+    en: "Report progress with alm label; finish with alm done, or stop with alm release --note.",
+    "zh-CN": "用 alm label 报告进度；做完用 alm done，中途停下用 alm release --note。",
+    ja: "進み具合は alm label で知らせ、終わったら alm done、途中でやめるなら alm release --note を使ってください。",
+  }[language];
 }
 
 /** The request Allomos types in for `task`; `taskbag` is the taskbag's path as the agent, working
@@ -118,8 +142,8 @@ export function proceedRequest(
 
 ${backlog ? `1. 它在储备中。我在「换肩」里选了「执行」，这就是批准：先把它设为就绪（alm ready ${id}）。\n` : ""}${n - 1}. ${claimStep(id, false, false, brief, language)}
 ${n}. 阅读：alm show ${id}（它的说明和最新的交接）。
-${n + 1}. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
-${n + 2}. 用 alm label 报告进度；做完用 alm done，中途停下用 alm release --note。`;
+${n + 1}. ${worktreeStep(language)}
+${n + 2}. ${finishStep(language)}`;
   }
   if (language === "ja") {
     if (blocked(task)) {
@@ -147,8 +171,8 @@ ${n + 2}. 用 alm label 报告进度；做完用 alm done，中途停下用 alm 
 
 ${backlog ? `1. このタスクはバックログにあります。私が「肩代」で「取りかかる」を選んだので、これは承認です：まず準備完了にしてください（alm ready ${id}）。\n` : ""}${n - 1}. ${claimStep(id, false, false, brief, language)}
 ${n}. 読む：alm show ${id}（説明と最新の引き継ぎ）。
-${n + 1}. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
-${n + 2}. 進み具合は alm label で知らせ、終わったら alm done、途中でやめるなら alm release --note を使ってください。`;
+${n + 1}. ${worktreeStep(language)}
+${n + 2}. ${finishStep(language)}`;
   }
   if (blocked(task)) {
     const by = joined(blockers, language);
@@ -175,8 +199,8 @@ It cannot start now: it is waiting on: ${task.waiting_on ?? ""}. Do not claim it
 
 ${backlog ? `1. It is in backlog. I chose Work on it in Allomos, which approves it: make it ready (alm ready ${id}).\n` : ""}${n - 1}. ${claimStep(id, false, false, brief, language)}
 ${n}. Read it: alm show ${id} (its description and latest handoff note).
-${n + 1}. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
-${n + 2}. Report progress with alm label; finish with alm done, or stop with alm release --note.`;
+${n + 1}. ${worktreeStep(language)}
+${n + 2}. ${finishStep(language)}`;
 }
 
 /** The person's edited request, or null when it says the same as Allomos's (then it is not edited). */

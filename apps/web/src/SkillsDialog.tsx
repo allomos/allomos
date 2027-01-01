@@ -17,7 +17,20 @@ import { textFor } from "./skillsFlow";
 import type { Skill, SkillsRead } from "./skillsFlow";
 import { isProblem } from "./types";
 
-type SkillsMessenger = Pick<AgentMessenger, "skillsList" | "proceedWithAgent" | "proceedManualRequest" | "findAgents" | "agentAccounts"> &
+// The Create a new task… dialog's request needs the taskbag path, the run-mode paragraph and the
+// explanation of the modes (Task-A03-puppy689), so it picks up those three as well.
+type SkillsMessenger =
+  Pick<
+    AgentMessenger,
+    | "skillsList"
+    | "proceedWithAgent"
+    | "proceedManualRequest"
+    | "proceedTaskbag"
+    | "proceedRunMode"
+    | "runModesText"
+    | "findAgents"
+    | "agentAccounts"
+  > &
   Pick<WorkspaceMessenger, "copyText">;
 
 /** The top bar's New task button (Task-A03-galaxy002), the Prompt library button, and For You,
