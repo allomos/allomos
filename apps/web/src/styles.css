@@ -1252,8 +1252,14 @@ button.tree-fold:focus-visible { outline: 2px solid var(--accent); outline-offse
 
 /* The For You window (Task-A01-oak609, decision 0028): the queue on the left, the chosen task's pane
    on the right, each scrolling on its own. */
+.top .new-task-button,
 .top .skills-button,
-.top .for-you-button { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 13px; }
+.top .for-you-button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; font-size: 13px; }
+/* One auto margin, on the first button of the group, keeps the whole set on the right: two
+   auto margins would split the free space and leave the New task button mid-bar. */
+.top .new-task-button,
+.top .for-you-button { margin-left: auto; }
+.top .new-task-button + .skills-button,
 .top .skills-button + .for-you-button,
 .top .for-you-button + .language,
 .top .skills-button + .language { margin-left: 0; }

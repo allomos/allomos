@@ -1,23 +1,21 @@
 // Create a new task… (Task-A03-galaxy002, approver 2027-01-02): the top bar's New task button and
 // the task group's ＋ New task link both open this dialog, which hands the person's instructions to
 // an AI agent; the agent creates the task in the taskbag, and the new task goes into backlog and
-// waits for approval. The dialog has the frame of Work on it… (`ProceedDialog`): the instruction
-// (prefilled and editable), Edit the request… below it, the hint about editing and follow-up
-// conversation, the shared agent picker, then Cancel and Create. No run mode: this is manual
-// operation, so there is no quiet mode to offer (approver 2027-01-02). Manual shows the request to
-// copy right under its choice, as the other dialogs do.
+// waits for approval. The instruction box is the editing surface itself: prefilled and directly
+// editable, with no Edit-the-request button (approver 2027-01-02: the box is smart enough, so the
+// button was redundant). The hint points at the box and at follow-up conversation, and the shared
+// agent picker follows. No run mode: this is manual operation, so there is no quiet mode to offer
+// (approver 2027-01-02). Manual shows the request to copy right under its choice, as the other
+// dialogs do.
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { useI18n } from "./i18n";
 import type { AgentMessenger, WorkspaceMessenger } from "./messengerPorts";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { copyWithFeedback } from "./manualFlow";
-import { edited } from "./proceedFlow";
 import { prefill } from "./newTaskFlow";
-import { EditRequest } from "./ProceedDialog";
 import { isProblem } from "./types";
 
 type NewTaskMessenger = Pick<
@@ -49,7 +47,6 @@ export function NewTaskDialog({
   /** The person's own instruction, for this dialog only (null: Allomos's); editing it is the person's. */
   const [mine, setMine] = useState<string | null>(null);
   const instruction = mine ?? original;
-  const [editing, setEditing] = useState(false);
   const { agents, slow, choice: agent, setChoice: setAgent, tool } = useAgents(messenger);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,12 +127,6 @@ export function NewTaskDialog({
               disabled={busy}
             />
           </label>
-          <p className="request-line">
-            <button type="button" onClick={() => setEditing(true)} disabled={busy}>
-              {t("proceed.edit_request")}
-            </button>
-            {mine !== null && <span className="muted small">{t("proceed.edited")}</span>}
-          </p>
           <p className="muted small">{t("newtask.hint")}</p>
           <AgentPicker
             agents={agents}
@@ -184,21 +175,6 @@ export function NewTaskDialog({
             </button>
           )}
         </div>
-
-        {editing &&
-          createPortal(
-            <EditRequest
-              heading={t("newtask.edit_title")}
-              text={instruction}
-              original={original}
-              onCancel={() => setEditing(false)}
-              onSave={(text) => {
-                setMine(edited(text, original));
-                setEditing(false);
-              }}
-            />,
-            document.body,
-          )}
       </section>
     </div>
   );
