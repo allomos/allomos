@@ -69,7 +69,7 @@ impl Command {
             | Command::Labels { .. }
             | Command::Project { .. }
             | Command::TaskLanguage { .. }
-            | Command::Brief
+            | Command::Brief { .. }
             | Command::Quota { .. }
             | Command::Guide { .. }
             | Command::Confirm { .. }
@@ -179,7 +179,7 @@ impl Command {
                 | Command::Monitor { .. }
                 | Command::Confirm { .. }
                 | Command::Progress { .. }
-                | Command::Brief
+                | Command::Brief { .. }
                 | Command::Quota { .. }
                 | Command::Guide { .. }
                 | Command::MoveIn { .. }
@@ -197,7 +197,7 @@ impl Command {
             Command::Progress { .. } => "progress",
             Command::Labels { .. } => "labels",
             Command::TaskLanguage { .. } => "task-language",
-            Command::Brief => "brief",
+            Command::Brief { .. } => "brief",
             Command::Quota { .. } => "quota",
             Command::Guide { .. } => "guide",
             Command::Add(Add::Area { .. }) => "add area",

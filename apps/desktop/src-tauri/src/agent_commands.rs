@@ -528,6 +528,31 @@ pub(crate) fn proceed_taskbag(taskbag: PathBuf) -> String {
     taskbag_arg(&allomos_store::versions::project_folder(&taskbag), &taskbag)
 }
 
+/// **Work on it… / Take over…** (Task-A03-iron206): write the task's instruction file under the
+/// taskbag before any claim — the pre-claim part (which task, its title, the rules), no
+/// registration — and return its path for the request. `alm claim` completes the same file's
+/// registration when the task is claimed. This is the store's [`allomos_store::runfile::prepare`],
+/// the same source `alm brief --task` uses, so the request names exactly the path the claim
+/// completes; the interface never assembles the directory name itself.
+#[tauri::command]
+pub(crate) fn proceed_brief(taskbag: PathBuf, id: String) -> Result<String, Problem> {
+    let bag = match allomos_store::load(&taskbag).taskbag {
+        Some(bag) => bag,
+        None => {
+            return Err(Problem::TaskNotFound { id });
+        }
+    };
+    let task = allomos_core::ops::find_task(&bag, &id)?;
+    let (file, _ignore_added) =
+        allomos_store::runfile::prepare(&taskbag, &task).map_err(|e| Problem::WriteFailed {
+            path: allomos_store::runfile::path(&taskbag, &id)
+                .display()
+                .to_string(),
+            detail: e.to_string(),
+        })?;
+    Ok(allomos_store::plain_path(&file).display().to_string())
+}
+
 /// **Work on it…**: open the chosen agent in the project folder with `request` (written by the
 /// interface, perhaps edited by the person) typed in. Nothing is sent: the person sends it.
 /// `quiet` (Task-A03-elixir571): a terminal agent starts with the monitor's quiet-mode permission

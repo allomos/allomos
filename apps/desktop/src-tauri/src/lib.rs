@@ -329,6 +329,7 @@ pub fn run() {
             agent_commands::translate_taskbag,
             agent_commands::translate_request,
             agent_commands::proceed_taskbag,
+            agent_commands::proceed_brief,
             agent_commands::proceed_with_agent,
             agent_commands::proceed_run_mode,
             agent_commands::focus_launched_terminal,

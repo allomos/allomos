@@ -402,6 +402,9 @@ export interface AgentMessenger {
   translateRequest(taskbag: string, language: string, target: string, name: string): Promise<string>;
   /** Work on it… (Task-A03-galley051): the taskbag's path as passed to `--taskbag`. */
   proceedTaskbag(taskbag: string): Promise<string>;
+  /** Work on it… / Take over… (Task-A03-iron206): write the task's instruction file before the
+  * claim and return its path — the request names it directly; `alm claim` completes the same file. */
+  proceedBrief(taskbag: string, id: string): Promise<string>;
   /** Work on it…: opens `agent` in the project folder with `request` typed in. */
   proceedWithAgent(agent: string, taskbag: string, request: string, quiet: boolean): Promise<SessionTab | null>;
   /** The online prompt library (A03-donkey561), read now from the web; this computer's copy when offline or when the format is newer. Never rejects. */

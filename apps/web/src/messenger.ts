@@ -157,6 +157,7 @@ export const desktopMessenger: Messenger = {
   translateTaskbag: (agent, taskbag, language, target, name) => invoke<void>("translate_taskbag", { agent, taskbag, language, target, name }),
   translateRequest: (taskbag, language, target, name) => invoke<string>("translate_request", { taskbag, language, target, name }),
   proceedTaskbag: (taskbag) => invoke<string>("proceed_taskbag", { taskbag }),
+  proceedBrief: (taskbag, id) => invoke<string>("proceed_brief", { taskbag, id }),
   proceedWithAgent: (agent, taskbag, request, quiet) => invoke<SessionTab | null>("proceed_with_agent", { agent, taskbag, request, quiet }),
   proceedRunMode: (id, agent, language) => invoke<string>("proceed_run_mode", { id, agent, language }),
   focusLaunchedTerminal: (tab) => invoke<boolean>("focus_launched_terminal", { tab }),

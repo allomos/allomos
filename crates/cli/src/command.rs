@@ -47,7 +47,14 @@ pub(crate) enum Command {
     #[command(subcommand)]
     Delete(Delete),
     /// Print Allomos's section for this project's AGENTS.md: the short brief agents read first.
-    Brief,
+    /// With `--task <id>`, write the task's instruction file under the taskbag first — the
+    /// pre-claim part (which task, its title, the rules) — and print its path; `alm claim`
+    /// completes the same file's registration when the task is claimed.
+    Brief {
+        /// Write the instruction file for this task before any claim (Task-A03-iron206).
+        #[arg(long)]
+        task: Option<String>,
+    },
     /// Confirm app changes were committed, pushed and verified by the agent. Reads no Git.
     Shared {
         /// The last app event from app_changes.through, relative to the taskbag.

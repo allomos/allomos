@@ -518,6 +518,21 @@ impl Loop {
             // A task sent back and not finished again: the session reads why first (0030 § 6).
             let reopened =
                 !allomos_store::reopen::active_for(&self.record.taskbag, &task).is_empty();
+            // The task's instruction file before the claim (Task-A03-iron206): the pre-claim
+            // part, written through the store's `runfile::prepare`, the same source `alm brief
+            // --task` uses; the request names its path directly. When writing it fails the
+            // session still starts, and the request names the file `alm claim` prints — the
+            // same file.
+            let brief = match allomos_store::runfile::prepare(&self.record.taskbag, &task) {
+                Ok((file, _)) => Some(allomos_store::plain_path(&file).display().to_string()),
+                Err(e) => {
+                    log(&format!(
+                        "{}: the instruction file was not written ({}); the request names the file alm claim prints",
+                        task.id, e
+                    ));
+                    None
+                }
+            };
             let text = request::monitor_request(
                 &task.id,
                 &task.title,
@@ -528,6 +543,7 @@ impl Loop {
                 self.record.run.quiet,
                 takeover.as_ref(),
                 reopened,
+                brief.as_deref(),
             );
             let found = self
                 .found

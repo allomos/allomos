@@ -429,7 +429,7 @@ fn pack_history(cli: &Cli, cwd: &Path, done: &mut Done) {
     if matches!(
         cli.command,
         Command::Init { .. }
-            | Command::Brief
+            | Command::Brief { .. }
             | Command::Quota { .. }
             | Command::Guide { .. }
             | Command::Confirm { .. }
@@ -477,7 +477,7 @@ fn check_versions(cli: &Cli, cwd: &Path) -> Result<Vec<Problem>, Problem> {
     if matches!(
         cli.command,
         Command::Init { .. }
-            | Command::Brief
+            | Command::Brief { .. }
             | Command::Quota { .. }
             | Command::Guide { .. }
             | Command::Confirm { .. }
@@ -623,7 +623,7 @@ fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
         Command::Init { .. }
         | Command::Confirm { .. }
         | Command::Progress { .. }
-        | Command::Brief
+        | Command::Brief { .. }
         | Command::Handoff { .. }
         | Command::MoveIn { .. }
         | Command::Translate { .. }

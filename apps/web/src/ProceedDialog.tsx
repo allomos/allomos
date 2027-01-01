@@ -23,6 +23,11 @@
 // monitor's own paragraph to the request (the desktop command `proceed_run_mode`) and opens the
 // terminal agent with the monitor's quiet permission parameters; a stopped task (blocked, waiting)
 // keeps its request that asks the person first, so no mode is offered there.
+// The instruction file (Task-A03-iron206): when the dialog opens for a task that can start now, the
+// app writes the task's instruction file under the taskbag before the claim (the desktop command
+// `proceed_brief`, the store's `runfile::prepare`) and the request names its path directly —
+// `alm claim` completes the same file when the task is claimed. A blocked or waiting task writes no
+// file: its request asks the person first.
 
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -32,7 +37,7 @@ import type { AgentMessenger, MonitorMessenger, WorkspaceMessenger } from "./mes
 
 type ProceedMessenger = Pick<
   AgentMessenger,
-  "proceedTaskbag" | "proceedWithAgent" | "proceedRunMode" | "focusLaunchedTerminal" | "proceedManualRequest" | "formerWorktree" | "runModesText" | "findAgents" | "agentAccounts"
+  "proceedTaskbag" | "proceedBrief" | "proceedWithAgent" | "proceedRunMode" | "focusLaunchedTerminal" | "proceedManualRequest" | "formerWorktree" | "runModesText" | "findAgents" | "agentAccounts"
 > &
   Pick<MonitorMessenger, "monitorUntrustedDirs" | "openTrustTerminal"> &
   Pick<WorkspaceMessenger, "copyText">;
@@ -40,7 +45,7 @@ import type { SessionTab } from "./monitorFlow";
 import { AGENT_KEY, AgentPicker, PASTE_KEYS, useAgents } from "./AgentPicker";
 import { MANUAL, primaryDoes, requestWay, showsManualCopy } from "./agentPickerFlow";
 import { copyWithFeedback } from "./manualFlow";
-import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode } from "./proceedFlow";
+import { canTakeOver, edited, hasUnpushed, proceedRequest, stopped, takeOverRequest, withRunMode, writesBrief } from "./proceedFlow";
 import { TrustNotice } from "./TrustNotice";
 import { Markdown } from "./Markdown";
 import type { FormerWorktree } from "./proceedFlow";
@@ -173,12 +178,28 @@ function TerminalLaunchNotice({ messenger, tab, children }: { messenger: Pick<Ag
       live = false;
     };
   }, [messenger, root]);
+  /** The task's instruction file (Task-A03-iron206): the path the app wrote under the taskbag
+   * before the claim — the request names it directly. undefined while it is read; null when the
+   * request falls back to the file `alm claim` prints (a blocked or waiting task writes no file,
+   * or writing the path failed). */
+  const [brief, setBrief] = useState<string | null | undefined>(writesBrief(ask) ? undefined : null);
+  useEffect(() => {
+    if (!writesBrief(ask)) return;
+    let live = true;
+    messenger.proceedBrief(root, task.id).then(
+      (path) => live && setBrief(path),
+      () => live && setBrief(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [messenger, root, task.id, ask]);
   const plain =
-    taskbag === null
+    taskbag === null || brief === undefined
       ? null
       : takeOver
-        ? takeOverRequest(task, taskbag, language, { lostAfter: held ? null : fact.lostAfter, working, save: saving })
-        : proceedRequest(task, taskbag, language);
+        ? takeOverRequest(task, taskbag, language, { lostAfter: held ? null : fact.lostAfter, working, save: saving }, brief)
+        : proceedRequest(task, taskbag, language, brief);
   /** The quiet paragraph, from the monitor's own wording (`proceed_run_mode`); "" once it failed
    * to load, so the request still works, as before. A stopped task's request asks the person
    * first, so no mode is added to it (the picker is not shown for it either). */

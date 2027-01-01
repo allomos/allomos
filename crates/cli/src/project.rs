@@ -144,7 +144,49 @@ pub(crate) fn execute(cli: &Cli, cwd: &Path) -> Result<Done, Problem> {
                 text,
             ))
         }
-        Command::Brief => {
+        Command::Brief { task } => {
+            // With --task (Task-A03-iron206): write the task's instruction file under the
+            // taskbag before any claim — the pre-claim part (which task, its title, the rules),
+            // no registration — and print its path. `alm claim` completes the same file's
+            // registration when the task is claimed. The app's "Work on it…" and the monitor's
+            // automatic runs write the same file the same way.
+            if let Some(id) = task {
+                let root = locate(cli, cwd)?;
+                let bag = match load(&root).taskbag {
+                    Some(bag) => bag,
+                    None => {
+                        return Err(Problem::TaskNotFound { id: id.to_string() });
+                    }
+                };
+                let task_found = ops::find_task(&bag, id)?;
+                let (file, ignore_added) = match allomos_store::runfile::prepare(&root, &task_found)
+                {
+                    Ok(written) => written,
+                    Err(e) => {
+                        return Err(Problem::WriteFailed {
+                            path: allomos_store::runfile::path(&root, id)
+                                .display()
+                                .to_string(),
+                            detail: e.to_string(),
+                        });
+                    }
+                };
+                let mut text = format!(
+                    "task instructions: {} — read them and follow them; `alm claim` completes this file when the task is claimed.\n",
+                    allomos_store::plain_path(&file).display()
+                );
+                if ignore_added {
+                    // The taskbag's `.gitignore` is a tracked file this change touched, and the
+                    // brief is not among the share commands' files: say so.
+                    text.push_str(
+                        "added `.tmp-*` to the taskbag's `.gitignore` — commit that change with the taskbag.\n",
+                    );
+                }
+                return Ok(Done::new(
+                    json!({ "brief": allomos_store::plain_path(&file).display().to_string() }),
+                    text,
+                ));
+            }
             // With a taskbag, the section names it when it is outside the project folder.
             let text = match locate(cli, cwd) {
                 Ok(root) => {

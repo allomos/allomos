@@ -2433,6 +2433,55 @@ fn brief_and_guide_tell_agents_about_allomos() {
     );
 }
 
+/// Task-A03-iron206: `alm brief --task <id>` writes the task's instruction file before any claim —
+/// the pre-claim part (which task, its title, the rules) with no registration — and prints its
+/// path. `alm claim` completes the same file's registration; no second file appears.
+#[test]
+fn brief_with_task_writes_the_pre_claim_file_and_claim_completes_it() {
+    let repo = filled();
+    let v = ok(&repo, &["brief", "--task", "A01-01"]);
+    let brief = v["brief"].as_str().unwrap().to_string();
+    assert!(brief.ends_with(".tmp-briefs/A01-01.json"), "{brief}");
+    let file = repo.join(&brief);
+    let doc: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    // The pre-claim part: which task, its title, the rule version, the rules — and no
+    // registration at all.
+    assert_eq!(doc["task"], json!("A01-01"));
+    assert_eq!(doc["title"], json!("Open a taskbag"));
+    assert!(doc["rules"].as_str().unwrap().starts_with('v'), "{doc}");
+    assert!(
+        doc["taskbag"]
+            .as_str()
+            .unwrap()
+            .contains(".allomos/taskbag")
+    );
+    assert!(!doc["instructions"].as_str().unwrap().is_empty());
+    for absent in ["holder", "session", "base", "working"] {
+        assert!(
+            doc[absent].is_null(),
+            "{absent} is not written before the claim: {doc}"
+        );
+    }
+    // The claim completes the SAME file: the registration joins what is already there, and no
+    // second file appears.
+    ok(
+        &repo,
+        &["--as", "agent-a", "claim", "A01-01", "--branch", "main"],
+    );
+    let doc: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert_eq!(doc["holder"], json!("agent-a"), "{doc}");
+    assert_eq!(doc["base"], json!("main"), "{doc}");
+    assert_eq!(doc["working"], json!("main"), "{doc}");
+    assert_eq!(
+        fs::read_dir(repo.join(".allomos/taskbag/.tmp-briefs"))
+            .unwrap()
+            .count(),
+        1
+    );
+    // An unknown task is refused; nothing is written for it.
+    refused(&repo, &["brief", "--task", "nope"], 1, "task_not_found");
+}
+
 #[test]
 fn add_task_without_an_id_takes_the_next_in_its_area() {
     let repo = filled();

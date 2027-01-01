@@ -170,7 +170,10 @@ fn reopened_paragraph(id: &str, language: &str) -> String {
 /// The request a new session gets for one task. `taskbag` is the taskbag's path as the agent,
 /// working in the project folder, passes it to `--taskbag`; `session_id` the ID Allomos gave
 /// Claude Code (none for the agents that pick their own). `reopened`: the task was sent back and
-/// not finished again since (decision 0030 § 6).
+/// not finished again since (decision 0030 § 6). `brief` (Task-A03-iron206): the path of the
+/// task's instruction file the monitor wrote before the session starts — the request names it
+/// directly; `None` when writing it failed, and then the request names the file `alm claim`
+/// prints, the same file.
 #[allow(clippy::too_many_arguments)]
 pub fn monitor_request(
     id: &str,
@@ -182,6 +185,7 @@ pub fn monitor_request(
     quiet: bool,
     takeover: Option<&Takeover>,
     reopened: bool,
+    brief: Option<&str>,
 ) -> String {
     let tb = format!("--taskbag \"{taskbag}\"");
     let sa = session_agent(agent);
@@ -197,16 +201,58 @@ pub fn monitor_request(
             .unwrap_or_default()
     );
     let branch = takeover.and_then(|t| t.branch.as_deref());
-    match lang(language) {
+    // The request's claim step (Task-A03-iron206): with `brief` the instruction file already
+    // exists before the claim, so the step names its path directly and keeps only the monitored
+    // launch's own items — the session's details on the claim, what a failed push means (park the
+    // task and end the session) and what a refused claim means (end the session). Without it the
+    // step falls back to the file `alm claim` prints — the same file.
+    let claim_step = match lang(language) {
         "zh-CN" => {
             let sid = session_id.unwrap_or("<你的会话 ID>");
+            let br = branch.unwrap_or("<你的分支>");
+            match brief {
+                Some(b) => format!(
+                    "先认领，再做别的：先读任务说明文件 {b}，照它执行；认领时带上这个会话的信息（--session-agent {sa} --session-id {sid} --session-kind terminal --monitored）；认领推送成功后才开工，再进入第 2 步。试几次仍推送不了，就不开工：用 alm wait {id} --on \"认领推送不了：<原因>\" 搁置任务，然后结束这个会话。认领被拒绝，就是别的会话先拿到了：不要做它，直接结束这个会话。"
+                ),
+                None => format!(
+                    "先认领，再做别的：认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。认领推送成功后才开工；任务袋没连远程、被 Git 忽略或没用 Git 时，不用推送。试几次仍推送不了，就不开工：用 alm wait {id} --on \"认领推送不了：<原因>\" 搁置任务，然后结束这个会话。认领被拒绝，就是别的会话先拿到了：不要做它，直接结束这个会话。认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。"
+                ),
+            }
+        }
+        "ja" => {
+            let sid = session_id.unwrap_or("<あなたのセッション ID>");
+            let br = branch.unwrap_or("<あなたのブランチ>");
+            match brief {
+                Some(b) => format!(
+                    "ほかのことより先に、引き受けてください：まずタスク説明ファイル {b} を読み、それに従ってください。引き受けにはこのセッションの情報（--session-agent {sa} --session-id {sid} --session-kind terminal --monitored）を付けてください。引き受けのプッシュが成功してから作業を始めてください。手順 2 へ進みます。何度か試してもプッシュできないときは、始めずに alm wait {id} --on \"引き受けをプッシュできません：<理由>\" で保留にし、このセッションを終えてください。断られたら、別のセッションが先に引き受けています：進めずに、このセッションを終えてください。"
+                ),
+                None => format!(
+                    "ほかのことより先に、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。引き受けのプッシュが成功してから作業を始めてください。タスクバッグにリモートがない、Git に無視されている、または Git を使っていないときは、プッシュはいりません。何度か試してもプッシュできないときは、始めずに alm wait {id} --on \"引き受けをプッシュできません：<理由>\" で保留にし、このセッションを終えてください。断られたら、別のセッションが先に引き受けています：進めずに、このセッションを終えてください。引き受けに成功したら、まず alm claim が表示するパスのタスク説明ファイルを読み、それに従ってから手順 2 へ進みます。"
+                ),
+            }
+        }
+        _ => {
+            let sid = session_id.unwrap_or("<your session's ID>");
+            let br = branch.unwrap_or("<your branch>");
+            match brief {
+                Some(b) => format!(
+                    "Claim it before anything else: first read the task instructions file at {b} and follow it, with this session's details on the claim (--session-agent {sa} --session-id {sid} --session-kind terminal --monitored); start the work only once the claim has been pushed, then go on to step 2. If it cannot be pushed after a few tries, do not start: park the task (alm wait {id} --on \"The claim cannot be pushed: <why>\") and end this session. If the claim is refused, another session got it first: do not work it, end this session."
+                ),
+                None => format!(
+                    "Claim it before anything else, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: park the task (alm wait {id} --on \"The claim cannot be pushed: <why>\") and end this session. If the claim is refused, another session got it first: do not work it, end this session. Once the claim succeeds, first read the task instructions file at the path alm claim prints, follow it, then go on to step 2."
+                ),
+            }
+        }
+    };
+    match lang(language) {
+        "zh-CN" => {
             let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"请做这个项目任务袋里的任务 {id}（“{title}”）。「换肩」正在自动监测就绪任务，为这一个任务开了这个会话。每条 alm 命令都加上 {tb}。
 
 {mode}
 
-{task_context}1. 先认领，再做别的：认领它，带上这个会话的信息：alm claim {id} --as <你的会话名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored，并把认领分享出去。认领推送成功后才开工；任务袋没连远程、被 Git 忽略或没用 Git 时，不用推送。试几次仍推送不了，就不开工：用 alm wait {id} --on "认领推送不了：<原因>" 搁置任务，然后结束这个会话。认领被拒绝，就是别的会话先拿到了：不要做它，直接结束这个会话。认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。
+{task_context}1. {claim_step}
 2. 阅读：alm show {id}（它的说明和最新的交接）。
 3. 在当前项目路径的 .worktrees/<短名> 工作树里做，工作树从认领时列出的基础分支切出。
 4. 做事期间按项目的心跳间隔（默认每 10 分钟，见 alm heartbeat-settings）发一次心跳：alm beat {id} --as <你的会话名> --doing "<正在做什么>"，把心跳提交推送到任务袋，并按提示把进行中的工作（WIP）提交推送到工作分支（推送用 git push origin refs/heads/<分支名>）；长时间步骤开始前用 alm beat {id} --as <你的会话名> --busy <时长> 声明。
@@ -214,22 +260,19 @@ pub fn monitor_request(
 6. 用 alm handoff {id} 写交接，然后结束这个会话。只做这一个任务，不要去取下一个：「换肩」会为下一个任务另开会话。"#,
                 id = id,
                 mode = mode,
-                br = branch.unwrap_or("<你的分支>"),
-                sa = sa,
-                sid = sid,
                 tb = tb,
-                title = title
+                title = title,
+                claim_step = claim_step
             )
         }
         "ja" => {
-            let sid = session_id.unwrap_or("<あなたのセッション ID>");
             let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"このプロジェクトのタスクバッグにあるタスク {id}（「{title}」）を進めてください。「肩代」が準備完了のタスクを自動で監視していて、このタスクひとつのためにこのセッションを開きました。alm コマンドはすべて {tb} を付けて実行してください。
 
 {mode}
 
-{task_context}1. ほかのことより先に、このセッションの情報を付けて引き受け（alm claim {id} --as <あなたのセッション名> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored）、その引き受けを共有してください。引き受けのプッシュが成功してから作業を始めてください。タスクバッグにリモートがない、Git に無視されている、または Git を使っていないときは、プッシュはいりません。何度か試してもプッシュできないときは、始めずに alm wait {id} --on "引き受けをプッシュできません：<理由>" で保留にし、このセッションを終えてください。断られたら、別のセッションが先に引き受けています：進めずに、このセッションを終えてください。引き受けに成功したら、まず alm claim が表示するパスのタスク説明ファイルを読み、それに従ってから手順 2 へ進みます。
+{task_context}1. {claim_step}
 2. 読む：alm show {id}（説明と最新の引き継ぎ）。
 3. 現在のプロジェクト直下の .worktrees/<短い名前> ワークツリーで作業してください。ワークツリーは、引き受けたときに表示されるベースブランチから作ります。
 4. 作業中はプロジェクトのハートビート間隔（既定は 10 分ごと、alm heartbeat-settings を参照）で alm beat {id} --as <あなたのセッション名> --doing "<作業内容>" を送り、タスクバッグにコミット・プッシュして、案内に従い進行中の作業（WIP）も作業ブランチへプッシュしてください（push は git push origin refs/heads/<ブランチ名> で）。長い手順の前には alm beat {id} --as <あなたのセッション名> --busy <時間> で知らせてください。
@@ -237,22 +280,19 @@ pub fn monitor_request(
 6. alm handoff {id} で引き継ぎを書き、このセッションを終えてください。このタスクだけを進め、次のタスクは取らないでください：次のタスクには「肩代」が新しいセッションを開きます。"#,
                 id = id,
                 mode = mode,
-                br = branch.unwrap_or("<あなたのブランチ>"),
-                sa = sa,
-                sid = sid,
                 tb = tb,
-                title = title
+                title = title,
+                claim_step = claim_step
             )
         }
         _ => {
-            let sid = session_id.unwrap_or("<your session's ID>");
             let mode = run_mode_paragraph(id, agent, quiet, ChosenBy::Monitoring, language);
             format!(
                 r#"Work on task {id} ("{title}") in this project's taskbag. Allomos is monitoring ready tasks and opened this session for this one task. Run every alm command with {tb}.
 
 {mode}
 
-{task_context}1. Claim it before anything else, with this session's details: alm claim {id} --as <your session name> --branch {br} --session-agent {sa} --session-id {sid} --session-kind terminal --monitored, and share the claim. Start the work only once the push of the claim has succeeded; a taskbag that has no remote, or that Git ignores or does not track, needs no push. If it cannot be pushed after a few tries, do not start: park the task (alm wait {id} --on "The claim cannot be pushed: <why>") and end this session. If the claim is refused, another session got it first: do not work it, end this session. Once the claim succeeds, first read the task instructions file at the path alm claim prints, follow it, then go on to step 2.
+{task_context}1. {claim_step}
 2. Read it: alm show {id} (its description and latest handoff note).
 3. Work it in a worktree of its own under the current project's .worktrees/<short-name>, cut from the base branch the claim prints.
 4. While working, send a heartbeat at least every project heartbeat interval (10 min by default; see alm heartbeat-settings): run alm beat {id} --as <your session name> --doing "<what you are doing>", commit and push the heartbeat to the taskbag, and push work in progress (WIP) to the working branch as prompted (push with git push origin refs/heads/<branch>); declare long steps ahead of time with alm beat {id} --as <your session name> --busy <length>.
@@ -260,11 +300,9 @@ pub fn monitor_request(
 6. Write a handoff with alm handoff {id}, then end this session. Work only this task; do not take another one: Allomos opens a new session for the next."#,
                 id = id,
                 mode = mode,
-                br = branch.unwrap_or("<your branch>"),
-                sa = sa,
-                sid = sid,
                 tb = tb,
-                title = title
+                title = title,
+                claim_step = claim_step
             )
         }
     }
@@ -474,6 +512,7 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(en.starts_with("Work on task A01-1 (\"Do it\") in this project's taskbag."));
         assert!(en.contains("Run every alm command with --taskbag \"../tb\"."));
@@ -493,6 +532,7 @@ mod tests {
             false,
             None,
             false,
+            None,
         );
         assert!(zh.starts_with("请做这个项目任务袋里的任务 A01-1（“做”）。"));
         assert!(zh.contains("--session-agent codex --session-id <你的会话 ID>"));
@@ -508,6 +548,7 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(ja.contains("--session-agent antigravity"));
         assert!(ja.contains("alm wait A01-1 --on"));
@@ -524,6 +565,7 @@ mod tests {
             false,
             None,
             false,
+            None,
         );
         assert!(!ja_normal.contains("git push origin refs/heads/<branch>"));
         assert!(ja_normal.contains("alm beat A01-1 --as"));
@@ -537,6 +579,7 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(zh_agy.contains("git push origin refs/heads/<branch>"));
         assert!(zh_agy.contains("git -C <任务袋> add / commit / push"));
@@ -552,7 +595,8 @@ mod tests {
                 None,
                 true,
                 None,
-                false
+                false,
+                None,
             )
             .starts_with("Work on task")
         );
@@ -566,18 +610,21 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(en_agy.contains("only a standalone ordinary push"));
         assert!(en_agy.contains("git -C <taskbag> add / commit / push"));
         assert!(en_agy.contains("alm beat A01-1 --as"));
     }
 
-    /// Task-A03-fennel849: the request no longer points the session at AGENTS.md for the claim
-    /// rules; after a successful claim it says to read the instruction file alm claim writes, at
-    /// the path the claim prints.
+    /// Task-A03-fennel849 and Task-A03-iron206: the request never points the session at AGENTS.md
+    /// for the claim rules. With the brief — the monitor wrote the instruction file before the
+    /// session starts — the step names the file's path directly and keeps only the monitored
+    /// launch's own items (the session's details, what a failed push and a refused claim mean);
+    /// without it the step falls back to the file `alm claim` prints — the same file.
     #[test]
     fn the_request_says_to_read_the_instruction_file_after_the_claim() {
-        let request = |language: &str| {
+        let request = |language: &str, brief: Option<&str>| {
             monitor_request(
                 "A01-1",
                 "x",
@@ -588,9 +635,10 @@ mod tests {
                 false,
                 None,
                 false,
+                brief,
             )
         };
-        let en = request("en");
+        let en = request("en", None);
         assert!(
             en.contains(
                 "Once the claim succeeds, first read the task instructions file at the path alm claim prints, follow it, then go on to step 2."
@@ -598,7 +646,7 @@ mod tests {
             "{en}"
         );
         assert!(!en.contains("AGENTS.md"));
-        let zh = request("zh-CN");
+        let zh = request("zh-CN", None);
         assert!(
             zh.contains(
                 "认领成功后，先读 alm claim 打印路径的任务说明文件，照它执行，再进入第 2 步。"
@@ -606,7 +654,7 @@ mod tests {
             "{zh}"
         );
         assert!(!zh.contains("AGENTS.md"));
-        let ja = request("ja");
+        let ja = request("ja", None);
         assert!(
             ja.contains(
                 "引き受けに成功したら、まず alm claim が表示するパスのタスク説明ファイルを読み、それに従ってから手順 2 へ進みます。"
@@ -614,6 +662,34 @@ mod tests {
             "{ja}"
         );
         assert!(!ja.contains("AGENTS.md"));
+        // Task-A03-iron206: with the brief the path goes straight into the request.
+        let brief = Some("../tb/.tmp-briefs/A01-1.json");
+        let en_b = request("en", brief);
+        assert!(
+            en_b.contains(
+                "first read the task instructions file at ../tb/.tmp-briefs/A01-1.json and follow it"
+            ),
+            "{en_b}"
+        );
+        assert!(
+            en_b.contains("--session-kind terminal --monitored"),
+            "{en_b}"
+        );
+        assert!(en_b.contains("alm wait A01-1 --on"), "{en_b}");
+        assert!(!en_b.contains("the path alm claim prints"), "{en_b}");
+        let zh_b = request("zh-CN", brief);
+        assert!(
+            zh_b.contains("先读任务说明文件 ../tb/.tmp-briefs/A01-1.json，照它执行"),
+            "{zh_b}"
+        );
+        assert!(zh_b.contains("--monitored"), "{zh_b}");
+        assert!(zh_b.contains("alm wait A01-1 --on"), "{zh_b}");
+        let ja_b = request("ja", brief);
+        assert!(
+            ja_b.contains("まずタスク説明ファイル ../tb/.tmp-briefs/A01-1.json を読み"),
+            "{ja_b}"
+        );
+        assert!(ja_b.contains("--monitored"), "{ja_b}");
     }
 
     /// Task-A03-elixir571: the paragraph has one source — the monitoring request embeds exactly
@@ -634,6 +710,7 @@ mod tests {
                 true,
                 None,
                 false,
+                None,
             );
             assert!(
                 monitor.contains(&monitoring),
@@ -651,7 +728,8 @@ mod tests {
                     None,
                     false,
                     None,
-                    false
+                    false,
+                    None,
                 )
                 .contains(&normal),
                 "{language}"
@@ -746,6 +824,7 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(mon.contains("committing code, pushing the working branch"));
         let mon_zh = monitor_request(
@@ -758,6 +837,7 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(mon_zh.contains("提交代码、推送工作分支、分享任务袋"));
     }
@@ -779,6 +859,7 @@ mod tests {
                 true,
                 Some(&t),
                 false,
+                None,
             );
             assert!(text.contains("claude-old"), "{language}");
             assert!(text.contains("alm claim A01-1 --as"), "{language}");
@@ -802,6 +883,7 @@ mod tests {
             true,
             Some(&none),
             false,
+            None,
         );
         assert!(en.contains("Its working branch is not recorded"));
         assert!(en.contains("--branch <your branch>"));
@@ -815,6 +897,7 @@ mod tests {
             true,
             None,
             false,
+            None,
         );
         assert!(!plain.contains("take it over"));
     }
@@ -836,6 +919,7 @@ mod tests {
                 true,
                 None,
                 true,
+                None,
             );
             assert!(text.contains(words), "{language}");
             assert!(text.contains("alm show A01-1"), "{language}");
@@ -859,6 +943,7 @@ mod tests {
                 true,
                 None,
                 false,
+                None,
             );
             assert!(!plain.contains(words), "{language}");
         }
